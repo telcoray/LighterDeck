@@ -786,6 +786,3 @@ Object.assign(DICTS.ko, { "Hide the panel": "패널 숨기기", "Show the panel"
 Object.assign(DICTS.ko, { "Lighter's main exchange": "Lighter 메인 거래소", "Lighter on Robinhood Chain: its own markets, accounts and keys": "Robinhood Chain의 Lighter: 별도의 마켓, 계정, 키" });
 Object.assign(DICTS.ko, { "Refresh the chart": "차트 새로고침" });
 Object.assign(DICTS.ko, { "Zoom out": "축소", "Zoom in": "확대", "Back in time": "이전으로", "Forward in time": "다음으로" });
-Object.assign(DICTS.ko, { "News on the chart's asset, from TradingView": "차트 자산 뉴스 (TradingView)" });
-Object.assign(DICTS.ko, { "News on the chart's asset": "차트 자산 뉴스", "News on its whole market (crypto, stocks, forex, commodities)": "전체 시장 뉴스 (암호화폐, 주식, 외환, 원자재)", "News": "뉴스" });
-Object.assign(DICTS.ko, { "Discussions ↗": "토론 ↗", "What TradingView's users post on this asset (opens on TradingView)": "TradingView 사용자들의 이 자산 관련 글 (TradingView에서 열림)" });
