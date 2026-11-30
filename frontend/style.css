@@ -382,6 +382,8 @@ html.booting .marketbar .stat > span, html.booting .marketbar .stat-val, html.bo
 .book.news { width: 300px; }
 .news-scope { margin-right: auto; }
 .news-scope button { height: 22px; padding: 0 10px; font-size: 11px; }
+.news-talk { padding: 0 6px; font-family: var(--ui); font-size: 11px; color: var(--text-2); white-space: nowrap; text-decoration: none; }
+.news-talk:hover { color: var(--text); }
 /* the widget's own text is larger than ours: the frame is drawn at 82% so it reads like the book and the trades.
    color-scheme normal, as the framed page: a mismatch with the page's dark scheme paints the frame white */
 .news-frame { position: relative; flex: 1; min-height: 0; overflow: hidden; }

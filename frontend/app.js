@@ -2199,6 +2199,7 @@ const TV_EXCHANGE = Object.fromEntries([
   ["NYSE", "IBM ORCL TSM BABA DELL BB GME NOW BE GEV"], ["AMEX", "BMNR"], ["BIST", "ASELS"], ["HKEX", "SMIC:981"],
 ].flatMap(([ex, list]) => list.split(" ").map((x) => { const [sym, code] = x.split(":"); return [sym, `${ex}:${code || sym}`]; })));
 const TV_LOCALES = { it: "it", en: "en", zh: "zh_CN", ko: "kr" };
+const TV_SITES = { it: "it", zh: "cn", ko: "kr" }; // TradingView's site in the page's language (www otherwise)
 let showNews = load("news", false), newsScope = load("newsScope", "asset");
 // a market's whole news feed, by kind
 function tvMarket(m) {
@@ -2226,7 +2227,11 @@ function renderNews() {
   const bg = getComputedStyle(document.body).backgroundColor.match(/\d+/g) || [0, 0, 0];
   const light = +bg[0] + +bg[1] + +bg[2] > 384;
   $$("#newsScope [data-scope]").forEach((b) => { b.classList.toggle("active", b.dataset.scope === newsScope); b.setAttribute("aria-checked", String(b.dataset.scope === newsScope)); });
-  const feed = newsScope === "market" ? { market: tvMarket(m) } : tvFeed(m);
+  const asset = tvFeed(m), feed = newsScope === "market" ? { market: tvMarket(m) } : asset;
+  // what TradingView's users post on this asset (Minds), on TradingView: only for a market it lists
+  const talk = $("#newsTalk");
+  talk.classList.toggle("hidden", !asset.symbol);
+  if (asset.symbol) talk.href = `https://${TV_SITES[LANG] || "www"}.tradingview.com/symbols/${encodeURIComponent(asset.symbol.replace(":", "-"))}/minds/`;
   const src = "tv-news.html?c=" + encodeURIComponent(JSON.stringify({ ...feed, mode: "compact", theme: light ? "light" : "dark", locale: TV_LOCALES[LANG] || "en" }));
   const f = $("#newsFrame");
   if (f.dataset.src !== src) { f.dataset.src = src; f.src = src; }

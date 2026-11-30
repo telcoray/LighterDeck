@@ -788,3 +788,4 @@ Object.assign(DICTS.zh, { "Refresh the chart": "刷新图表" });
 Object.assign(DICTS.zh, { "Zoom out": "缩小", "Zoom in": "放大", "Back in time": "向前滚动", "Forward in time": "向后滚动" });
 Object.assign(DICTS.zh, { "News on the chart's asset, from TradingView": "图表资产的新闻，来自 TradingView" });
 Object.assign(DICTS.zh, { "News on the chart's asset": "图表资产的新闻", "News on its whole market (crypto, stocks, forex, commodities)": "整个市场的新闻（加密、股票、外汇、商品）", "News": "新闻" });
+Object.assign(DICTS.zh, { "Discussions ↗": "讨论 ↗", "What TradingView's users post on this asset (opens on TradingView)": "TradingView 用户对该资产的讨论（在 TradingView 打开）" });
