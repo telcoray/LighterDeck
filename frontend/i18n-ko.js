@@ -786,3 +786,4 @@ Object.assign(DICTS.ko, { "Hide the panel": "패널 숨기기", "Show the panel"
 Object.assign(DICTS.ko, { "Lighter's main exchange": "Lighter 메인 거래소", "Lighter on Robinhood Chain: its own markets, accounts and keys": "Robinhood Chain의 Lighter: 별도의 마켓, 계정, 키" });
 Object.assign(DICTS.ko, { "Refresh the chart": "차트 새로고침" });
 Object.assign(DICTS.ko, { "Zoom out": "축소", "Zoom in": "확대", "Back in time": "이전으로", "Forward in time": "다음으로" });
+Object.assign(DICTS.ko, { "Event trade breakouts": "이벤트 트레이드 돌파", "Range {lo} – {hi} (forming)": "범위 {lo} – {hi} (형성 중)", "Long above {p}": "{p} 위에서 롱", "Short below {p}": "{p} 아래에서 숏", "Expires at {t}": "{t}에 만료", "Range of the {n} minutes before the event": "이벤트 전 {n}분 범위" });

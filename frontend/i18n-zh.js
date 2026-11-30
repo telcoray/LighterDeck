@@ -786,3 +786,4 @@ Object.assign(DICTS.zh, { "Hide the panel": "隐藏面板", "Show the panel": "�
 Object.assign(DICTS.zh, { "Lighter's main exchange": "Lighter 的主交易所", "Lighter on Robinhood Chain: its own markets, accounts and keys": "Robinhood Chain 上的 Lighter：独立的市场、账户和密钥" });
 Object.assign(DICTS.zh, { "Refresh the chart": "刷新图表" });
 Object.assign(DICTS.zh, { "Zoom out": "缩小", "Zoom in": "放大", "Back in time": "向前滚动", "Forward in time": "向后滚动" });
+Object.assign(DICTS.zh, { "Event trade breakouts": "事件交易突破", "Range {lo} – {hi} (forming)": "区间 {lo} – {hi}（形成中）", "Long above {p}": "高于 {p} 做多", "Short below {p}": "低于 {p} 做空", "Expires at {t}": "{t} 到期", "Range of the {n} minutes before the event": "事件前 {n} 分钟的区间" });

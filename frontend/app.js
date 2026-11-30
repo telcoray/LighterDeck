@@ -220,6 +220,25 @@ function zStats(closes) {
 // fewer on a phone, where every bar of width counts
 const rightGap = () => (innerWidth < 768 ? 1 : 4);
 
+// draws a chart's breakout boxes (Panel.paintBreakout) under the candles
+class BreakoutPrimitive {
+  constructor(panel) {
+    this.panel = panel;
+    this.boxes = [];
+    const renderer = { draw: (target) => this.draw(target) };
+    this.view = { renderer: () => renderer, zOrder: () => "bottom" };
+  }
+  attached(p) { this.requestUpdate = p.requestUpdate; }
+  detached() { this.requestUpdate = null; }
+  updateAllViews() {}
+  paneViews() { return [this.view]; }
+  set(boxes) { this.boxes = boxes; if (this.requestUpdate) this.requestUpdate(); }
+  draw(target) {
+    if (!this.boxes.length) return;
+    target.useMediaCoordinateSpace(({ context, mediaSize }) => { for (const b of this.boxes) this.panel.paintBreakout(context, mediaSize, b); });
+  }
+}
+
 class Panel {
   constructor(idx) {
     this.idx = idx;
@@ -273,6 +292,9 @@ class Panel {
       return { priceRange: { minValue: lo, maxValue: hi } };
     } });
     this.yZoom = 1;
+    this.boxes = [];
+    this.breakout = new BreakoutPrimitive(this);
+    this.series.attachPrimitive(this.breakout);
     this.wireDrag();
     this.wirePriceZoom();
     this.wireOrderMenu();
@@ -337,6 +359,7 @@ class Panel {
     this.loadFills(true);
     this.drawMarkers();
     this.drawLines();
+    this.drawBreakouts();
     this.renderLegend();
   }
 
@@ -389,6 +412,7 @@ class Panel {
       this.series.setMarkers([]);
       $(".chart-ctx", this.el).innerHTML = "";
       $(".chart-ctx", this.el).dataset.html = "";
+      this.drawBreakouts();
     }
     this.loadingAt = Date.now();
     const [ca, cb] = await Promise.all([this.fetchCandles(a), this.fetchCandles(b)]);
@@ -734,6 +758,8 @@ class Panel {
     const nearHigh = highY !== null && p.point && p.point.y <= highY + 6 + reach && p.point.y >= highY - 34 - reach;
     const showFills = fs && ((nearLow && fs.some((f) => f.side === "buy")) || (nearHigh && fs.some((f) => f.side === "sell")));
     if (!showFills && (!evs || !nearLow)) {
+      const bx = p && p.point && this.breakoutTip(p.point);
+      if (bx) return this.placeTip(tip, p, bx);
       tip.classList.add("hidden");
       return;
     }
@@ -773,6 +799,115 @@ class Panel {
     if (y + th > h - 30) y = p.point.y - th - 14;
     tip.style.left = Math.max(6, x) + "px";
     tip.style.top = Math.max(6, y) + "px";
+  }
+
+  // ---------- event trades in breakout mode: the range before the event and the window after it ----------
+  drawBreakouts() {
+    const m = this.market, out = [];
+    if (m && !this.pair && chartEls.evbox) {
+      for (const r of breakoutsOn(m.id)) {
+        const rg = ruleRange(r);
+        out.push({ rule: r, from: r.event_ts - (r.range_minutes || 15) * 60, at: r.event_ts, until: r.event_ts + (r.window_minutes || 30) * 60,
+          hi: rg ? rg.hi : null, lo: rg ? rg.lo : null, fixed: !!(rg && rg.fixed), done: r.status === "done", buf: (r.buffer_pct ?? 0.05) / 100 });
+      }
+    }
+    const key = JSON.stringify(out.map(({ rule, ...b }) => ({ id: rule.id, ...b })));
+    if (key === this.boxesKey) return false;
+    this.boxesKey = key;
+    this.boxes = out;
+    this.breakout.set(out);
+    return true;
+  }
+
+  // x of a moment, also inside a bar and past the last one (the window after an event is still to come)
+  xAt(t) {
+    if (!this.last || !this.data.size) return null;
+    const ts = this.chart.timeScale(), sec = TF_SECS[this.cfg.tf] || 60;
+    const first = this.data.keys().next().value, last = this.last.time, bar = barStart(this.cfg.tf, t);
+    const from = t < first ? first : bar <= last && this.data.has(bar) ? bar : last;
+    const x = ts.timeToCoordinate(from);
+    if (x === null) return null;
+    // whole bars only: the library maps a fractional logical index to 0, so the bar width does the rest
+    const base = Math.round(ts.coordinateToLogical(x)), step = ts.logicalToCoordinate(base + 1) - ts.logicalToCoordinate(base);
+    return x + step * (Math.max(0, (t - from) / sec) - 0.5);
+  }
+
+  paintBreakout(c, size, b) {
+    const x0 = this.xAt(b.from), x1 = this.xAt(b.at), x2 = this.xAt(b.until);
+    if (x0 === null || x1 === null) return;
+    const amber = cssVar("--amber") || "#e8b14a", w = Math.max(2, x1 - x0), line = Math.round(x1) + 0.5;
+    const y = (v) => this.series.priceToCoordinate(v);
+    c.save();
+    c.lineWidth = 1;
+    if (b.done) c.globalAlpha = 0.5;
+    // the event's moment
+    c.strokeStyle = amber;
+    c.setLineDash([3, 3]);
+    c.beginPath(); c.moveTo(line, 0); c.lineTo(line, size.height); c.stroke();
+    const yh = b.hi ? y(b.hi) : null, yl = b.lo ? y(b.lo) : null;
+    if (yh !== null && yl !== null) {
+      // the range: fixed by the engine at the event, or still forming (dashed)
+      c.fillStyle = amber;
+      c.globalAlpha = (b.done ? 0.5 : 1) * (b.fixed ? 0.16 : 0.09);
+      c.fillRect(x1 - w, yh, w, yl - yh);
+      c.globalAlpha = b.done ? 0.5 : 1;
+      c.setLineDash(b.fixed ? [] : [4, 3]);
+      c.strokeRect(Math.round(x1 - w) + 0.5, Math.round(yh) + 0.5, Math.round(w), Math.round(yl - yh));
+      if (!b.done && x2 !== null) {
+        // the window: where it enters, until it expires
+        const yu = y(b.hi * (1 + b.buf)), yd = y(b.lo * (1 - b.buf));
+        if (yu !== null && yd !== null) {
+          c.fillStyle = amber;
+          c.globalAlpha = 0.05;
+          c.fillRect(x1, yu, x2 - x1, yd - yu);
+          c.globalAlpha = 1;
+          c.setLineDash([4, 3]);
+          for (const [yy, col] of [[yu, C.green], [yd, C.red]]) {
+            c.strokeStyle = col;
+            c.beginPath(); c.moveTo(x1, Math.round(yy) + 0.5); c.lineTo(x2, Math.round(yy) + 0.5); c.stroke();
+          }
+          c.strokeStyle = amber;
+          c.setLineDash([1, 3]);
+          c.beginPath(); c.moveTo(Math.round(x2) + 0.5, yu); c.lineTo(Math.round(x2) + 0.5, yd); c.stroke();
+        }
+      }
+    } else {
+      // not forming yet: the minutes the range will cover
+      c.fillStyle = amber;
+      c.globalAlpha = 0.06;
+      c.fillRect(x1 - w, 0, w, size.height);
+    }
+    c.globalAlpha = b.done ? 0.5 : 1;
+    c.setLineDash([]);
+    c.fillStyle = amber;
+    c.font = "10px JetBrains Mono, monospace";
+    // over the range's top left corner (the top of the chart is the legend's)
+    c.fillText("⚡ Breakout", x1 - w, yh !== null && yl !== null ? Math.max(40, yh - 5) : 40);
+    c.restore();
+  }
+
+  // what a box is, under the pointer: event, range, entry levels and expiry
+  breakoutTip(pt) {
+    const m = this.market;
+    for (const b of this.boxes) {
+      const x0 = this.xAt(b.from), x1 = this.xAt(b.at), x2 = this.xAt(b.until);
+      if (x0 === null || x1 === null) continue;
+      const right = b.hi && !b.done && x2 !== null ? x2 : x1 + 4;
+      if (pt.x < Math.min(x0, x1 - 2) - 2 || pt.x > right + 2) continue;
+      if (b.hi && b.lo) {
+        const top = this.series.priceToCoordinate(b.done ? b.hi : b.hi * (1 + b.buf)), bot = this.series.priceToCoordinate(b.done ? b.lo : b.lo * (1 - b.buf));
+        if (top !== null && bot !== null && (pt.y < top - 8 || pt.y > bot + 8)) continue;
+      }
+      const r = b.rule, hm = (ts) => new Date(ts * 1000).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" });
+      const lines = [`${new Date(r.event_ts * 1000).toLocaleString(LOCALE, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · ${t(EV_STATUS[r.status] || r.status)}`];
+      if (b.hi && b.lo) {
+        lines.push(t(b.fixed ? "Range {lo} – {hi}" : "Range {lo} – {hi} (si sta formando)", { lo: fp(b.lo, m), hi: fp(b.hi, m) }));
+        if (!b.done) lines.push(`<b class="up">${t("Long sopra {p}", { p: fp(b.hi * (1 + b.buf), m) })}</b> · <b class="down">${t("Short sotto {p}", { p: fp(b.lo * (1 - b.buf), m) })}</b>`);
+      } else lines.push(t("Range dei {n} minuti prima dell'evento", { n: r.range_minutes || 15 }));
+      if (!b.done) lines.push(t("Scade alle {t}", { t: hm(b.until) }));
+      return `<div class="ev"><div class="ev-t">⚡ Breakout · ${esc(r.event_title || "")}</div>${lines.map((l) => `<div class="ev-s">${l}</div>`).join("")}</div>`;
+    }
+    return null;
   }
 
   // price lines picked in the Chart elements menu: position, liquidation, open orders, managed stop, mark
@@ -818,6 +953,15 @@ class Panel {
       for (const a of alerts.filter((x) => x.market_id === m.id)) {
         const line = add({ price: a.price, color: cssVar("--blue"), lineStyle: 1, title: `ALERT ${a.dir > 0 ? "≥" : "≤"}` });
         this.dragOrders.push({ line, price: a.price, label: "ALERT", alert: a });
+      }
+    }
+    if (chartEls.evbox) {
+      // a breakout waiting in its window: the two prices that open it, on the price scale
+      for (const r of breakoutsOn(m.id)) {
+        const rg = ruleRange(r), buf = (r.buffer_pct ?? 0.05) / 100;
+        if (r.status !== "window" || !rg || !rg.fixed) continue;
+        add({ price: rg.hi * (1 + buf), color: C.green, lineStyle: 2, lineVisible: false, title: "Breakout long" });
+        add({ price: rg.lo * (1 - buf), color: C.red, lineStyle: 2, lineVisible: false, title: "Breakout short" });
       }
     }
     const q = prices[m.id];
@@ -1137,9 +1281,9 @@ function savePanels() { store("panels", panelCfg); }
 const lineTitle = (title) => (chartEls.labels ? title || "" : "");
 const CHART_ELEMENTS = [
   ["labels", "Testo sulle linee del grafico"], ["orders", "Linee ordini"], ["stop", "Stop gestito"], ["position", "Linea posizione"],
-  ["liq", "Prezzo di liquidazione"], ["mark", "Linea prezzo mark"], ["events", "Eventi macro"], ["fills", "I tuoi fill"], ["alerts", "Alert di prezzo"], ["zscore", "Z-score degli spread"], ["preview", "Anteprima ticket"],
+  ["liq", "Prezzo di liquidazione"], ["mark", "Linea prezzo mark"], ["events", "Eventi macro"], ["fills", "I tuoi fill"], ["alerts", "Alert di prezzo"], ["zscore", "Z-score degli spread"], ["evbox", "Breakout degli event trade"], ["preview", "Anteprima ticket"],
 ];
-let chartEls = { labels: false, orders: false, stop: false, position: false, liq: true, mark: false, events: true, fills: true, alerts: true, zscore: true, preview: false, ...load("chartEls", {}) };
+let chartEls = { labels: false, orders: false, stop: false, position: false, liq: true, mark: false, events: true, fills: true, alerts: true, zscore: true, evbox: true, preview: false, ...load("chartEls", {}) };
 let openOrders = {}; // market id -> open orders on Lighter, shared by the chart lines and the Orders tab
 const fade = (c) => (/^#[0-9a-f]{6}$/i.test(c) ? c + "b0" : c); // hex colour at ~70% for provisional lines
 // a trigger order that isn't reduce-only opens a position: it is no SL or TP
@@ -1158,7 +1302,7 @@ function toggleChartEl(k) {
   chartEls[k] = !chartEls[k];
   store("chartEls", chartEls);
   renderChartEls();
-  panels.forEach((p) => { p.drawLines(); p.drawMarkers(); });
+  panels.forEach((p) => { p.drawLines(); p.drawMarkers(); p.drawBreakouts(); });
   if (k === "zscore") panels.forEach((p) => { p.drawZ(); p.renderLegend(); });
   if (k === "preview" || k === "labels") updateTicketSummary(); // the ticket's lines are drawn from there
   if (k === "orders" && chartEls.orders) fetchOpenOrders().catch(() => {});
@@ -4946,14 +5090,44 @@ let eventRules = [];
 const EV_STATUS = { waiting: "in attesa", window: "range pronto", done: "eseguito", expired: "scaduto", blocked: "bloccato", skipped: "saltato" };
 
 async function loadEventRules() {
-  if (!info.trading) { eventRules = []; return; }
+  if (!info.trading) { eventRules = []; panels.forEach((p) => { if (p.drawBreakouts()) p.drawLines(); }); return; }
   const list = await api("/rules").catch(() => null);
   if (!list) return;
   const ev = list.filter((r) => r.type === "event_trade");
-  if (JSON.stringify(ev) === JSON.stringify(eventRules)) return;
+  // the charts also when the list is the same (it may have been emptied to force this reload)
+  const redraw = () => panels.forEach((p) => { if (p.drawBreakouts()) p.drawLines(); });
+  if (JSON.stringify(ev) === JSON.stringify(eventRules)) return redraw();
   eventRules = ev;
   renderEcon();
+  redraw();
+  refreshForming();
 }
+
+// breakout rules shown on a market's charts: waiting, in their window, or entered (faded, for a few hours)
+const evForming = {}; // rule id -> { hi, lo }: the range while it forms, from the 1m candles before the event
+function breakoutsOn(mid) {
+  const now = Date.now() / 1000;
+  return eventRules.filter((r) => r.mode === "breakout" && r.market_id === mid
+    && (["waiting", "window"].includes(r.status) || (r.status === "done" && now < r.event_ts + 6 * 3600)));
+}
+// the engine's range once fixed (the server keeps it in the rule's state, paper on the rule), else the forming one
+function ruleRange(r) {
+  const st = r.state || {}, hi = r.high ?? st.high, lo = r.low ?? st.low;
+  return hi > 0 && lo > 0 ? { hi, lo, fixed: true } : evForming[r.id] || null;
+}
+async function refreshForming() {
+  const now = Date.now() / 1000;
+  for (const r of eventRules) {
+    if (r.mode !== "breakout" || r.status !== "waiting") continue;
+    const span = (r.range_minutes || 15) * 60;
+    if (now < r.event_ts - span || now > r.event_ts + 300) { delete evForming[r.id]; continue; }
+    const bars = await api(`/candles?market_id=${r.market_id}&resolution=1m&count=${(r.range_minutes || 15) + 3}`).catch(() => null);
+    const pre = (bars || []).filter((c) => c.time >= r.event_ts - span && c.time < r.event_ts);
+    if (pre.length) evForming[r.id] = { hi: Math.max(...pre.map((c) => c.high)), lo: Math.min(...pre.map((c) => c.low)) };
+  }
+  panels.forEach((p) => p.drawBreakouts());
+}
+setInterval(() => { if (eventRules.length) refreshForming(); }, 15000);
 
 const evTradeBtn = (e) => (info.trading && e.ts > Date.now() / 1000 && !e.approx && e.when !== "time not given"
   ? `<button class="ev-trade" data-evtrade="${esc(e.id)}" title="${t("Trade su questo evento")}">⚡</button>` : "");
