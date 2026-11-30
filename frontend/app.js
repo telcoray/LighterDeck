@@ -2227,7 +2227,7 @@ function renderNews() {
   const light = +bg[0] + +bg[1] + +bg[2] > 384;
   $$("#newsScope [data-scope]").forEach((b) => { b.classList.toggle("active", b.dataset.scope === newsScope); b.setAttribute("aria-checked", String(b.dataset.scope === newsScope)); });
   const feed = newsScope === "market" ? { market: tvMarket(m) } : tvFeed(m);
-  const src = "tv-news.html?c=" + encodeURIComponent(JSON.stringify({ ...feed, theme: light ? "light" : "dark", locale: TV_LOCALES[LANG] || "en" }));
+  const src = "tv-news.html?c=" + encodeURIComponent(JSON.stringify({ ...feed, mode: "compact", theme: light ? "light" : "dark", locale: TV_LOCALES[LANG] || "en" }));
   const f = $("#newsFrame");
   if (f.dataset.src !== src) { f.dataset.src = src; f.src = src; }
 }

@@ -4,7 +4,7 @@
   var cfg = {};
   try { cfg = JSON.parse(new URLSearchParams(location.search).get("c") || "{}"); } catch (e) {}
   var conf = {
-    displayMode: "regular", isTransparent: true, width: "100%", height: "100%",
+    displayMode: cfg.mode || "regular", isTransparent: true, width: "100%", height: "100%",
     colorTheme: cfg.theme === "light" ? "light" : "dark", locale: cfg.locale || "en",
   };
   if (cfg.symbol) { conf.feedMode = "symbol"; conf.symbol = cfg.symbol; }
