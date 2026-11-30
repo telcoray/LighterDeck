@@ -6779,6 +6779,7 @@ window.addEventListener("eip6963:announceProvider", (e) => {
   walletProviders.set(e.detail.info.uuid, e.detail);
   $("#keyWallet").classList.remove("hidden");
   $("#keyCreate").classList.remove("hidden");
+  $("#keyNoWallet").classList.add("hidden");
 });
 window.dispatchEvent(new Event("eip6963:requestProvider"));
 setTimeout(() => { // older wallets only inject window.ethereum
@@ -6786,6 +6787,7 @@ setTimeout(() => { // older wallets only inject window.ethereum
     walletProviders.set("injected", { info: { name: "Browser wallet" }, provider: window.ethereum });
     $("#keyWallet").classList.remove("hidden");
     $("#keyCreate").classList.remove("hidden");
+    $("#keyNoWallet").classList.add("hidden");
   }
 }, 500);
 
@@ -6859,7 +6861,11 @@ function openKeyDialog(justConnected = false) {
   $("#keyError").classList.add("hidden");
   $("#keyAccounts").innerHTML = "";
   pasteOpen($("#keyPrivate").value.trim() !== "" || $("#keyAddress").value.trim() !== "");
-  $("#keyMobileHint").classList.toggle("hidden", !browser || walletProviders.size > 0 || !matchMedia("(pointer: coarse)").matches);
+  const mobileHint = browser && !walletProviders.size && matchMedia("(pointer: coarse)").matches;
+  $("#keyMobileHint").classList.toggle("hidden", !mobileHint);
+  // on the public site the wallet button shows even without a wallet, so the way exists: a line says what it needs
+  if (browser) $("#keyCreate").classList.remove("hidden");
+  $("#keyNoWallet").classList.toggle("hidden", walletProviders.size > 0 || mobileHint);
   keyReady();
   $("#keyShade").classList.remove("hidden");
   $("#keyModal").classList.remove("hidden");
@@ -7275,6 +7281,11 @@ function wireKeyDialog() {
   };
   $("#keyCreateBtn").onclick = () => {
     const list = [...walletProviders.values()];
+    if (!list.length) { // no wallet: the line under the button says so; the paste fields are the way left
+      pasteOpen(true);
+      if (!touchUI()) $("#keyAddress").focus();
+      return;
+    }
     if (list.length === 1) return createWithWallet(list[0].provider);
     $("#keyCreateWallets").innerHTML = list.map((w, i) =>
       `<button type="button" class="chip" data-wallet="${i}">${w.info.icon ? `<img src="${esc(w.info.icon)}" alt="">` : ""}${esc(w.info.name)}</button>`).join("");

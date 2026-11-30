@@ -296,6 +296,7 @@ const EN = {
   "Crea una chiave con il wallet": "Create a key with my wallet",
   "Una firma nel wallet, senza transazioni né gas: LighterDeck genera la chiave in questo browser e la registra sul tuo account Lighter.": "One signature in your wallet, no transaction and no gas: LighterDeck makes the key in this browser and registers it on your Lighter account.",
   "oppure incolla una chiave che hai già": "or paste a key you already have",
+  "Per creare la chiave da qui serve un wallet nel browser, come Rabby o MetaMask. Senza, incolla una chiave creata su Lighter.": "Creating the key here needs a wallet in your browser, like Rabby or MetaMask. Without one, paste a key made on Lighter.",
   "Spunta i Termini d'uso qui sotto per continuare": "Tick the Terms of use below to continue",
   "Collegamento al wallet…": "Connecting to the wallet…",
   "Preparazione…": "Preparing…",
