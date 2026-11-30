@@ -2198,8 +2198,8 @@ const TV_EXCHANGE = Object.fromEntries([
   ["NASDAQ", "NVDA MU AMZN AAPL TSLA GOOGL META SNDK MSFT NBIS INTC AMD CRCL MSTR COIN STRC HOOD PLTR IREN MRVL CRWV ASML LITE RKLB TTWO MRNA AVGO AAOI QCOM ARM WDC CBRS"],
   ["NYSE", "IBM ORCL TSM BABA DELL BB GME NOW BE GEV"], ["AMEX", "BMNR"], ["BIST", "ASELS"], ["HKEX", "SMIC:981"],
 ].flatMap(([ex, list]) => list.split(" ").map((x) => { const [sym, code] = x.split(":"); return [sym, `${ex}:${code || sym}`]; })));
-const TV_LOCALES = { it: "it", en: "en", zh: "zh_CN", ko: "kr" };
-const TV_SITES = { it: "it", zh: "cn", ko: "kr" }; // TradingView's site in the page's language (www otherwise)
+// always TradingView in English: its other languages show only the news and posts written in them, which leaves
+// out most of them
 let showNews = load("news", false), newsScope = load("newsScope", "asset");
 // a market's whole news feed, by kind
 function tvMarket(m) {
@@ -2231,8 +2231,8 @@ function renderNews() {
   // what TradingView's users post on this asset (Minds), on TradingView: only for a market it lists
   const talk = $("#newsTalk");
   talk.classList.toggle("hidden", !asset.symbol);
-  if (asset.symbol) talk.href = `https://${TV_SITES[LANG] || "www"}.tradingview.com/symbols/${encodeURIComponent(asset.symbol.replace(":", "-"))}/minds/`;
-  const src = "tv-news.html?c=" + encodeURIComponent(JSON.stringify({ ...feed, mode: "compact", theme: light ? "light" : "dark", locale: TV_LOCALES[LANG] || "en" }));
+  if (asset.symbol) talk.href = `https://www.tradingview.com/symbols/${encodeURIComponent(asset.symbol.replace(":", "-"))}/minds/`;
+  const src = "tv-news.html?c=" + encodeURIComponent(JSON.stringify({ ...feed, mode: "compact", theme: light ? "light" : "dark", locale: "en" }));
   const f = $("#newsFrame");
   if (f.dataset.src !== src) { f.dataset.src = src; f.src = src; }
 }
