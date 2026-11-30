@@ -73,6 +73,7 @@ function applyTheme(id) {
   const theme = THEMES.find((t) => t.id === id) || THEMES[0];
   document.documentElement.dataset.theme = theme.id;
   store("theme", theme.id);
+  if (typeof renderNews === "function" && markets.length) renderNews(); // the news widget's light or dark
   panels.forEach((p) => {
     p.chart.applyOptions(chartTheme());
     p.series.applyOptions({ upColor: C.green, downColor: C.red, wickUpColor: C.green, wickDownColor: C.red });
@@ -1313,6 +1314,7 @@ function setActive(i) {
   renderTitle();
   if (curView === "trade" && activeMarket()) syncUrl(false); // /trade/<market> follows the selected chart
   loadBook();
+  renderNews();
   renderEcon(); // the calendar follows the selected market
 }
 
@@ -2181,6 +2183,60 @@ function toggleBook(v) {
   $("#book").classList.toggle("hidden", !v);
   $("#obToggle").classList.toggle("active", v);
   bookStream();
+}
+// ---------- the Feed column: TradingView's news on the chart's market ----------
+// A Lighter market's TradingView symbol: the ones that differ by name, then by kind (stocks and ETFs under their
+// ticker, FX pairs, coins against the dollar). A market TradingView doesn't list (pre-IPO, pre-launch, compute)
+// gets the news of its whole market.
+const TV_SYMBOLS = { XAU: "TVC:GOLD", XAG: "TVC:SILVER", WTI: "TVC:USOIL", BRENTOIL: "TVC:UKOIL", NATGAS: "NYMEX:NG1!",
+  XCU: "COMEX:HG1!", XPT: "TVC:PLATINUM", XPD: "TVC:PALLADIUM", PAXG: "CRYPTO:PAXGUSD", SPY: "AMEX:SPY", QQQ: "NASDAQ:QQQ",
+  IWM: "AMEX:IWM", SOXL: "AMEX:SOXL", EWY: "AMEX:EWY", KORU: "AMEX:KORU", US100: "NASDAQ:NDX", US500: "SP:SPX",
+  TUR30: "BIST:XU030", US10Y: "TVC:US10Y", USDKRW: "FX_IDC:USDKRW", TENCENT: "HKEX:700", XIAOMI: "HKEX:1810",
+  SKHYNIXUSD: "KRX:000660", SAMSUNGUSD: "KRX:005930", HYUNDAIUSD: "KRX:005380" };
+// stocks need their exchange on TradingView (a bare ticker shows nothing); one not listed here gets stock news
+const TV_EXCHANGE = Object.fromEntries([
+  ["NASDAQ", "NVDA MU AMZN AAPL TSLA GOOGL META SNDK MSFT NBIS INTC AMD CRCL MSTR COIN STRC HOOD PLTR IREN MRVL CRWV ASML LITE RKLB TTWO MRNA AVGO AAOI QCOM ARM WDC CBRS"],
+  ["NYSE", "IBM ORCL TSM BABA DELL BB GME NOW BE GEV"], ["AMEX", "BMNR"], ["BIST", "ASELS"], ["HKEX", "SMIC:981"],
+].flatMap(([ex, list]) => list.split(" ").map((x) => { const [sym, code] = x.split(":"); return [sym, `${ex}:${code || sym}`]; })));
+const TV_LOCALES = { it: "it", en: "en", zh: "zh_CN", ko: "kr" };
+let showNews = load("news", false), newsScope = load("newsScope", "asset");
+// a market's whole news feed, by kind
+function tvMarket(m) {
+  const cats = m.categories || [], has = (c) => cats.includes(c);
+  if (has("FX")) return "forex";
+  if (has("STOCK") || has("ETF") || has("PRE_IPO") || has("BONDS")) return "stock";
+  if (has("COMMODITIES") && m.symbol !== "PAXG") return "futures";
+  return "crypto";
+}
+function tvFeed(m) {
+  const sym = m.symbol, cats = m.categories || [], has = (c) => cats.includes(c);
+  if (TV_SYMBOLS[sym]) return { symbol: TV_SYMBOLS[sym] };
+  if (has("PRE_IPO")) return { market: "stock" };
+  if (has("PRE_LAUNCH") || has("COMPUTE")) return { market: "crypto" };
+  if (TV_EXCHANGE[sym]) return { symbol: TV_EXCHANGE[sym] };
+  if (has("STOCK") || has("ETF")) return { market: "stock" };
+  if (has("FX")) return { symbol: "FX:" + sym };
+  if (has("COMMODITIES")) return { market: "futures" };
+  return { symbol: "CRYPTO:" + sym.replace(/^1000+/, "") + "USD" };
+}
+function renderNews() {
+  if (!showNews) return;
+  const pr = activePair(), m = pr ? pr[0] : activeMarket(); // a spread: its first market
+  if (!m) return;
+  const bg = getComputedStyle(document.body).backgroundColor.match(/\d+/g) || [0, 0, 0];
+  const light = +bg[0] + +bg[1] + +bg[2] > 384;
+  $$("#newsScope [data-scope]").forEach((b) => { b.classList.toggle("active", b.dataset.scope === newsScope); b.setAttribute("aria-checked", String(b.dataset.scope === newsScope)); });
+  const feed = newsScope === "market" ? { market: tvMarket(m) } : tvFeed(m);
+  const src = "tv-news.html?c=" + encodeURIComponent(JSON.stringify({ ...feed, theme: light ? "light" : "dark", locale: TV_LOCALES[LANG] || "en" }));
+  const f = $("#newsFrame");
+  if (f.dataset.src !== src) { f.dataset.src = src; f.src = src; }
+}
+function toggleNews(v) {
+  showNews = v;
+  store("news", v);
+  $("#news").classList.toggle("hidden", !v);
+  $("#newsToggle").classList.toggle("active", v);
+  renderNews();
 }
 function toggleTape(v) {
   showTape = v;
@@ -5839,6 +5895,14 @@ function wire() {
   $$("#layouts button").forEach((b) => (b.onclick = () => { layout = b.dataset.layout; store("layout", layout); buildCharts(); }));
   $("#obToggle").onclick = () => toggleBook(!showBook);
   $("#tapeToggle").onclick = () => toggleTape(!showTape);
+  $("#newsToggle").onclick = () => toggleNews(!showNews);
+  $("#newsScope").onclick = (e) => {
+    const b = e.target.closest("[data-scope]");
+    if (!b) return;
+    newsScope = b.dataset.scope;
+    store("newsScope", newsScope);
+    renderNews();
+  };
   $("#mktSelect").onclick = (e) => {
     if (e.target.closest("#mkStar")) { // the star: in or out of the favourites, without opening the list
       const pr = activePair(), sym = pr ? `${pr[0].symbol}/${pr[1].symbol}` : activeMarket().symbol;
@@ -7281,6 +7345,7 @@ async function init() {
   document.documentElement.classList.remove("booting");
   toggleBook(showBook);
   toggleTape(showTape);
+  toggleNews(showNews);
   renderAccount();
   const lastView = load("view", "trade");
   switchView(route.view || (location.pathname === "/" && $("#view-" + lastView) ? lastView : "trade"), { fromUrl: true }); // a page since removed: trade

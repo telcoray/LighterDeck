@@ -786,3 +786,5 @@ Object.assign(DICTS.zh, { "Hide the panel": "隐藏面板", "Show the panel": "�
 Object.assign(DICTS.zh, { "Lighter's main exchange": "Lighter 的主交易所", "Lighter on Robinhood Chain: its own markets, accounts and keys": "Robinhood Chain 上的 Lighter：独立的市场、账户和密钥" });
 Object.assign(DICTS.zh, { "Refresh the chart": "刷新图表" });
 Object.assign(DICTS.zh, { "Zoom out": "缩小", "Zoom in": "放大", "Back in time": "向前滚动", "Forward in time": "向后滚动" });
+Object.assign(DICTS.zh, { "News on the chart's asset, from TradingView": "图表资产的新闻，来自 TradingView" });
+Object.assign(DICTS.zh, { "News on the chart's asset": "图表资产的新闻", "News on its whole market (crypto, stocks, forex, commodities)": "整个市场的新闻（加密、股票、外汇、商品）", "News": "新闻" });

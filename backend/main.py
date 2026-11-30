@@ -180,6 +180,20 @@ async def auth(request: Request, call_next):
                 2 if path == "/api/tick" else 0)
         if edge:
             response.headers["Cloudflare-CDN-Cache-Control"] = f"public, max-age={edge}"
+    if path == "/tv-news.html":
+        # TradingView's news widget runs here, framed by the Trade page: sandboxed (an origin of its own, no
+        # access to the page or its storage), allowed only TradingView's script and frames
+        own = f"{request.headers.get('x-forwarded-proto') or request.url.scheme}://{request.headers.get('host', '')}"
+        response.headers["Content-Security-Policy"] = "; ".join((
+            "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox",
+            "default-src 'none'",
+            f"script-src 'self' {own} https://s3.tradingview.com",
+            "style-src 'unsafe-inline'",
+            "img-src https: data:",
+            "frame-src https://*.tradingview.com https://*.tradingview-widget.com",
+            "frame-ancestors 'self'",
+        ))
+        response.headers["X-Frame-Options"] = "SAMEORIGIN"
     response.headers.setdefault("Cache-Control", "no-cache")
     for k, v in SECURITY_HEADERS.items():  # a response that sets its own (the logos) keeps it
         response.headers.setdefault(k, v)
