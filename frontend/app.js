@@ -5221,6 +5221,7 @@ function applyPublic() {
   }
   $("#pubGithub").href = info.github_url;
   $("#pubReferral").href = info.referral_url;
+  $("#pubTour").onclick = (e) => { e.preventDefault(); startTour(); };
   $("#pubBar").classList.toggle("hidden", !!load("pubbarClosed", false));
   $("#pubClose").onclick = () => { store("pubbarClosed", true); $("#pubBar").classList.add("hidden"); };
   if (!load("residence", false)) { $("#resVeil").classList.remove("hidden"); $("#resModal").classList.remove("hidden"); }
@@ -7096,6 +7097,119 @@ function wirePaper() {
     setPaper(true);
     toast(t("Paper trading: prezzi veri, soldi finti"));
   };
+}
+
+// ================= guided tour of the Trade page =================
+// a spotlight on one part of the page at a time, with a card beside it; steps whose part isn't on screen
+// (a phone's layout, a closed panel) are skipped
+const TOUR_STEPS = () => [
+  { title: "Benvenuto su LighterDeck", text: liveFirst()
+    ? "Un terminale per i perpetual di Lighter. Parti in paper trading, con soldi virtuali e prezzi veri: nessun rischio finché non colleghi una chiave. Ecco la pagina Trade in un minuto."
+    : "Un terminale per i perpetual di Lighter, con paper trading: soldi virtuali e prezzi veri, senza rischi. Ecco la pagina Trade in un minuto." },
+  { sel: "#ticker", title: "I tuoi preferiti", text: "Prezzo e variazione 24h dei mercati che segui. Passa il mouse per un grafico rapido, clicca per aprirlo, trascina per riordinarli. Ci sono anche i pair, come LIT/HYPE." },
+  { sel: ".marketbar", title: "Mercato e statistiche", text: "Clicca il nome per scegliere fra cripto, azioni, indici, materie prime e valute; ★ lo mette nei preferiti. ÷ Spread divide il mercato per un altro, per il pair trading. Clicca il funding per il suo storico." },
+  { sel: "#view-trade .toolbar", title: "Timeframe e layout", text: "Timeframe, uno, due o quattro grafici, gli elementi da mostrare sul grafico, order book e trades." },
+  { sel: "#charts", title: "Grafici", text: "Clicca un grafico per renderlo attivo: ticket e statistiche seguono quello. Clic destro su un prezzo per un limit o un alert; le linee di ordini, SL e TP si trascinano col mouse." },
+  { sel: "#view-trade .ticket", title: "Ticket", text: "Market, limit e ordini avanzati: condizionale, TWAP, scale, chase, iceberg ed event trade. Leva, stop-loss, più take-profit e trailing stop si impostano prima di inviare." },
+  { sel: "#accountPill", title: liveFirst() ? "Paper o Live" : "Paper trading", text: liveFirst()
+    ? "Paper usa soldi virtuali. Live collega la tua API key di Lighter: resta in questo browser e gli ordini si firmano qui."
+    : "Qui vedi il conto paper: saldo, PnL e la possibilità di ripartire da zero." },
+  { sel: "#bottom", title: "Posizioni e ordini", text: "Posizioni aperte, ordini, storico di trade e funding, esecuzioni e alert di prezzo." },
+  { sel: "#view-trade .card.cal", title: "Calendario", text: "Aperture dei mercati ed eventi macro del mercato che guardi: sul grafico compaiono come segni, per non farti sorprendere." },
+  { sel: "#views", title: "Le altre pagine", text: "Mercati per confrontarli tutti, il Calendario completo, Automazioni per ciò che lavora da solo (stop che seguono il prezzo, event trade…) e Account per equity e PnL." },
+  { sel: "#hkOpen", title: "Scorciatoie", text: "Premi ? per vedere le scorciatoie da tastiera. Buon trading!" },
+];
+const tour = { steps: [], i: 0, el: null };
+const tourTarget = (s) => {
+  const el = s.sel && $(s.sel);
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  return r.width > 4 && r.height > 4 && getComputedStyle(el).visibility !== "hidden" ? el : null;
+};
+function startTour() {
+  if (curView !== "trade") switchView("trade");
+  hidePeek();
+  if (!tour.el) {
+    tour.el = document.createElement("div");
+    tour.el.className = "tour hidden";
+    tour.el.innerHTML = `<div class="tour-block"></div><div class="tour-spot"></div>
+      <div class="tour-card" role="dialog" aria-live="polite"><div class="tour-head"><b></b><button type="button" class="xbtn" data-tour="end" aria-label="${esc(t("Chiudi"))}">✕</button></div>
+      <p></p><div class="tour-foot"><span class="muted"></span><div class="grow"></div>
+      <button type="button" class="tool" data-tour="back"></button><button type="button" class="primary" data-tour="next"></button></div></div>`;
+    document.body.append(tour.el);
+    tour.el.onclick = (e) => {
+      const b = e.target.closest("[data-tour]");
+      if (b) tourGo(b.dataset.tour);
+    };
+    document.addEventListener("keydown", (e) => {
+      if (tour.el.classList.contains("hidden")) return;
+      if (e.key === "Escape") tourGo("end");
+      else if (e.key === "ArrowRight" || e.key === "Enter") tourGo("next");
+      else if (e.key === "ArrowLeft") tourGo("back");
+      else return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }, true);
+    window.addEventListener("resize", () => { if (!tour.el.classList.contains("hidden")) tourPlace(); });
+    window.addEventListener("scroll", () => { if (!tour.el.classList.contains("hidden")) tourPlace(); }, true);
+  }
+  // once the page has settled into the Trade view
+  requestAnimationFrame(() => {
+    tour.steps = TOUR_STEPS().filter((s) => !s.sel || tourTarget(s));
+    tour.i = 0;
+    tour.el.classList.remove("hidden");
+    tourShow();
+  });
+}
+function tourGo(dir) {
+  if (dir === "end" || (dir === "next" && tour.i === tour.steps.length - 1)) { tour.el.classList.add("hidden"); return; }
+  tour.i = Math.max(0, Math.min(tour.steps.length - 1, tour.i + (dir === "next" ? 1 : -1)));
+  tourShow();
+}
+function tourShow() {
+  const s = tour.steps[tour.i], card = $(".tour-card", tour.el);
+  $(".tour-head b", card).textContent = t(s.title);
+  $("p", card).textContent = t(s.text);
+  $(".tour-foot .muted", card).textContent = `${tour.i + 1} / ${tour.steps.length}`;
+  const back = $('[data-tour="back"]', card), next = $('[data-tour="next"]', card);
+  back.textContent = t("Indietro");
+  back.classList.toggle("hidden", tour.i === 0);
+  next.textContent = tour.i === tour.steps.length - 1 ? t("Fine") : tour.i === 0 ? t("Inizia") : t("Avanti");
+  // a part below or above the screen (a phone scrolls the page) is brought into view first
+  const el = tourTarget(s);
+  if (el) {
+    const r = el.getBoundingClientRect();
+    if (r.top < 0 || r.bottom > innerHeight) el.scrollIntoView({ block: r.height > innerHeight * 0.6 ? "start" : "center" });
+  }
+  tourPlace();
+  next.focus({ preventScroll: true });
+}
+function tourPlace() {
+  const el = tourTarget(tour.steps[tour.i]), spot = $(".tour-spot", tour.el), card = $(".tour-card", tour.el);
+  const W = innerWidth, H = innerHeight, gap = 10, pad = 4;
+  card.style.left = card.style.top = "0px";
+  const cw = card.offsetWidth, ch = card.offsetHeight;
+  if (!el) { // no target: the card in the middle of the dimmed page
+    spot.classList.add("none");
+    card.style.left = (W - cw) / 2 + "px";
+    card.style.top = (H - ch) / 2 + "px";
+  } else {
+    spot.classList.remove("none");
+    const r = el.getBoundingClientRect();
+    const x = Math.max(2, r.left - pad), y = Math.max(2, r.top - pad);
+    const w = Math.min(W - 2, r.right + pad) - x, h = Math.min(H - 2, r.bottom + pad) - y;
+    Object.assign(spot.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
+    // the card where it fits: below, above, right, left, else over the target's lower part
+    const clampX = (v) => Math.max(8, Math.min(W - cw - 8, v)), clampY = (v) => Math.max(8, Math.min(H - ch - 8, v));
+    let L, T;
+    if (y + h + gap + ch <= H - 8) [L, T] = [clampX(x), y + h + gap];
+    else if (y - gap - ch >= 8) [L, T] = [clampX(x), y - gap - ch];
+    else if (x + w + gap + cw <= W - 8) [L, T] = [x + w + gap, clampY(y)];
+    else if (x - gap - cw >= 8) [L, T] = [x - gap - cw, clampY(y)];
+    else [L, T] = [clampX(x + (w - cw) / 2), clampY(y + h - ch - 16)];
+    card.style.left = L + "px";
+    card.style.top = T + "px";
+  }
 }
 
 // ================= keyboard shortcuts =================
