@@ -99,14 +99,15 @@ function swatch() {
 let info = {}, markets = [], bySymbol = {}, byId = {};
 let prices = {}, account = null, events = [], lastTick = 0;
 let panels = [];
-// first visit: four charts across crypto, gold and a stock, to show what Lighter lists
+// first visit: BTC and ETH on top, SPY and LIT below, to show that Lighter lists more than crypto
 let panelCfg = load("panels", [
-  { symbol: "BTC", tf: "1h" }, { symbol: "ETH", tf: "1h" }, { symbol: "XAU", tf: "1h" }, { symbol: "HOOD", tf: "1h" },
+  { symbol: "BTC", tf: "1h" }, { symbol: "ETH", tf: "1h" }, { symbol: "SPY", tf: "1h" }, { symbol: "LIT", tf: "1h" },
 ]);
 // a phone shows one chart until it picks another layout; a computer starts with four
 let layout = load("layout", matchMedia("(hover: none), (max-width: 768px)").matches ? "1" : "4");
 let activeIdx = Math.min(load("active", 0), 3);
-let favs = load("favs", ["BTC", "ETH", "LIT", "WTI", "XAU"]); // first visit
+// first visit; LIT/HYPE shows at once that pairs are there too
+let favs = load("favs", ["BTC", "ETH", "LIT", "SPY", "XAU", "WTI", "NVDA", "LIT/HYPE"]);
 let showBook = load("book", false), showTape = load("tape", false);
 const ticket = { side: "buy", kind: "market" };
 
@@ -5223,7 +5224,7 @@ function applyPublic() {
   $("#pubBar").classList.toggle("hidden", !!load("pubbarClosed", false));
   $("#pubClose").onclick = () => { store("pubbarClosed", true); $("#pubBar").classList.add("hidden"); };
   if (!load("residence", false)) { $("#resVeil").classList.remove("hidden"); $("#resModal").classList.remove("hidden"); }
-  $("#resYes").onclick = () => { store("residence", true); $("#resVeil").classList.add("hidden"); $("#resModal").classList.add("hidden"); liveIntro(); };
+  $("#resYes").onclick = () => { store("residence", true); $("#resVeil").classList.add("hidden"); $("#resModal").classList.add("hidden"); };
   if (info.browser_trading) {
     $("#pubLong").textContent = t("Terminale per i perpetual di Lighter: gli ordini si firmano in questo browser e vanno dritti a Lighter. Per provare senza rischi c'è il paper trading.");
     $("#pubShort").textContent = t("Trading su Lighter · chiave nel tuo browser");
@@ -7033,13 +7034,6 @@ function renderTicketSwitch() {
   if (show) el.textContent = t("Oppure prova in paper trading");
 }
 
-// a live site's first visit: how to connect; closing it keeps the paper account the site starts in
-function liveIntro() {
-  if (!liveFirst() || Live.on || load("liveIntro", false) || !load("residence", false)) return;
-  store("liveIntro", true);
-  openKeyDialog();
-}
-
 function renderPaperModal() {
   const s = Paper.summary(), pnl = s.equity - s.balance;
   $("#paperEq").textContent = fusd(s.equity);
@@ -7534,7 +7528,6 @@ async function init() {
   wire();
   wireKeyDialog();
   wirePaper();
-  liveIntro();
   wireHotkeys();
   wireSelMenus();
   applyKeyHints();
