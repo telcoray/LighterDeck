@@ -1886,23 +1886,6 @@ async function peekBars(sym) {
   peek.cache.set(sym, { at: Date.now(), bars });
   return bars;
 }
-function peekHead(sym) {
-  const pr = pairOf(sym), m = bySymbol[sym];
-  let price = null, chg = null, dec = m;
-  if (pr) {
-    const [pa, pb] = [prices[pr[0].id], prices[pr[1].id]];
-    const xa = pa && (pa.last || pa.mark), xb = pb && (pb.last || pb.mark);
-    price = xa && xb ? xa / xb : null;
-    chg = pa && pb ? ((1 + pa.change / 100) / (1 + pb.change / 100) - 1) * 100 : null;
-    dec = price ? { price_decimals: ratioDecimals(price) } : null;
-  } else if (m && prices[m.id]) {
-    price = prices[m.id].last || prices[m.id].mark;
-    chg = prices[m.id].change;
-  }
-  const icon = pr ? `<span class="pair-ico">${ico(pr[0].symbol, "xs")}${ico(pr[1].symbol, "xs")}</span>` : ico(sym, "xs");
-  return `${icon}<b>${esc(sym)}</b><span class="num">${price ? fp(price, dec) : "—"}</span>`
-    + `<span class="chg ${chg !== null ? cls(chg) : ""}">${chg !== null ? fpct(chg) : ""}</span><span class="tf">24h · ${PEEK_TF}</span>`;
-}
 async function showPeek(el) {
   const sym = el.dataset.sym, box = $("#tkPeek");
   peek.sym = sym;
@@ -1919,7 +1902,8 @@ async function showPeek(el) {
   }
   peek.chart.applyOptions(chartTheme());
   peek.series.applyOptions({ upColor: C.green, downColor: C.red, wickUpColor: C.green, wickDownColor: C.red });
-  $(".tkp-head", box).innerHTML = peekHead(sym);
+  // the ticker item above already shows the name, price and change: only the timeframe here
+  $(".tkp-head", box).innerHTML = `<span class="tf">24h · ${PEEK_TF}</span>`;
   const r = el.getBoundingClientRect();
   box.style.left = Math.max(8, Math.min(r.left, innerWidth - 328)) + "px";
   box.style.top = r.bottom + 6 + "px";
