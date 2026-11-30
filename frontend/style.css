@@ -1751,19 +1751,19 @@ option { background: var(--surface); color: var(--text); }
 
 /* ================= automations page: live latency to Lighter, what it allows, the automations ================= */
 .ax-lede { max-width: 760px; margin: -4px 0 20px; color: var(--text-2); font-size: 13px; line-height: 1.6; }
-.ax-lat { margin: 0 0 26px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.ax-lat { margin: 0 0 26px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
 .ax-lat-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
 .ax-lat-head b { font-weight: 500; color: var(--text); font-size: 13px; }
 .ax-lat-head .muted { font-size: 11px; }
 .ax-lat-head .ghost { height: 26px; padding: 0 10px; font-size: 11px; }
 .ax-lat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-.ax-tile { padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.ax-tile { padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
 .ax-tile .k { display: block; color: var(--muted); font-size: 9.5px; text-transform: uppercase; letter-spacing: .08em; }
-.ax-tile b { display: block; margin-top: 6px; font-family: var(--mono); font-size: 24px; font-weight: 500; color: var(--text); font-variant-numeric: tabular-nums; }
+.ax-tile b { display: block; margin-top: 4px; font-family: var(--mono); font-size: 16px; font-weight: 500; color: var(--text); font-variant-numeric: tabular-nums; }
 .ax-tile b small { display: inline; margin-left: 3px; font-size: 12px; color: var(--muted); }
 .ax-tile > small { display: block; margin-top: 4px; color: var(--muted); font-size: 10.5px; line-height: 1.4; }
 .ax-tile.hero { border-color: color-mix(in srgb, var(--green) 40%, var(--line)); background: color-mix(in srgb, var(--green) 6%, var(--bg)); }
-.ax-tile.hero b { color: var(--green); font-size: 30px; }
+.ax-tile.hero b { color: var(--green); }
 .ax-why { margin: 14px 0 0; color: var(--text-2); font-size: 12.5px; line-height: 1.6; }
 .ax-why b { color: var(--text); font-weight: 500; }
 .ax-cols { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(260px, 1fr); gap: 28px; align-items: start; margin-bottom: 26px; }
@@ -1773,18 +1773,45 @@ option { background: var(--surface); color: var(--text); }
 .ax-points li::before { content: ""; position: absolute; left: 2px; top: 7px; width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
 .ax-points b { color: var(--text); font-weight: 500; }
 .ax-note { margin: 14px 0 0; color: var(--muted); font-size: 11px; line-height: 1.55; }
-.ax-cta { padding: 16px 18px; border: 1px solid var(--line-2); border-radius: 10px; }
+.ax-cta { display: flex; align-items: center; gap: 16px; margin: 0 0 26px; padding: 14px 16px; border: 1px solid var(--line-2); border-radius: 10px; }
+.ax-cta-text { flex: 1; min-width: 0; }
 .ax-cta b { display: block; color: var(--text); font-weight: 500; font-size: 13px; }
-.ax-cta p { margin: 6px 0 12px; color: var(--text-2); font-size: 12px; line-height: 1.55; }
-.ax-cta p:last-child { margin-bottom: 0; }
-.ax-cta .primary { width: 100%; }
+.ax-cta p { margin: 5px 0 0; color: var(--text-2); font-size: 12px; line-height: 1.55; }
+.ax-cta-btns { display: flex; gap: 8px; flex-shrink: 0; }
+.ax-cta-btns button { height: 32px; padding: 0 14px; white-space: nowrap; }
 .ax-cta .on { color: var(--green); }
 .ax-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin-bottom: 30px; }
 .ax-card { padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; }
 .ax-card b { color: var(--text); font-weight: 500; font-size: 12.5px; }
 .ax-card p { margin: 6px 0 0; color: var(--text-2); font-size: 11.5px; line-height: 1.5; }
+.ax-card small { display: block; margin-top: 8px; color: var(--muted); font-size: 10.5px; }
+/* the automations at work */
+.ax-h-row { display: flex; align-items: baseline; gap: 10px; }
+.ax-h-row .muted { font-size: 11px; }
+.ma-list { margin: 0 0 30px; border: 1px solid var(--line); border-radius: 10px; }
+.ma-row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--line); }
+.ma-row:first-child { border-top: 0; }
+.ma-row.paused .ma-main, .ma-row.past .ma-main { opacity: .55; }
+.ma-where { width: 14px; flex-shrink: 0; color: var(--muted); }
+.ma-main { flex: 1; min-width: 0; }
+.ma-t { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px; }
+.ma-t b { color: var(--text); font-weight: 500; }
+.ma-mk { display: inline-flex; align-items: center; gap: 5px; color: var(--text-2); }
+.ma-st { margin-left: auto; color: var(--text-2); font-family: var(--mono); font-size: 11px; }
+.ma-d { margin-top: 3px; color: var(--text-2); font-size: 11.5px; line-height: 1.5; }
+.ma-act { display: flex; gap: 6px; flex-shrink: 0; }
+.ma-act button { height: 26px; padding: 0 10px; font-size: 11px; }
+.ma-empty { padding: 16px; color: var(--text-2); font-size: 12px; line-height: 1.55; }
+.ma-go { display: flex; gap: 8px; margin-top: 10px; }
+.ma-go button { height: 28px; padding: 0 12px; font-size: 11.5px; }
+@media (max-width: 640px) {
+  .ax-cta { flex-direction: column; align-items: stretch; }
+  .ax-cta-btns button { flex: 1; }
+  .ma-row { flex-wrap: wrap; }
+  .ma-act { width: 100%; justify-content: flex-end; }
+}
 @media (max-width: 1100px) { .ax-lat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 860px) { .ax-cols { grid-template-columns: minmax(0, 1fr); } .ax-tile b { font-size: 20px; } .ax-tile.hero b { font-size: 24px; } }
+@media (max-width: 860px) { .ax-cols { grid-template-columns: minmax(0, 1fr); } }
 
 /* a favourite's chart on hover (a computer only): the last 24 hours in 15-minute candles */
 .tk-peek { position: fixed; z-index: 60; width: 320px; padding: 10px 10px 6px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); box-shadow: 0 10px 30px rgba(0,0,0,.45); pointer-events: none; }

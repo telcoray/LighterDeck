@@ -604,7 +604,7 @@ const Paper = (() => {
   function stepEvents() {
     const t0 = now() / 1000;
     for (const r of S.rules) {
-      if (!["waiting", "window"].includes(r.status) || !byId[r.market_id]) continue;
+      if (!["waiting", "window"].includes(r.status) || !byId[r.market_id] || r.enabled === false) continue; // paused: as the server's engine
       if (r.mode === "long" || r.mode === "short") {
         const at = r.event_ts + (r.delay_s || 0);
         if (t0 < at) continue;

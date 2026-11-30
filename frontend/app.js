@@ -5351,18 +5351,14 @@ function formToRule(form) {
   return out;
 }
 
+// every rule from /rules: on the server (the deck's own, or a visitor's with automations there) all kinds;
+// in paper, the event trades (stops and exits come from the paper account itself)
+let allRules = [];
 async function loadRules() {
-  const rules = await api("/rules").catch(() => []);
-  $("#rulesCount").textContent = rules.length ? t(rules.length === 1 ? "{n} regola" : "{n} regole", { n: rules.length }) : "";
-  const box = $("#rules");
-  if (!rules.length) { box.innerHTML = `<div class="empty" style="padding:8px 0">${t("Nessuna regola. Crea uno stop gestito o un trade su evento.")}</div>`; return; }
-  box.innerHTML = rules.map((r) => {
-    const status = r.type === "event_trade" ? r.status : r.type === "chase" || r.type === "iceberg" ? `${+(r.state.filled || 0)}/${+r.qty}` : r.state && r.state.stop ? "stop " + r.state.stop : t("in attesa");
-    const when = r.event_ts ? new Date(r.event_ts * 1000).toLocaleString(LOCALE, { weekday: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) + " · " : "";
-    return `<div class="rule"><div class="top"><span>${esc(r.description)}</span><span class="badge ${esc(r.status || "")}">${esc(status)}</span></div>
-      <div class="sub">${when}${r.enabled ? t("attiva") : t("in pausa")}${r.note ? " · " + esc(r.note) : ""}</div>
-      <div class="actions"><button data-toggle="${r.id}" data-en="${r.enabled ? 1 : 0}">${r.enabled ? t("Pausa") : t("Riattiva")}</button><button data-del="${r.id}" data-ck="del:${r.id}">${t("Elimina")}</button></div></div>`;
-  }).join("");
+  const rules = info.trading ? await api("/rules").catch(() => null) : [];
+  if (!rules) return;
+  allRules = rules;
+  renderMyAuto();
 }
 
 async function loadLimits() {
@@ -5675,6 +5671,12 @@ function wireLevWheel() {
   document.addEventListener("scroll", () => { if (lev.open && !lev.drag) levPlace(); }, true);
 }
 
+async function toggleArmed() {
+  const next = !info.armed;
+  if (next && !askConfirm("armed", t("Conferma Auto ON"))) return;
+  try { const r = await api(`/armed?armed=${next}`, { method: "POST" }); renderArmed(r.armed); } catch (e) { toast(e.message, true); }
+}
+
 function renderArmed(armed) {
   info.armed = armed;
   const b = $("#armedBtn");
@@ -5686,6 +5688,7 @@ function renderArmed(armed) {
   // trailing controls say whether they're running
   if (account) renderPositions();
   if ($("#tkTrailBox").children.length) trailHint($("#tkTrailBox"));
+  if (curView === "auto") renderAutoPage();
 }
 
 // ================= activity log =================
@@ -5753,6 +5756,7 @@ function onTick(msg) {
     renderTitle();
     updateTicketSummary();
     if (accChanged) renderAccount();
+    if (stopsChanged && curView === "auto") renderMyAuto();
     else if (account) renderPositions();
     if (msg.armed !== info.armed) renderArmed(msg.armed);
     if (msg.logs.length) addLogs(msg.logs);
@@ -5840,26 +5844,159 @@ async function measureLatency() {
 function renderAutoPage() {
   $("#autoOps").classList.toggle("hidden", !autoOpsShown());
   $("#autoState").classList.toggle("hidden", !autoOpsShown()); // the deck's own engine state
-  const cta = $("#axCta"), a = Live.on ? Live.auto() : {};
-  let html;
-  if (!info.public) {
-    html = Paper.on
-      ? `<b>${t("Sei in paper trading")}</b><p>${t("In paper le automazioni girano in questo browser, mentre la pagina è aperta. Passa al live per usare quelle del server.")}</p>`
-      : `<b>${info.armed ? `<span class="on">${t("Auto acceso")}</span>` : t("Auto spento")}</b><p>${t("Il motore di questo deck gira sul server: le regole qui sotto partono anche a pagina chiusa, quando Auto è acceso.")}</p>`;
+  $$("#view-auto .deck-card").forEach((c) => c.classList.toggle("hidden", !!info.public)); // pairs: the deck only
+  const a = Live.on ? Live.auto() : {};
+  const autoBtn = () => `<button type="button" class="${info.armed ? "ghost" : "primary"}" data-ax="armed" data-ck="armed">${info.armed ? t("Spegni Auto") : t("Accendi Auto")}</button>`;
+  let title, text, btns = "";
+  if (Paper.on) {
+    title = t("Paper trading: le automazioni girano in questa pagina");
+    text = t("Con soldi simulati, solo mentre LighterDeck è aperto.") + (info.public ? " " + (info.browser_automations
+      ? t("Con una chiave collegata girano sul server di LighterDeck, anche a pagina chiusa.") : t("Collega una chiave per usarle con il tuo conto Lighter.")) : "");
+    if (info.public) btns = `<button class="ghost" type="button" data-ax="key">${t("Collega una chiave")}</button>`;
+  } else if (!info.public) {
+    title = info.armed ? `<span class="on">${t("Auto acceso")}</span>` : t("Auto spento");
+    text = t("Il motore di questo deck gira sul server: le regole partono anche a pagina chiusa, quando Auto è acceso.");
+    btns = autoBtn();
   } else if (!Live.on) {
-    html = `<b>${t("Prova le automazioni")}</b><p>${Paper.on ? t("Sei in paper trading: trailing stop, uscite a scaglioni e breakeven girano in questo browser, con soldi simulati.") : ""} ${info.browser_automations ? t("Collega una chiave per farle girare sul server, anche a pagina chiusa.") : t("Collega una chiave per usarle con il tuo conto Lighter.")}</p><button class="primary" type="button" data-ax="key">${t("Collega una chiave")}</button>`;
-  } else if (info.browser_automations && !a.on) {
-    html = `<b>${t("Porta le automazioni sul server")}</b><p>${t("Affida al server una seconda chiave API, cifrata: le automazioni partono da lì, a pochi millisecondi da Lighter, anche a pagina chiusa. Puoi cancellarla quando vuoi.")}</p><button class="primary" type="button" data-ax="key">${t("Attiva le automazioni")}</button>`;
-  } else if (info.browser_automations) {
-    html = `<b class="on">${t("Automazioni attive sul server")}</b><p>${t("La tua chiave per le automazioni è sul server, cifrata. Accendi Auto in alto per farle partire.")}</p>`;
+    title = t("Prova le automazioni");
+    text = t("Collega una chiave per usarle con il tuo conto Lighter, oppure provale in paper.");
+    btns = `<button class="primary" type="button" data-ax="key">${t("Collega una chiave")}</button>`;
+  } else if (!info.browser_automations) {
+    title = t("Automazioni sul server non disponibili");
+    text = t("Su questo sito le automazioni sul server non sono attive: ordini, SL e TP restano su Lighter.");
+  } else if (!a.on) {
+    title = t("Porta le automazioni sul server");
+    text = t("Affida al server una seconda chiave API, cifrata: le automazioni partono da lì, a pochi millisecondi da Lighter, anche a pagina chiusa. Puoi cancellarla quando vuoi.");
+    btns = `<button class="primary" type="button" data-ax="key">${t("Attiva le automazioni")}</button>`;
   } else {
-    html = `<b>${t("Automazioni nella pagina")}</b><p>${t("Su questo sito le automazioni girano nel tuo browser, mentre la pagina è aperta.")}</p>`;
+    title = info.armed ? `<span class="on">${t("Attive sul server, Auto acceso")}</span>` : t("Attive sul server, Auto spento");
+    text = t("La tua chiave per le automazioni (API key #{n}) è sul server, cifrata. Con Auto spento nessuna regola invia ordini.", { n: a.api_key_index });
+    btns = autoBtn() + `<button class="ghost" type="button" data-ax="key">${t("Gestisci la chiave")}</button>`;
   }
-  cta.innerHTML = html;
+  $("#axCta").innerHTML = `<div class="ax-cta-text"><b>${title}</b><p>${text}</p></div>${btns ? `<div class="ax-cta-btns">${btns}</div>` : ""}`;
+  markConfirm();
+  renderMyAuto();
   renderLatency();
 }
+
+// ---------- the list of the automations at work: one row each, with pause and remove where they apply ----------
+const WORK_NAME = { chase: "Chase Limit", iceberg: "Iceberg" };
+function myAutomations() {
+  const rows = [], onServer = !Paper.on;
+  const ruleOf = (type, mid) => allRules.find((r) => r.type === type && r.market_id === mid);
+  // managed stops and trailing: from the account's stops, with their level now
+  for (const [id, s] of Object.entries(stops)) {
+    const m = byId[id];
+    if (!m) continue;
+    const trail = s.trail_pnl || s.trail_pct || s.trail_price || s.trail_atr;
+    const parts = [];
+    if (s.initial_stop_pct) parts.push(t("stop iniziale {p}%", { p: s.initial_stop_pct }));
+    if (trail) parts.push(t("trailing {d}", { d: trailLabel(s, m) }) + (s.trail_activate_pct ? " " + t("da PnL +{p}%", { p: s.trail_activate_pct }) : ""));
+    if (s.breakeven_at_pct) parts.push(t("breakeven a PnL +{p}%", { p: s.breakeven_at_pct }));
+    if (s.be_now) parts.push(t("a breakeven dopo il TP1"));
+    const rule = onServer && s.id ? s.id : null;
+    rows.push({ key: "stop:" + id, m, name: trail ? t("Trailing stop") : t("Stop gestito"), detail: parts.join(" · "),
+      status: s.stop ? t("stop a {p}", { p: fp(s.stop, m) }) : t("in attesa"), enabled: s.enabled !== false, rule, remove: { stop: id } });
+  }
+  // scaled exits
+  for (const [id, x] of Object.entries(exits)) {
+    const m = byId[id];
+    if (!m) continue;
+    const done = x.levels.filter((l) => l.done).length, rule = onServer ? ruleOf("exit_plan", +id) : null;
+    rows.push({ key: "exit:" + id, m, name: t("Uscite scalari"),
+      detail: x.levels.map((l, i) => `TP${i + 1} ${fsize(l.qty, m)} @ ${fp(l.price, m)}${l.done ? " ✓" : ""}`).join(" · ") + (x.be_after_tp1 ? " · " + t("breakeven dopo il TP1") : ""),
+      status: t("{d} di {n} eseguiti", { d: done, n: x.levels.length }), enabled: rule ? rule.enabled !== false : true, rule: rule && rule.id,
+      remove: rule ? { rule: rule.id } : null, keepNote: !rule });
+  }
+  // event trades and the worked orders the server keeps as rules
+  for (const r of allRules) {
+    const m = byId[r.market_id];
+    if (!m) continue;
+    if (r.type === "event_trade") {
+      const live = ["waiting", "window"].includes(r.status);
+      const when = new Date(r.event_ts * 1000).toLocaleString(LOCALE, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+      const mode = { breakout: "Breakout", long: "Long", short: "Short" }[r.mode] || r.mode;
+      rows.push({ key: "rule:" + r.id, m, name: t("Trade su evento"),
+        detail: `${mode} ${fusd(r.size_usd, 0)} · ${esc(r.event_title || "")} · ${when}${r.stop_pct ? ` · SL ${r.stop_pct}%` : ""}${r.tp_pct ? ` · TP ${r.tp_pct}%` : ""}`,
+        status: t(EV_STATUS[r.status] || r.status), enabled: r.enabled !== false, rule: live ? r.id : null, remove: { rule: r.id }, past: !live });
+    } else if (WORK_NAME[r.type]) {
+      const side = r.side > 0 ? "Buy" : "Sell", st = r.state || {};
+      rows.push({ key: "rule:" + r.id, m, name: WORK_NAME[r.type],
+        detail: `${side} ${fsize(r.qty, m)}${r.type === "iceberg" ? ` @ ${fp(r.price, m)} · ${t("{p}% alla volta", { p: r.slice_pct })}` : r.cap ? ` · ${t("fino a {p}", { p: fp(r.cap, m) })}` : ""}`,
+        status: t("{f} di {q} eseguiti", { f: fsize(st.filled || 0, m), q: fsize(r.qty, m) }), enabled: r.enabled !== false, rule: r.id,
+        remove: { rule: r.id, order: st.order_index != null ? { market_id: r.market_id, order_index: st.order_index } : null } });
+    }
+  }
+  // in paper the worked orders are orders of the paper account
+  if (Paper.on) {
+    for (const o of Object.values(openOrders).flat()) {
+      const w = o.working, m = byId[o.market_id];
+      if (!w || !m) continue;
+      rows.push({ key: `work:${o.market_id}:${o.order_index}`, m, name: WORK_NAME[w.kind] || w.kind,
+        detail: `${o.is_ask ? "Sell" : "Buy"} ${fsize(w.qty, m)} @ ${fp(o.price, m)}`, status: t("{f} di {q} eseguiti", { f: fsize(w.filled || 0, m), q: fsize(w.qty, m) }),
+        enabled: true, remove: { order: { market_id: o.market_id, order_index: o.order_index } } });
+    }
+  }
+  return rows;
+}
+
+function renderMyAuto() {
+  const box = $("#myAuto");
+  if (!box) return;
+  const rows = myAutomations(), active = rows.filter((r) => !r.past).length;
+  $("#myAutoCount").textContent = active ? t(active === 1 ? "{n} attiva" : "{n} attive", { n: active }) : "";
+  if (!info.trading) { box.innerHTML = `<div class="ma-empty">${t("Collega una chiave o passa al paper trading per impostare automazioni.")}</div>`; return; }
+  if (!rows.length) {
+    box.innerHTML = `<div class="ma-empty">${t("Nessuna automazione attiva. Si impostano dal ticket (trailing stop, uscite scalari, Chase, Iceberg) e dal calendario (⚡ su un evento).")}
+      <div class="ma-go"><button class="ghost" type="button" data-ma-go="trade">${t("Vai al Trade")}</button><button class="ghost" type="button" data-ma-go="cal">${t("Apri il calendario")}</button></div></div>`;
+    return;
+  }
+  const html = rows.map((r) => `<div class="ma-row${r.enabled ? "" : " paused"}${r.past ? " past" : ""}">
+      <span class="ma-where">${r.past ? "" : runsIcon("auto")}</span>
+      <div class="ma-main">
+        <div class="ma-t"><b>${esc(r.name)}</b><span class="ma-mk">${ico(r.m.symbol, "sm")}${esc(r.m.symbol)}</span><span class="ma-st">${r.enabled ? esc(r.status) : t("in pausa")}</span></div>
+        <div class="ma-d">${r.detail}${r.keepNote ? ` · <span class="muted">${t("si tolgono annullando i TP in Ordini")}</span>` : ""}</div>
+      </div>
+      <div class="ma-act">${r.rule && !r.past ? `<button class="ghost" type="button" data-ma-pause="${esc(r.key)}">${r.enabled ? t("Pausa") : t("Riattiva")}</button>` : ""}${
+        r.remove ? `<button class="ghost danger" type="button" data-ma-del="${esc(r.key)}" data-ck="ma:${esc(r.key)}">${r.past ? t("Togli") : t("Rimuovi")}</button>` : ""}</div>
+    </div>`).join("");
+  if (box.dataset.html === html) return;
+  box.dataset.html = html;
+  box.innerHTML = html;
+  markConfirm();
+}
+
+async function onMyAuto(e) {
+  const go = e.target.closest("[data-ma-go]");
+  if (go) return switchView(go.dataset.maGo);
+  const p = e.target.closest("[data-ma-pause]"), d = e.target.closest("[data-ma-del]");
+  const row = (p || d) && myAutomations().find((r) => r.key === (p || d).dataset[p ? "maPause" : "maDel"]);
+  if (!row) return;
+  try {
+    if (p) {
+      await api(`/rules/${encodeURIComponent(row.rule)}`, { method: "PATCH", body: JSON.stringify({ enabled: !row.enabled }) });
+    } else {
+      if (!askConfirm(`ma:${row.key}`, t("Conferma"))) return;
+      const rm = row.remove;
+      if (rm.order) await api(`/cancel_order?market_id=${rm.order.market_id}&order_index=${rm.order.order_index}`, { method: "POST" }).catch(() => {});
+      if (rm.stop) await api(`/trail/${rm.stop}`, { method: "DELETE" });
+      else if (rm.rule) await api(`/rules/${encodeURIComponent(rm.rule)}`, { method: "DELETE" });
+      toast(rm.stop ? t("Automazione rimossa: lo stop già su Lighter resta all'ultimo livello.") : rm.order ? t("Automazione rimossa e ordine annullato.") : t("Automazione rimossa."));
+    }
+  } catch (x) { toast(x.message, true); }
+  eventRules = [];
+  await Promise.all([loadRules(), loadEventRules(), fetchOpenOrders(true).catch(() => {})]);
+  if (Paper.on) { stops = Paper.stops(); exits = Paper.exits(); }
+  renderMyAuto();
+  renderPositions();
+}
+
 function wireAutoPage() {
-  $("#axCta").addEventListener("click", (e) => { if (e.target.closest('[data-ax="key"]')) openKeyDialog(); });
+  $("#axCta").addEventListener("click", (e) => {
+    if (e.target.closest('[data-ax="key"]')) openKeyDialog();
+    if (e.target.closest('[data-ax="armed"]')) toggleArmed();
+  });
+  $("#myAuto").addEventListener("click", onMyAuto);
   loadServerLatency();
   setInterval(() => { if (!document.hidden) loadServerLatency(); }, 10000); // the server's figures move on (status bar too)
 }
@@ -5959,7 +6096,7 @@ function switchView(v, opts = {}) {
   if (v === "cal") renderCalPage();
   if (v === "log") loadChangelog();
   if (v === "account") loadAccountPage();
-  if (v === "auto") { renderAutoPage(); measureLatency(); if (autoOpsShown()) { loadRules(); loadLimits(); } }
+  if (v === "auto") { renderAutoPage(); measureLatency(); loadRules(); fetchOpenOrders(true).catch(() => {}); if (autoOpsShown()) loadLimits(); }
   store("view", v);
   curView = v;
   if (!opts.fromUrl) syncUrl(true);
@@ -6362,7 +6499,7 @@ function wire() {
   // a pending confirm goes away with Esc, a click on anything else, or a change in the ticket
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") { cancelConfirm(); panels.forEach((p) => p.hold && p.endMove(false)); if (fundView.open) toggleFunding(false); } });
   document.addEventListener("mousedown", (e) => {
-    if (pendingConfirm && !e.target.closest(`[data-ck="${pendingConfirm.key}"], #armedBtn`)) cancelConfirm();
+    if (pendingConfirm && !e.target.closest(`[data-ck="${pendingConfirm.key}"], #armedBtn, [data-ax="armed"]`)) cancelConfirm();
   });
   for (const ev of ["input", "change"]) $(".ticket").addEventListener(ev, () => { if (pendingConfirm && pendingConfirm.key === "order") cancelConfirm(); });
   // changing the ticket (size, slider, price, side, type…) makes the last answer stale
@@ -6373,11 +6510,7 @@ function wire() {
   });
 
   // automations
-  $("#armedBtn").onclick = async () => {
-    const next = !info.armed;
-    if (next && !askConfirm("armed", t("Conferma Auto ON"))) return;
-    try { const r = await api(`/armed?armed=${next}`, { method: "POST" }); renderArmed(r.armed); } catch (e) { toast(e.message, true); }
-  };
+  $("#armedBtn").onclick = toggleArmed;
   $("#modeSelect").onchange = (e) => {
     const br = e.target.value === "breakout";
     $$(".m-breakout").forEach((x) => x.classList.toggle("hidden", !br));
@@ -6390,16 +6523,6 @@ function wire() {
       catch (err) { toast(err.message, true); }
     };
   }
-  $("#rules").onclick = async (e) => {
-    const tog = e.target.closest("[data-toggle]"), d = e.target.closest("[data-del]");
-    if (tog) await api(`/rules/${tog.dataset.toggle}`, { method: "PATCH", body: JSON.stringify({ enabled: tog.dataset.en !== "1" }) });
-    if (d && !askConfirm(`del:${d.dataset.del}`, t("Conferma"))) return;
-    if (d) {
-      await api(`/rules/${d.dataset.del}`, { method: "DELETE" });
-      toast(t("Regola eliminata: un ordine stop già piazzato resta su Lighter."));
-    }
-    if (tog || d) loadRules();
-  };
 }
 
 function fillMid() {
