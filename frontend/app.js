@@ -7175,11 +7175,12 @@ function tourShow() {
   back.textContent = t("Indietro");
   back.classList.toggle("hidden", tour.i === 0);
   next.textContent = tour.i === tour.steps.length - 1 ? t("Fine") : tour.i === 0 ? t("Inizia") : t("Avanti");
-  // a part below or above the screen (a phone scrolls the page) is brought into view first
+  // a part off the screen (a phone scrolls the page) is brought into view first: centred when the card
+  // still fits above or below it, else at the top, so the card goes underneath
   const el = tourTarget(s);
   if (el) {
-    const r = el.getBoundingClientRect();
-    if (r.top < 0 || r.bottom > innerHeight) el.scrollIntoView({ block: r.height > innerHeight * 0.6 ? "start" : "center" });
+    const r = el.getBoundingClientRect(), need = card.offsetHeight + 18;
+    if (r.top < 0 || r.bottom > innerHeight) el.scrollIntoView({ block: (innerHeight - r.height) / 2 >= need ? "center" : "start" });
   }
   tourPlace();
   next.focus({ preventScroll: true });
@@ -7206,7 +7207,11 @@ function tourPlace() {
     else if (y - gap - ch >= 8) [L, T] = [clampX(x), y - gap - ch];
     else if (x + w + gap + cw <= W - 8) [L, T] = [x + w + gap, clampY(y)];
     else if (x - gap - cw >= 8) [L, T] = [x - gap - cw, clampY(y)];
-    else [L, T] = [clampX(x + (w - cw) / 2), clampY(y + h - ch - 16)];
+    else if (H - 8 - ch - gap - y >= 80) { // a part taller than the room left: its top lit, the card under it
+      const hh = H - 8 - ch - gap - y;
+      spot.style.height = hh + "px";
+      [L, T] = [clampX(x), y + hh + gap];
+    } else [L, T] = [clampX(x + (w - cw) / 2), clampY(y + h - ch - 16)];
     card.style.left = L + "px";
     card.style.top = T + "px";
   }
