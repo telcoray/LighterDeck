@@ -483,7 +483,7 @@ class Panel {
       if (ly !== null && Math.abs(ly - y) <= 6) items.push({ line: true, cls: "danger", label: t("Togli il {kind} della coppia", { kind: d.label }), run: () => setPairStop(d.pairStop.id, d.pairStop.k, null) });
     }
     const last = this.last && this.last.close;
-    if (!info.trading || !last) return items;
+    if (!info.trading || !last || browserKey()) return items; // ratio SL/TP: not with a browser key yet
     for (const { x, inv } of this.pairsHere()) {
       // the stored ratio is long over short; on an inverted chart, up here is down there
       const up = (price > last) !== inv, k = up ? "tp" : "sl";
@@ -4402,7 +4402,9 @@ function pairRow(x) {
   const legRow = (g) => `<tr class="leg"><td class="mk">${esc(g.m.symbol)}<small class="${g.side > 0 ? "up" : "down"}">${g.side > 0 ? "Long" : "Short"}</small></td>
     <td class="r ${g.side > 0 ? "up" : "down"}">${fsize(g.qty, g.m)}</td><td class="r">${fusd(g.value)}</td><td class="r">${fusd(g.margin)}</td>
     <td class="r">${fp(g.entry, g.m)}</td><td class="r">${fp(g.mark, g.m)}</td><td class="r liq">${fp(liqOf(g.m), g.m)}</td><td class="r pnl ${cls(g.upnl)}">${fusd(g.upnl)}</td><td class="r ${cls(g.funding || 0)}">${g.funding != null ? fsmall(g.funding) : ""}</td><td></td><td></td><td></td><td></td></tr>`;
-  const stop = (k) => `<button class="sltp-v ${k}${x[k] ? "" : " none"}" data-pstop="${x.id}:${k}" title="${t(k === "tp" ? "Take-profit della coppia sul rapporto" : "Stop-loss della coppia sul rapporto")}">${x[k] ? fmt(x[k]) : "—"}</button>`;
+  // with a browser key nobody watches the ratio with the page closed: the cell says so on a click
+  const stop = (k) => browserKey() ? `<button class="sltp-v ${k} none na" data-pstopna title="${t("SL/TP sul rapporto: non ancora con la chiave nel browser")}">—</button>`
+    : `<button class="sltp-v ${k}${x[k] ? "" : " none"}" data-pstop="${x.id}:${k}" title="${t(k === "tp" ? "Take-profit della coppia sul rapporto" : "Stop-loss della coppia sul rapporto")}">${x[k] ? fmt(x[k]) : "—"}</button>`;
   return `<tr class="pair-row"><td class="mk">${gotoBtn(sym)}<small class="up">${t("Coppia")}</small></td>
     <td class="r"><span class="up">L ${esc(ml.symbol)}</span> / <span class="down">S ${esc(ms.symbol)}</span></td>
     <td class="r main">${fusd(sum("value"))}<small class="pos-lev" title="${t("Funding all'ora delle due gambe insieme")}">funding ${fsmall(fundH)}/h</small></td>
@@ -6337,6 +6339,8 @@ function wire() {
   $("#btab-positions").onclick = async (e) => {
     const ps = e.target.closest("[data-pstop]");
     if (ps && info.trading) return editPairStop(ps);
+    const na = e.target.closest("[data-pstopna]");
+    if (na) { e.stopPropagation(); return openAutoPitch(na, "pairstop"); }
     const pc = e.target.closest("[data-pclose]");
     if (pc) {
       const f = +pc.dataset.f;
@@ -6347,7 +6351,7 @@ function wire() {
     const up = e.target.closest("[data-unpair]");
     if (up) { pairs = await api(`/pairs/${encodeURIComponent(up.dataset.unpair)}`, { method: "DELETE" }).catch((err) => { toast(err.message, true); return pairs; }); return renderPositions(); }
     const gb = e.target.closest("[data-pairfrom]");
-    if (gb) { e.stopPropagation(); if (document.body.classList.contains("browser-key")) return openAutoPitch(gb, "pair"); return openPairGroup(gb, +gb.dataset.pairfrom); }
+    if (gb) { e.stopPropagation(); return openPairGroup(gb, +gb.dataset.pairfrom); }
     const v = e.target.closest("[data-psl]");
     if (v && info.trading) { e.stopPropagation(); return openSltpPop(v); }
     const r = e.target.closest("[data-reverse]");
@@ -6735,7 +6739,8 @@ function renderTicketTrail() {
 // With the key in the browser, Trailing and the event trades need the automations on the server; their
 // buttons stay in view and a click explains what turning them on brings. Pairs aren't there yet with a
 // browser key: the button says so.
-const autoBlocked = () => document.body.classList.contains("browser-key") && !document.body.classList.contains("browser-auto");
+function browserKey() { return document.body.classList.contains("browser-key"); }
+const autoBlocked = () => browserKey() && !document.body.classList.contains("browser-auto");
 function openAutoPitch(anchor, kind) {
   let pop = $("#autoPitch");
   if (!pop) {
@@ -6749,13 +6754,13 @@ function openAutoPitch(anchor, kind) {
       if (e.target.closest("[data-pitch-key]")) { pop.classList.add("hidden"); openKeyDialog(); }
       if (e.target.closest("[data-pitch-page]")) { pop.classList.add("hidden"); switchView("auto"); }
     });
-    document.addEventListener("mousedown", (e) => { if (!e.target.closest("#autoPitch, [data-trail], [data-evtrade], [data-pairfrom]")) pop.classList.add("hidden"); });
+    document.addEventListener("mousedown", (e) => { if (!e.target.closest("#autoPitch, [data-trail], [data-evtrade], [data-pstopna]")) pop.classList.add("hidden"); });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") pop.classList.add("hidden"); });
   }
-  const pair = kind === "pair";
-  const head = pair ? t("Coppie") : kind === "event" ? t("Event trade") : t("Trailing stop");
+  const pair = kind === "pairstop";
+  const head = pair ? t("SL/TP della coppia") : kind === "event" ? t("Event trade") : t("Trailing stop");
   const lead = pair
-    ? t("Long su un mercato e short su un altro, seguiti come una posizione sola, con SL e TP sul rapporto. Con la chiave nel browser arrivano presto: intanto puoi provarle in paper.")
+    ? t("SL e TP sul rapporto della coppia li segue il server: con la chiave nel browser non ci sono ancora. Puoi mettere SL e TP su ciascuna gamba, oppure provarli in paper.")
     : info.browser_automations
       ? t("Con la chiave nel browser gli ordini partono solo da questa pagina. Questo lavora da solo: attiva le automazioni e affida al server una seconda chiave API, cifrata, che puoi cancellare quando vuoi.")
       : t("Su questo sito le automazioni sul server non sono attive: con la chiave nel browser restano ordini, SL e TP su Lighter.");

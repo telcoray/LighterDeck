@@ -1228,10 +1228,11 @@ button.pill:hover { border-color: var(--line-3); color: var(--text); }
 /* a box and its text side by side: a long line wraps under the text, not under the box */
 .key-remember { display: flex; align-items: flex-start; gap: 9px; margin: 0 0 10px; font-size: 12px; line-height: 1.45; color: var(--text-2); cursor: pointer; }
 .key-remember input { flex: none; margin: 1px 0 0; }
-/* with a browser key, what runs on the server shows once automations are on; pairs aren't there yet */
-/* + Trailing, the events' ⚡ and + Pair stay in view: a click says what the automations bring (openAutoPitch) */
-body.browser-key:not(.browser-auto) :is(#armedBtn, .ticket .trail-check, #tkTrailBox, #tkTpBox),
-body.browser-key #mktSpread { display: none !important; }
+/* with a browser key, what runs on the server shows once automations are on */
+/* + Trailing and the events' ⚡ stay in view: a click says what the automations bring (openAutoPitch) */
+body.browser-key:not(.browser-auto) :is(#armedBtn, .ticket .trail-check, #tkTrailBox, #tkTpBox) { display: none !important; }
+/* a pair's SL/TP on the ratio with a browser key: not there yet, a click says why */
+.sltp-v.na { opacity: .55; cursor: help; }
 .auto-pitch-pop .ap-lead { margin: 0 0 10px; font-size: 12px; line-height: 1.5; color: var(--text-2); }
 .auto-pitch-pop .ap-list { margin: 6px 0 12px; padding-left: 18px; font-size: 12px; line-height: 1.6; color: var(--text-2); }
 .auto-pitch-pop .ap-btns { display: flex; gap: 8px; }

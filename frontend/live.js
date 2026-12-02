@@ -382,7 +382,7 @@ const Live = (() => {
   const position = (id) => ((acc || {}).positions || []).find((p) => p.market_id === +id);
   const quote = (id, side) => { const p = prices[id] || {}; return (side > 0 ? p.ask : p.bid) || p.mark || err(t("Nessun prezzo per questo mercato in questo momento")); };
   const plan = (o, checkSides) => Paper.plan(o, checkSides, { px: (id) => prices[id] || null, account: () => acc });
-  const notYet = () => err(t("Le coppie non sono ancora disponibili con la chiave nel browser."));
+  const noPairStops = () => err(t("SL e TP sul rapporto della coppia li segue il server: con la chiave nel browser non ci sono ancora. Puoi mettere SL e TP su ciascuna gamba."));
 
   function sideError(price, below, mark, isSl) {
     if (mark && (below ? price >= mark : price <= mark)) {
@@ -468,6 +468,100 @@ const Live = (() => {
       const m = mkt(x.market_id);
       return { market_id: m.id, symbol: m.symbol, side: x.side, size: plans[i].size, filled: read ? +Math.max(0, (((position(m.id) || {}).size || 0) - before[i]) * plans[i].side).toFixed(m.size_decimals) : null };
     }) };
+  }
+
+  // ---------- pairs: a long and a short followed as one, kept in this browser per account ----------
+  // As the server's /api/pairs: each pair has its own quantities and entry prices, since a market's position
+  // can be bigger than the pair's leg; it shrinks with its positions and ends when a leg is gone or flips.
+  // SL/TP on the ratio need someone watching it with the page closed: not with a browser key yet.
+  const pairKey = () => `ld.live.pairs.${net.chain}.${cred.account_index}`;
+  const readPairs = () => { try { return JSON.parse(localStorage.getItem(pairKey()) || "[]"); } catch { return []; } };
+  const savePairs = (list) => { try { localStorage.setItem(pairKey(), JSON.stringify(list)); } catch {} };
+  const pairSym = (p) => `${mkt(p.long_id).symbol}/${mkt(p.short_id).symbol}`;
+
+  function livePairs() {
+    if (!cred) return [];
+    const list = readPairs();
+    if (!acc) return list;
+    const free = {};
+    for (const p of acc.positions) free[p.market_id] = Math.abs(p.size);
+    const out = list.filter((p) => {
+      const l = position(p.long_id), s = position(p.short_id);
+      // a pair just opened: Lighter may not show its fills yet, so it isn't cut on an account read from before them
+      if (Date.now() / 1000 - p.at < 20 && !(l && l.size > 0 && s && s.size < 0)) return true;
+      p.long_qty = l && l.size > 0 ? Math.min(p.long_qty, free[p.long_id] || 0) : 0;
+      p.short_qty = s && s.size < 0 ? Math.min(p.short_qty, free[p.short_id] || 0) : 0;
+      if (p.long_qty <= 1e-12 || p.short_qty <= 1e-12) return false;
+      free[p.long_id] -= p.long_qty;
+      free[p.short_id] -= p.short_qty;
+      return true;
+    });
+    if (JSON.stringify(out) !== JSON.stringify(list)) savePairs(out);
+    return out;
+  }
+
+  function addPair(longId, shortId, lq, sq, le, se) {
+    const list = livePairs();
+    list.push({ id: `${longId}-${shortId}-${Date.now()}`, long_id: longId, short_id: shortId, long_qty: lq, short_qty: sq, long_entry: le, short_entry: se, at: Date.now() / 1000 });
+    savePairs(list);
+    changed = true;
+  }
+
+  // both legs of a spread, the same dollar value on each, as market orders signed here; the second failing
+  // leaves the first open and says so, so the ticket can offer to close it
+  async function pairOrder(r) {
+    if (r.long_id === r.short_id) err(t("Scegli due mercati diversi"));
+    const legs = [[r.long_id, "buy"], [r.short_id, "sell"]].map(([market_id, side]) =>
+      ({ market_id, side, kind: "market", size: r.size_usd / 2, unit: "usd", slippage_bps: r.slippage_bps }));
+    const plans = legs.map((o) => plan(o, true));
+    const lev = (id) => (acc && acc.settings && acc.settings[id] && acc.settings[id].leverage) || mkt(id).default_leverage || 1;
+    const need = plans.reduce((s, p, i) => s + p.notional / lev(legs[i].market_id), 0);
+    if (acc && need > acc.available) err(t("Margine insufficiente per le due gambe: servono {need}, disponibili {have}", { need: need.toFixed(2), have: acc.available.toFixed(2) }));
+    const done = [];
+    for (const [i, o] of legs.entries()) {
+      const m = mkt(o.market_id), pl = plans[i];
+      try {
+        await marketOrder(m, pl.size * pl.side, pl.ref, false, pl.slippage_bps / 10000);
+      } catch (e) {
+        note(`pair order: ${m.symbol} leg failed: ${e.message}`, "error");
+        if (!done.length) throw e;
+        return { ok: false, error: e.message, filled: done, failed: { market_id: m.id, symbol: m.symbol } };
+      }
+      done.push({ market_id: m.id, symbol: m.symbol, side: o.side, size: pl.size, price: pl.ref });
+    }
+    note(`pair: long ${done[0].size} ${done[0].symbol} / short ${done[1].size} ${done[1].symbol}`, "warning");
+    addPair(r.long_id, r.short_id, done[0].size, done[1].size, done[0].price, done[1].price);
+    return { ok: true, legs: done };
+  }
+
+  // a long and a short already open, grouped: what each has outside other pairs, at their entry prices
+  function groupPair(b) {
+    const l = position(b.long_id), s = position(b.short_id);
+    if (!(l && l.size > 0 && s && s.size < 0)) err(t("Serve una posizione long e una short aperte"));
+    const taken = {};
+    for (const p of livePairs()) { taken[p.long_id] = (taken[p.long_id] || 0) + p.long_qty; taken[p.short_id] = (taken[p.short_id] || 0) + p.short_qty; }
+    const lq = l.size - (taken[b.long_id] || 0), sq = -s.size - (taken[b.short_id] || 0);
+    if (lq <= 1e-12 || sq <= 1e-12) err(t("Queste posizioni sono già tutte in coppia"));
+    addPair(b.long_id, b.short_id, lq, sq, l.entry, s.entry);
+    return livePairs();
+  }
+
+  // a share of a pair: that share of each leg's own quantity, reduce-only, so the rest of a bigger position stays
+  async function closePair(id, fraction) {
+    const list = livePairs(), p = list.find((x) => x.id === id) || err(t("Coppia non trovata"));
+    const f = Math.min(Math.max(fraction, 0), 1), errors = [];
+    for (const [key, mid, side] of [["long", p.long_id, 1], ["short", p.short_id, -1]]) {
+      const m = mkt(mid), size = +(p[`${key}_qty`] * f).toFixed(m.size_decimals);
+      if (!(size > 0)) continue;
+      try {
+        await marketOrder(m, -side * size, quote(mid, -side), true);
+        p[`${key}_qty`] = +(p[`${key}_qty`] - size).toFixed(m.size_decimals);
+      } catch (e) { errors.push(`${m.symbol}: ${e.message}`); }
+    }
+    savePairs(list.filter((x) => x.id !== id || (f < 0.999 && x.long_qty > 0 && x.short_qty > 0)));
+    note(`close ${Math.round(f * 100)}% of pair ${pairSym(p)}` + (errors.length ? ` (${errors.join("; ")})` : ""), errors.length ? "error" : "warning");
+    if (errors.length) err(errors.join("; "));
+    return { ok: true };
   }
 
   async function closePosition(id, fraction) {
@@ -591,8 +685,14 @@ const Live = (() => {
     if (p === "/rules" && method === "POST") return auto_(() => server("/rules", { method: "POST", body: opts.body }));
     const rule = p.match(/^\/rules\/(.+)$/);
     if (rule) return auto_(() => server(`/rules/${rule[1]}`, { method, body: opts.body }));
-    if (p === "/pairs" && method === "GET") return run(() => []);
-    if (["/pair_order", "/pairs"].includes(p) || /^\/pairs\//.test(p)) return run(notYet);
+    if (p === "/pair_order" && method === "POST") return run(() => pairOrder(body()));
+    if (p === "/pairs" && method === "GET") return run(livePairs);
+    if (p === "/pairs" && method === "POST") return run(() => groupPair(body()));
+    if (/^\/pairs\/.+\/stops$/.test(p)) return run(noPairStops);
+    const pairClose = p.match(/^\/pairs\/(.+)\/close$/);
+    if (pairClose && method === "POST") return run(() => closePair(decodeURIComponent(pairClose[1]), +qs.get("fraction") || 1));
+    const pairDel = p.match(/^\/pairs\/(.+)$/);
+    if (pairDel && method === "DELETE") return run(() => { savePairs(livePairs().filter((x) => x.id !== decodeURIComponent(pairDel[1]))); changed = true; return livePairs(); });
     return undefined; // market data: the server answers it
   }
 
