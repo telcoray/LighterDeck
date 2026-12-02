@@ -508,7 +508,10 @@ const Live = (() => {
     const qs = new URLSearchParams(q);
     const method = (opts.method || "GET").toUpperCase();
     const body = () => JSON.parse(opts.body || "{}");
-    const run = (fn) => { try { return Promise.resolve(fn()).then((r) => { if (method !== "GET") refresh().catch(() => {}); return r; }); } catch (e) { return Promise.reject(e); } };
+    // after a write, Lighter takes a moment to apply it: the orders are read again a little later too, so a list
+    // read before then (the old TP still there) doesn't stay on screen until the cache expires
+    const later = () => [1500, 4000].forEach((ms) => setTimeout(() => { for (const k in orders) delete orders[k]; changed = true; }, ms));
+    const run = (fn) => { try { return Promise.resolve(fn()).then((r) => { if (method !== "GET") { refresh().catch(() => {}); later(); } return r; }); } catch (e) { return Promise.reject(e); } };
     if (p === "/preview" && method === "POST") return run(() => { try { return { ok: true, ...plan(body(), qs.get("live") !== "true") }; } catch (e) { return { ok: false, error: e.message }; } });
     if (p === "/order" && method === "POST") return run(() => placeOrder(body()));
     if (p === "/basket" && method === "POST") return run(() => basketOrder(body()));
@@ -531,7 +534,7 @@ const Live = (() => {
     if (p === "/leverage" && method === "POST") return run(() => setLeverage(+qs.get("market_id"), +qs.get("leverage"), qs.get("cross") !== "false"));
     if (p === "/open_orders") return run(async () => {
       const ids = [...new Set((qs.get("market_ids") || "").split(",").filter((x) => /^\d+$/.test(x)).map(Number))];
-      return (await Promise.all(ids.map((id) => activeOrders(id, qs.get("fresh") === "true")))).flat();
+      return (await Promise.all(ids.map((id) => activeOrders(id, ["1", "true"].includes(qs.get("fresh")))))).flat();
     });
     if (p === "/trades") return run(() => trades(qs.has("market_id") ? +qs.get("market_id") : null));
     if (p === "/fills") return run(async () => {
