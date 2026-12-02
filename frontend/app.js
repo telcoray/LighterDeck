@@ -279,10 +279,13 @@ class Panel {
     });
     this.chart.applyOptions(chartTheme());
     this.chart.applyOptions(LOCAL_TIME);
-    if (VIEWLOG) {
-      this.chart.timeScale().subscribeVisibleLogicalRangeChange(() => viewLog(this, "range"));
-      this.chart.timeScale().subscribeSizeChange(() => viewLog(this, "size"));
-    }
+    if (VIEWLOG) this.chart.timeScale().subscribeVisibleLogicalRangeChange(() => viewLog(this, "range"));
+    // the chart measures itself a moment after the page builds (autoSize), often after its candles are in:
+    // until then a scroll to the live edge does nothing, so the view is set again the moment it has a size
+    this.chart.timeScale().subscribeSizeChange(() => {
+      viewLog(this, "size");
+      if (this.chart.timeScale().width() > 0 && !this.sized) { this.sized = true; this.viewFor = null; this.keepGap(); }
+    });
     this.series = this.chart.addCandlestickSeries({
       upColor: C.green, downColor: C.red, borderVisible: false, wickUpColor: C.green, wickDownColor: C.red,
       priceLineStyle: 2, priceLineWidth: 1, // last-price line and label take the candle colour
@@ -572,6 +575,7 @@ class Panel {
     const chart = this.cfg.symbol + this.cfg.tf + ":";
     const gap = Math.max(rightGap(), this.labelGap()), view = chart + gap; // a phone turned wide gets the wider gap
     const ts = this.chart.timeScale();
+    if (!ts.width()) return; // not measured yet: the size change does it
     if (this.viewFor === view) {
       // the latest candles stay in view unless the user moved the chart: after a reload, a deploy or a computer
       // waking up the view was sometimes left a few bars short of them, with nothing done to the chart
