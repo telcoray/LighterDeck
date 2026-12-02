@@ -4014,6 +4014,8 @@ function positionStops(p) {
     if ((kind !== "SL" && kind !== "TP") || o.is_ask !== p.size > 0) continue;
     if (kind === "SL" && s && s.stop && Math.abs(o.trigger_price - s.stop) < tick * 1.5) continue;
     const k = kind.toLowerCase(), cur = out[k];
+    out.n = out.n || { tp: 0, sl: 0 };
+    out.n[k]++;
     if (!cur || Math.abs(o.trigger_price - mark) < Math.abs(cur.trigger_price - mark)) out[k] = o;
   }
   return out;
@@ -4021,7 +4023,9 @@ function positionStops(p) {
 
 function sltpCell(p, m) {
   const st = positionStops(p);
-  const one = (k) => `<button class="sltp-v ${k}${st[k] ? "" : " none"}" data-psl="${p.market_id}:${k}">${st[k] ? fp(st[k].trigger_price, m) : "—"}</button>`;
+  // the nearest order is shown; more of the same kind are counted next to it (they are in Open orders)
+  const more = (k) => { const n = st.n ? st.n[k] - 1 : 0; return n > 0 ? `<small class="sltp-more" title="${t("Altri {n} ordini {kind} su questa posizione: li trovi in Ordini aperti", { n, kind: k.toUpperCase() })}">+${n}</small>` : ""; };
+  const one = (k) => `<button class="sltp-v ${k}${st[k] ? "" : " none"}" data-psl="${p.market_id}:${k}">${st[k] ? fp(st[k].trigger_price, m) : "—"}</button>${more(k)}`;
   const x = exits[p.market_id];
   const steps = x ? `<small class="tp-step" title="${t("Uscite scalari: livelli eseguiti")}">TP ${x.levels.filter((l) => l.done).length}/${x.levels.length}</small>${runsIcon("auto")}` : "";
   return `${steps}${one("tp")}<span class="sltp-sep">/</span>${one("sl")}`;
@@ -4143,6 +4147,13 @@ async function saveSltp(remove) {
     closeSltpPop();
     await fetchOpenOrders(true).catch(() => {});
     renderPositions();
+    // Lighter accepts the cancel at once but applies it a moment later, and can still refuse it then:
+    // the old order is looked for again, and a warning says if it's still there
+    if (cur) setTimeout(async () => {
+      await fetchOpenOrders(true).catch(() => {});
+      if ((openOrders[mid] || []).some((o) => String(o.order_index) === String(cur.order_index)))
+        toast(t("Lighter non ha annullato il vecchio {kind} a {price}: annullalo da Ordini aperti.", { kind: k.toUpperCase(), price: fp(cur.trigger_price, byId[mid]) }), true);
+    }, 5000);
   } catch (err) { $("#sltpPopError").textContent = err.message; $("#sltpPopError").classList.remove("hidden"); }
   $("#sltpPopSave").disabled = false;
 }

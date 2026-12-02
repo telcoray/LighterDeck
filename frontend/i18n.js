@@ -1109,6 +1109,8 @@ const EN = {
   "Il wallet non ha condiviso nessun indirizzo": "The wallet didn't share an address",
   "Richiesta rifiutata nel wallet": "Request rejected in the wallet",
   "Funding da quando la posizione è aperta: + incassato, − pagato.": "Funding since the position opened: + received, − paid.",
+  "Altri {n} ordini {kind} su questa posizione: li trovi in Ordini aperti": "{n} more {kind} orders on this position: they're in Open orders",
+  "Lighter non ha annullato il vecchio {kind} a {price}: annullalo da Ordini aperti.": "Lighter didn't cancel the old {kind} at {price}: cancel it from Open orders.",
   // ---- guided tour ----
   "Fai il tour": "Take a tour",
   "Indietro": "Back",

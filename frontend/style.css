@@ -489,6 +489,7 @@ body.resizing { cursor: row-resize; user-select: none; }
 .table tbody tr:hover td { background: var(--hover); }
 .empty { padding: 26px 14px; color: var(--muted); }
 .sltp-sep { margin: 0 5px; color: var(--muted); }
+.sltp-more { margin-left: 3px; font-size: 10px; color: var(--muted); }
 .sltp-v { padding: 2px 4px; border-radius: 4px; font-family: var(--mono); font-size: 11.5px; }
 .sltp-v.tp { color: var(--green); } .sltp-v.sl { color: var(--red); }
 .sltp-v.none { color: var(--muted); }
