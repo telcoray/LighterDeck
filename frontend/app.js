@@ -480,6 +480,10 @@ class Panel {
   // screen, for a few seconds): zoom out / in, back / forward in time, and refresh. Holding a button repeats it.
   wireNav() {
     const nav = $(".chart-nav", this.el), ts = () => this.chart.timeScale();
+    // anything the user does to the chart (drag, wheel, these buttons) lets it leave the live edge; see keepGap
+    const moved = () => { this.userMoved = true; };
+    this.el.addEventListener("pointerdown", moved, true);
+    this.el.addEventListener("wheel", moved, { capture: true, passive: true });
     const act = (k) => {
       if (k === "reset") return this.resetView();
       if (k === "in" || k === "out") {
@@ -551,8 +555,16 @@ class Panel {
     if (!this.last || !this.el.clientWidth) return; // a hidden chart gets it once shown
     const chart = this.cfg.symbol + this.cfg.tf + ":";
     const gap = Math.max(rightGap(), this.labelGap()), view = chart + gap; // a phone turned wide gets the wider gap
-    if (this.viewFor === view) return;
     const ts = this.chart.timeScale();
+    if (this.viewFor === view) {
+      // the latest candles stay in view unless the user moved the chart: after a reload, a deploy or a computer
+      // waking up the view was sometimes left a few bars short of them, with nothing done to the chart
+      const off = ts.scrollPosition() - ts.options().rightOffset;
+      if (Math.abs(off) < 1) this.userMoved = false; // back at the edge: it follows the live bars again
+      else if (!this.userMoved) ts.scrollToPosition(ts.options().rightOffset, false);
+      return;
+    }
+    if (!(this.viewFor || "").startsWith(chart)) this.userMoved = false; // another market or timeframe
     // a new market or timeframe starts at the live edge; a gap that grows or shrinks moves the view only
     // when it is there, not while you look back in time
     const atEdge = !(this.viewFor || "").startsWith(chart) || Math.abs(ts.scrollPosition() - ts.options().rightOffset) < 2;
