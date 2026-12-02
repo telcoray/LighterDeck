@@ -2661,20 +2661,36 @@ function pairBody() {
   return { long_id: l.id, short_id: s.id, size_usd: +$("#tkSize").value, slippage_bps: +$("#tkSlip").value || 50 };
 }
 
+// The pair opens both legs at one leverage: the spread's first market's (BRENTOIL in BRENTOIL/WTI, as its own
+// ticket has it). The second market is set to it before sending, or to its own maximum if lower; its mode
+// (cross/isolated) stays. Lighter keeps one leverage per market, so a position already open there takes it too.
+function pairLeverage() {
+  const [a, b] = activePair();
+  const now = (m) => { const set = levSet(m); return { lev: (set && set.leverage) || m.default_leverage || 1, cross: !set || set.cross !== false }; };
+  const lev = now(a).lev, cur = now(b), to = Math.min(lev, levMax(b));
+  return { first: a, second: b, lev, to, from: cur.lev, cross: cur.cross, change: Math.abs(cur.lev - to) > 1e-9,
+    held: !!(account && account.positions.some((p) => p.market_id === b.id)) };
+}
+
 // each leg's size, value, margin and fees from the book; the server preview checks both legs
 function updatePairSummary() {
-  const size = +$("#tkSize").value;
+  const size = +$("#tkSize").value, pl = pairLeverage();
   const legs = pairLegs().map((m, i) => {
     const p = prices[m.id] || {}, ref = (i === 0 ? p.ask : p.bid) || p.mark;
-    const set = account && account.settings && account.settings[m.id];
-    const lev = (set && set.leverage) || m.default_leverage || 1;
+    const lev = m.id === pl.first.id ? pl.lev : pl.to;
     const usd = size > 0 ? size / 2 : 0, qty = ref && usd ? usd / ref : 0;
     return { m, ref, lev, usd, qty, fee: usd * feeRates(m).taker, margin: usd / lev };
   });
+  const levRow = pl.to < pl.lev
+    ? `${esc(pl.first.symbol)} ${pl.lev}x · ${esc(pl.second.symbol)} ${pl.to}x (max)`
+    : `${pl.lev}x · ${t("entrambe le gambe")}`;
+  const levNote = pl.change ? `<dd class="pair-lev-note">${t(pl.held ? "{sym} passa da {from}x a {to}x, anche la posizione già aperta" : "{sym} passa da {from}x a {to}x",
+    { sym: esc(pl.second.symbol), from: pl.from, to: pl.to })}</dd>` : "";
   const row = (x, i) => `<dt><span class="${i === 0 ? "up" : "down"}">${i === 0 ? "Long" : "Short"}</span> ${esc(x.m.symbol)}</dt><dd>${x.qty ? `${x.qty.toFixed(x.m.size_decimals)} · ${fusd(x.usd)}` : "—"}</dd>`;
   const tot = (k) => legs.reduce((s, x) => s + x[k], 0);
   $("#tkPairSum").innerHTML = legs.map(row).join("") +
-    `<dt>${t("Margine richiesto")}</dt><dd>${size > 0 ? fusd(tot("margin")) : "—"}</dd>
+    `<dt title="${t("La leva di {sym}, come nel suo ticket: la coppia apre le due gambe con la stessa", { sym: esc(pl.first.symbol) })}">${t("Leva")}</dt><dd>${levRow}</dd>${levNote}
+     <dt>${t("Margine richiesto")}</dt><dd>${size > 0 ? fusd(tot("margin")) : "—"}</dd>
      <dt>${t("Commissioni stimate")}</dt><dd>${size > 0 ? fusd(tot("fee")) : "—"}</dd>
      <dt>${t("Slippage")}</dt><dd>${slipButton()}</dd>`;
   setTicketDraft({ market: null, lines: [] });
@@ -2708,10 +2724,15 @@ async function executePair(byMouse) {
     if (!$("#tkRisk").classList.contains("hidden")) return ticketMsg($("#tkRisk").textContent, "err");
     $("#tkMsg").className = "ticket-msg hidden";
   }
-  if (!askConfirm("order", `${t("Conferma")} Long ${l.symbol} / Short ${s.symbol} · ${fusd(b.size_usd)}`)) return;
+  const pl = pairLeverage();
+  if (!askConfirm("order", `${t("Conferma")} Long ${l.symbol} / Short ${s.symbol} · ${fusd(b.size_usd)} · ${pl.lev}x`)) return;
   const btn = $("#tkExec");
   btn.disabled = true;
   try {
+    if (pl.change) { // the second market to the first one's leverage, before either leg goes
+      await api(`/leverage?market_id=${pl.second.id}&leverage=${pl.to}&cross=${pl.cross}`, { method: "POST" });
+      if (account && account.settings) account.settings[pl.second.id] = { ...(account.settings[pl.second.id] || {}), leverage: pl.to, cross: pl.cross };
+    }
     const r = await api("/pair_order", { method: "POST", body: JSON.stringify(b) });
     if (r.ok) {
       ticketMsg(t("Eseguito: long {a} {qa} / short {b} {qb}.", { a: r.legs[0].symbol, qa: r.legs[0].size, b: r.legs[1].symbol, qb: r.legs[1].size }), "ok");

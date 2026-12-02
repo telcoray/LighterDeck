@@ -1642,6 +1642,8 @@ option { background: var(--surface); color: var(--text); }
 .ticket .kv dd.up { color: var(--green); }
 .ticket .kv dd.down { color: var(--red); }
 .ticket .kv dd.warn { color: var(--amber); }
+/* the pair's second market changing leverage to the first one's: a line of its own under Leverage */
+.ticket .kv dd.pair-lev-note { grid-column: 1 / -1; margin-top: -4px; text-align: right; font-family: var(--ui); font-size: 10.5px; color: var(--amber); }
 
 /* notices look like the theme's other floating panels (the menus): same surface, its text colour, its accents */
 .toast { background: var(--surface); color: var(--text-2); }
