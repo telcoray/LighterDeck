@@ -46,9 +46,12 @@ const Live = (() => {
   const coi = () => Date.now() % 2 ** 47;
 
   // ---------- Lighter's REST API ----------
+  // order indexes can pass 2^53 (trigger orders sit near 2^55), past what a JavaScript number holds exactly:
+  // they are read as text, so they reach Lighter unrounded
+  const parseBig = (text) => JSON.parse(text.replace(/"(order_index|parent_order_index)":(\d{16,})/g, '"$1":"$2"'));
   async function get(path, params = {}, withAuth = false) {
     const r = await fetch(`${net.url}/api/v1/${path}?${new URLSearchParams(params)}`, withAuth ? { headers: { authorization: await token() } } : {});
-    const body = await r.json().catch(() => ({}));
+    const body = await r.text().then(parseBig).catch(() => ({}));
     if (!r.ok || (body.code && body.code !== 200)) throw new Error(body.message || `${path}: ${r.status}`);
     return body;
   }
@@ -207,13 +210,25 @@ const Live = (() => {
       tif: limit == null ? IOC : GTT, reduce: true, trigger: priceInt(m, roundPrice(m, trigger)), expiry: -1 });
   }
 
-  const modifyOrder = (m, oi, size, price, trigger = 0) => send((n) => sign("SignModifyOrder", m.id, oi, sizeInt(m, size),
-    priceInt(m, roundPrice(m, price)), trigger ? priceInt(m, roundPrice(m, trigger)) : 0, 0, 0, 0, 0, 0, 0, n, 0));
+  // the index the signer can take: the signer reads it as a JavaScript number, so an order index past 2^53 would
+  // be rounded ("invalid order index"); Lighter also accepts the order's client index, which always fits
+  async function signIndex(m, oi) {
+    if (Number.isSafeInteger(Number(oi))) return Number(oi);
+    const find = (list) => (list || []).find((o) => String(o.order_index) === String(oi));
+    const o = find(orders[m.id] && orders[m.id].list) || find(await activeOrders(m.id, true));
+    if (o && o.client_order_index > 0) return o.client_order_index;
+    err(o ? t("Questo ordine si annulla o si modifica solo dall'app di Lighter") : t("Ordine non trovato: forse è già stato eseguito o annullato"));
+  }
+  const modifyOrder = async (m, oi, size, price, trigger = 0) => {
+    const i = await signIndex(m, oi);
+    return send((n) => sign("SignModifyOrder", m.id, i, sizeInt(m, size),
+      priceInt(m, roundPrice(m, price)), trigger ? priceInt(m, roundPrice(m, trigger)) : 0, 0, 0, 0, 0, 0, 0, n, 0));
+  };
   // Lighter answers "accepted" at once and applies the cancel a moment later, when it can still refuse it:
   // the outcome is read back and written to Executions, with Lighter's reason when it failed
   const cancelOrder = async (m, oi) => {
-    if (!Number.isSafeInteger(+oi)) note(`cancel ${m.symbol}: order index ${oi} is too large for JavaScript`, "error");
-    const r = await send((n) => sign("SignCancelOrder", m.id, oi, 0, n));
+    const i = await signIndex(m, oi);
+    const r = await send((n) => sign("SignCancelOrder", m.id, i, 0, n));
     txOutcome(r && r.tx_hash, `cancel ${m.symbol} order ${oi}`);
     return r;
   };
@@ -476,7 +491,7 @@ const Live = (() => {
 
   async function moveOrder({ market_id, order_index, price }) {
     const m = mkt(market_id);
-    const o = (await activeOrders(market_id, true)).find((x) => x.order_index === +order_index) || err(t("Ordine non trovato: forse è già stato eseguito o annullato"));
+    const o = (await activeOrders(market_id, true)).find((x) => String(x.order_index) === String(order_index)) || err(t("Ordine non trovato: forse è già stato eseguito o annullato"));
     price = roundPrice(m, price);
     if (price <= 0) err(t("Prezzo non valido"));
     if (o.type === "twap") err(t("Un TWAP non si sposta: annullalo e inviane un altro"));
@@ -497,7 +512,7 @@ const Live = (() => {
     const m = mkt(market_id);
     if (order_index !== null && order_index !== undefined) {
       if (price && limit_price == null && !replace) return moveOrder({ market_id, order_index, price });
-      await cancelOrder(m, +order_index);
+      await cancelOrder(m, order_index);
       delete orders[market_id];
       if (!price) return { ok: true };
       // a limit one, or one changing between market and limit: the old one went, a new one follows
@@ -544,7 +559,7 @@ const Live = (() => {
     if (rfqOne) return run(async () => rfqView(await get("rfq/get", { rfq_id: rfqOne[1] }, true)));
     if (p === "/close" && method === "POST") return run(() => closePosition(+qs.get("market_id"), +qs.get("fraction") || 1));
     if (p === "/reverse" && method === "POST") return run(() => reversePosition(+qs.get("market_id")));
-    if (p === "/cancel_order" && method === "POST") return run(async () => { await cancelOrder(mkt(qs.get("market_id")), +qs.get("order_index")); delete orders[+qs.get("market_id")]; return { ok: true }; });
+    if (p === "/cancel_order" && method === "POST") return run(async () => { await cancelOrder(mkt(qs.get("market_id")), qs.get("order_index")); delete orders[+qs.get("market_id")]; return { ok: true }; });
     if (p === "/cancel_all" && method === "POST") return run(async () => { await cancelAll(); for (const k in orders) delete orders[k]; note("cancelled all open orders", "warning"); return { ok: true }; });
     if (p === "/move_order" && method === "POST") return run(() => moveOrder(body()));
     if (p === "/position_sltp" && method === "POST") return run(() => positionSltp(body()));

@@ -455,7 +455,10 @@ async def open_orders(market_ids: str = "", fresh: bool = False):
         if fresh or not hit or now - hit[0] > ORDERS_TTL:
             hit = _orders_cache[mid] = (now, await api.active_orders(mid))
         for o in hit[1]:
-            out.append(dict(o, symbol=api.markets[mid].symbol if mid in api.markets else str(mid)))
+            row = dict(o, symbol=api.markets[mid].symbol if mid in api.markets else str(mid))
+            if isinstance(row.get("order_index"), int) and row["order_index"] >= 2**53:
+                row["order_index"] = str(row["order_index"])  # the browser would round it; it comes back as an int
+            out.append(row)
     return out
 
 
