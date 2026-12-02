@@ -2672,9 +2672,34 @@ function pairLeverage() {
     held: !!(account && account.positions.some((p) => p.market_id === b.id)) };
 }
 
+// the pair's largest total value: half on each leg, each leg's margin at the pair's leverage plus its taker fee,
+// out of what is available (an opposite position the legs would reduce isn't counted: it can only open more)
+function pairMaxUsd(pl = pairLeverage()) {
+  if (!account || !(account.available > 0)) return 0;
+  const [a, b] = activePair(), per = (1 / pl.lev + 1 / pl.to + (feeRates(a).taker || 0) + (feeRates(b).taker || 0)) / 2;
+  return account.available / per;
+}
+
+// the slider as a share of that, following the value typed
+function syncPairSlider(size, pl) {
+  const row = $("#tkPctRow"), range = $("#tkPct"), box = $("#tkPctIn"), max = pairMaxUsd(pl), off = !(max > 0);
+  const label = t("Quota del valore più grande che il disponibile apre, con le due gambe a questa leva");
+  row.classList.toggle("hidden", !account);
+  row.classList.toggle("sell", ticket.side === "sell");
+  row.classList.toggle("off", off);
+  row.title = range.title = label;
+  for (const input of [range, box]) input.setAttribute("aria-label", label);
+  range.disabled = box.disabled = off;
+  const pct = !off && size > 0 ? Math.min(100, (size / max) * 100) : 0;
+  if (document.activeElement !== range || !range.matches(":active")) range.value = Math.round(pct);
+  range.style.setProperty("--p", range.value + "%");
+  if (document.activeElement !== box) box.value = size > 0 && !off ? +(pct.toFixed(1)) : "";
+}
+
 // each leg's size, value, margin and fees from the book; the server preview checks both legs
 function updatePairSummary() {
   const size = +$("#tkSize").value, pl = pairLeverage();
+  syncPairSlider(size, pl);
   const legs = pairLegs().map((m, i) => {
     const p = prices[m.id] || {}, ref = (i === 0 ? p.ask : p.bid) || p.mark;
     const lev = m.id === pl.first.id ? pl.lev : pl.to;
@@ -3284,6 +3309,7 @@ function wheelMove(e) {
 
 // the slider follows the size typed (as a share of the largest size the money available opens at this leverage)
 function syncSizeSlider(m, qty, ref) {
+  if (activePair()) return; // the pair's slider: syncPairSlider
   const row = $("#tkPctRow");
   if (!m || !row) return;
   ref = ref || ticketRef(m, prices[m.id]);
@@ -3309,6 +3335,11 @@ function syncSizeSlider(m, qty, ref) {
 }
 
 function sizeFromPct(pct) {
+  if (activePair()) {
+    const max = pairMaxUsd(), v = floorTo(max * Math.max(0, Math.min(100, pct)) / 100, 2);
+    $("#tkSize").value = v > 0 ? v : "";
+    return updateTicketSummary();
+  }
   const m = activeMarket(), p = m && prices[m.id], unit = $("#tkUnit").value;
   const ref = ticketRef(m, p);
   const max = sliderMax(m, ref);
