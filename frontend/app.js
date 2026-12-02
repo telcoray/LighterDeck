@@ -203,6 +203,15 @@ function ico(sym, size = "") {
 const fsize = (v, m) => Math.abs(v).toLocaleString("en-US", { maximumFractionDigits: m ? m.size_decimals : 4 });
 
 // "ETH/BTC": a spread chart, one market's price over another's; "ETH-BTC" in the address
+// a record of the charts' view (scroll position, size, data) for chasing a view that moves on its own;
+// off unless localStorage "ld.debugView" is "1", then read from window.__viewLog
+const VIEWLOG = (() => { try { return localStorage.getItem("ld.debugView") === "1"; } catch { return false; } })();
+function viewLog(p, what) {
+  if (!VIEWLOG || !p.chart) return;
+  const ts = p.chart.timeScale();
+  (window.__viewLog ||= []).push([Math.round(performance.now()), p.cfg.symbol, what, +ts.scrollPosition().toFixed(2), ts.options().rightOffset,
+    p.el.clientWidth, p.data ? p.data.size : 0, p.last ? p.last.time : null]);
+}
 const pairOf = (sym) => {
   if (!sym || !sym.includes("/")) return null;
   const [a, b] = sym.split("/");
@@ -270,6 +279,10 @@ class Panel {
     });
     this.chart.applyOptions(chartTheme());
     this.chart.applyOptions(LOCAL_TIME);
+    if (VIEWLOG) {
+      this.chart.timeScale().subscribeVisibleLogicalRangeChange(() => viewLog(this, "range"));
+      this.chart.timeScale().subscribeSizeChange(() => viewLog(this, "size"));
+    }
     this.series = this.chart.addCandlestickSeries({
       upColor: C.green, downColor: C.red, borderVisible: false, wickUpColor: C.green, wickDownColor: C.red,
       priceLineStyle: 2, priceLineWidth: 1, // last-price line and label take the candle colour
@@ -352,11 +365,14 @@ class Panel {
     if (token !== this.loadToken) return;
     this.loadingAt = 0;
     if (!candles) { this.retryLoad(token); return; }
+    viewLog(this, "candles in");
     this.data = new Map(candles.map((c) => [c.time, c]));
     this.series.setData(candles);
     this.vol.setData(candles.map((c) => ({ time: c.time, value: c.volume, color: c.close >= c.open ? "rgba(43,217,164,.28)" : "rgba(242,84,109,.28)" })));
     this.last = candles[candles.length - 1] || null;
+    viewLog(this, "setData");
     this.keepGap();
+    viewLog(this, "keepGap after load");
     this.loadFills(true);
     this.drawMarkers();
     this.drawLines();
@@ -561,7 +577,7 @@ class Panel {
       // waking up the view was sometimes left a few bars short of them, with nothing done to the chart
       const off = ts.scrollPosition() - ts.options().rightOffset;
       if (Math.abs(off) < 1) this.userMoved = false; // back at the edge: it follows the live bars again
-      else if (!this.userMoved) ts.scrollToPosition(ts.options().rightOffset, false);
+      else if (!this.userMoved) { viewLog(this, "snap back"); ts.scrollToPosition(ts.options().rightOffset, false); }
       return;
     }
     if (!(this.viewFor || "").startsWith(chart)) this.userMoved = false; // another market or timeframe
@@ -703,6 +719,7 @@ class Panel {
       const bars = [...this.data.values()];
       this.series.setData(bars);
       this.vol.setData(bars.map((c) => ({ time: c.time, value: c.volume, color: c.close >= c.open ? "rgba(43,217,164,.28)" : "rgba(242,84,109,.28)" })));
+      viewLog(this, "closed bars synced");
     }, 4000);
   }
 
