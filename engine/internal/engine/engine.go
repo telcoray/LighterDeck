@@ -630,6 +630,16 @@ func (e *Engine) SetAccount(acc *lighter.Account) {
 	e.changed()
 }
 
+// MarketOrder sends one market order for the site with this engine's key: a pair's leg closed when the pair's
+// SL or TP on the ratio is reached (the Python server watches the ratio). size is signed.
+func (e *Engine) MarketOrder(ctx context.Context, marketID int, size, ref float64, reduceOnly bool) error {
+	if e.api.Market(marketID) == nil {
+		return &ValueError{"unknown market"}
+	}
+	_, err := e.api.MarketOrder(ctx, marketID, size, ref, reduceOnly)
+	return err
+}
+
 // Note writes a line to the log; ruleID, when given, also becomes that rule's note.
 func (e *Engine) Note(msg, level, ruleID string) {
 	e.mu.Lock()

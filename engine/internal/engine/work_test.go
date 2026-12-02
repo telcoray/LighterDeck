@@ -255,3 +255,17 @@ func TestRestartCarriesOn(t *testing.T) {
 	again.Work(ctx)
 	check(t, "restart: same order, moved", len(r.api.sent) == 1 && len(r.api.moves) == 1 && r.api.moves[0] == 104, r.api.sent, r.api.moves)
 }
+
+// A pair's leg closed for the site (the server watches the ratio): one market order with the engine's key.
+func TestMarketOrderForSite(t *testing.T) {
+	r := newRig(t, false)
+	if err := r.eng.MarketOrder(ctx, 1, -0.5, 100, true); err != nil {
+		t.Fatal(err)
+	}
+	if len(r.api.market_) != 1 || r.api.market_[0].Size != -0.5 || r.api.market_[0].Ref != 100 {
+		t.Fatalf("market orders: %+v", r.api.market_)
+	}
+	if err := r.eng.MarketOrder(ctx, 999, 1, 100, true); err == nil {
+		t.Fatal("an unknown market went through")
+	}
+}

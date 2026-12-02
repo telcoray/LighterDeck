@@ -70,6 +70,10 @@ class Engine:
         self.logs.append({"seq": self.log_seq, "ts": time.time(), "level": level, "msg": msg})
         getattr(log, "warning" if level == "error" else level)(f"{self.name}{msg}")
 
+    async def market_order(self, market_id, size, ref, reduce_only=False):
+        """One market order with this engine's key, for the site: a visitor's pair leg closed on its ratio SL/TP."""
+        await self.api.market_order(market_id, size, ref, reduce_only=reduce_only)
+
     # ---------- public API used by main.py ----------
     def set_armed(self, armed):
         self.armed = bool(armed)

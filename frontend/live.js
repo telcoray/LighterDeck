@@ -89,7 +89,7 @@ const Live = (() => {
     for (const l of st.logs || []) { autoSeq = Math.max(autoSeq, l.seq); logs.push({ seq: ++seq, ts: l.ts, msg: l.msg, level: l.level }); }
     if (logs.length > 200) logs.splice(0, logs.length - 200);
     const was = JSON.stringify(auto);
-    auto = { on: !!st.on, api_key_index: st.api_key_index, armed: !!st.armed, stops: st.stops || {}, exits: st.exits || {}, working: st.working || {} };
+    auto = { on: !!st.on, api_key_index: st.api_key_index, armed: !!st.armed, stops: st.stops || {}, exits: st.exits || {}, working: st.working || {}, pairs: st.pairs || [] };
     if (JSON.stringify(auto) !== was) changed = true;
   }
 
@@ -382,7 +382,8 @@ const Live = (() => {
   const position = (id) => ((acc || {}).positions || []).find((p) => p.market_id === +id);
   const quote = (id, side) => { const p = prices[id] || {}; return (side > 0 ? p.ask : p.bid) || p.mark || err(t("Nessun prezzo per questo mercato in questo momento")); };
   const plan = (o, checkSides) => Paper.plan(o, checkSides, { px: (id) => prices[id] || null, account: () => acc });
-  const noPairStops = () => err(t("SL e TP sul rapporto della coppia li segue il server: con la chiave nel browser non ci sono ancora. Puoi mettere SL e TP su ciascuna gamba."));
+  const noPairStops = () => err(info.browser_automations ? t("Attiva le automazioni per SL e TP sul rapporto della coppia: il server segue il rapporto anche a pagina chiusa.")
+    : t("Su questo sito le automazioni sul server non sono attive: SL e TP sul rapporto della coppia non ci sono. Puoi mettere SL e TP su ciascuna gamba."));
 
   function sideError(price, below, mark, isSl) {
     if (mark && (below ? price >= mark : price <= mark)) {
@@ -473,7 +474,8 @@ const Live = (() => {
   // ---------- pairs: a long and a short followed as one, kept in this browser per account ----------
   // As the server's /api/pairs: each pair has its own quantities and entry prices, since a market's position
   // can be bigger than the pair's leg; it shrinks with its positions and ends when a leg is gone or flips.
-  // SL/TP on the ratio need someone watching it with the page closed: not with a browser key yet.
+  // SL/TP on the ratio need someone watching it with the page closed: the server does, with the automations'
+  // key, for the pairs given to it (/api/u/pairs); its list comes back with the automations' status.
   const pairKey = () => `ld.live.pairs.${net.chain}.${cred.account_index}`;
   const readPairs = () => { try { return JSON.parse(localStorage.getItem(pairKey()) || "[]"); } catch { return []; } };
   const savePairs = (list) => { try { localStorage.setItem(pairKey(), JSON.stringify(list)); } catch {} };
@@ -497,7 +499,9 @@ const Live = (() => {
       return true;
     });
     if (JSON.stringify(out) !== JSON.stringify(list)) savePairs(out);
-    return out;
+    const watched = {};
+    for (const x of (auto.on && auto.pairs) || []) watched[x.id] = x;
+    return out.map((p) => (watched[p.id] ? { ...p, sl: watched[p.id].sl, tp: watched[p.id].tp } : p));
   }
 
   function addPair(longId, shortId, lq, sq, le, se) {
@@ -546,6 +550,26 @@ const Live = (() => {
     return livePairs();
   }
 
+  // its SL/TP on the ratio, given to the server with the legs as they are here; none of the two takes it off
+  async function setPairStops(id, b) {
+    if (!auto.on) noPairStops();
+    const p = livePairs().find((x) => x.id === id) || err(t("Coppia non trovata"));
+    const r = await server(`/pairs/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify({ long_id: p.long_id, short_id: p.short_id,
+      long_qty: p.long_qty, short_qty: p.short_qty, sl: b.sl || null, tp: b.tp || null }) });
+    auto = { ...auto, pairs: r.pairs };
+    changed = true;
+    return { pairs: livePairs(), armed: r.armed };
+  }
+
+  // the server stops watching a pair that is gone here, or watches what is left of it
+  function syncWatched(id, p) {
+    const w = auto.on && (auto.pairs || []).find((x) => x.id === id);
+    if (!w) return;
+    const req = p ? server(`/pairs/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify({ long_id: p.long_id, short_id: p.short_id, long_qty: p.long_qty, short_qty: p.short_qty, sl: w.sl, tp: w.tp }) })
+      : server(`/pairs/${encodeURIComponent(id)}`, { method: "DELETE" });
+    return req.then((r) => { auto = { ...auto, pairs: r.pairs }; }).catch(() => {});
+  }
+
   // a share of a pair: that share of each leg's own quantity, reduce-only, so the rest of a bigger position stays
   async function closePair(id, fraction) {
     const list = livePairs(), p = list.find((x) => x.id === id) || err(t("Coppia non trovata"));
@@ -558,7 +582,9 @@ const Live = (() => {
         p[`${key}_qty`] = +(p[`${key}_qty`] - size).toFixed(m.size_decimals);
       } catch (e) { errors.push(`${m.symbol}: ${e.message}`); }
     }
-    savePairs(list.filter((x) => x.id !== id || (f < 0.999 && x.long_qty > 0 && x.short_qty > 0)));
+    const left = list.filter((x) => x.id !== id || (f < 0.999 && x.long_qty > 0 && x.short_qty > 0));
+    savePairs(left);
+    await syncWatched(id, left.find((x) => x.id === id));
     note(`close ${Math.round(f * 100)}% of pair ${pairSym(p)}` + (errors.length ? ` (${errors.join("; ")})` : ""), errors.length ? "error" : "warning");
     if (errors.length) err(errors.join("; "));
     return { ok: true };
@@ -688,11 +714,18 @@ const Live = (() => {
     if (p === "/pair_order" && method === "POST") return run(() => pairOrder(body()));
     if (p === "/pairs" && method === "GET") return run(livePairs);
     if (p === "/pairs" && method === "POST") return run(() => groupPair(body()));
-    if (/^\/pairs\/.+\/stops$/.test(p)) return run(noPairStops);
+    const pairStops = p.match(/^\/pairs\/(.+)\/stops$/);
+    if (pairStops && method === "PUT") return run(() => setPairStops(decodeURIComponent(pairStops[1]), body()));
     const pairClose = p.match(/^\/pairs\/(.+)\/close$/);
     if (pairClose && method === "POST") return run(() => closePair(decodeURIComponent(pairClose[1]), +qs.get("fraction") || 1));
     const pairDel = p.match(/^\/pairs\/(.+)$/);
-    if (pairDel && method === "DELETE") return run(() => { savePairs(livePairs().filter((x) => x.id !== decodeURIComponent(pairDel[1]))); changed = true; return livePairs(); });
+    if (pairDel && method === "DELETE") return run(async () => {
+      const id = decodeURIComponent(pairDel[1]);
+      savePairs(readPairs().filter((x) => x.id !== id));
+      await syncWatched(id, null);
+      changed = true;
+      return livePairs();
+    });
     return undefined; // market data: the server answers it
   }
 

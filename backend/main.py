@@ -81,7 +81,7 @@ async def lifespan(app):
         await go.start()
         if api.signer:
             go.set_deck_key(config.ACCOUNT_INDEX, config.API_KEY_INDEX, config.API_PRIVATE_KEY)
-    tasks = [asyncio.create_task(t) for t in (feed.run(), calendar.run(), engine.run(), broadcast_loop(), pair_watch_loop(), recent_funding_loop())]
+    tasks = [asyncio.create_task(t) for t in (feed.run(), calendar.run(), engine.run(), broadcast_loop(), pair_watch_loop(), visitor_pair_watch_loop(), recent_funding_loop())]
     if config.ENGINE_FAST and not go:
         tasks.append(asyncio.create_task(book.run()))
     await users.start()
@@ -1494,7 +1494,8 @@ async def visitor_status(request: Request, after: int = 0):
     if not eng:
         return {"on": False}
     return {"on": True, "api_key_index": eng.api.api_key_index, "armed": eng.armed, "stops": eng.market_stops(),
-            "exits": eng.exit_plans(), "working": eng.working(), "logs": [l for l in eng.logs if l["seq"] > after]}
+            "exits": eng.exit_plans(), "working": eng.working(), "pairs": _visitor_pairs(account),
+            "logs": [l for l in eng.logs if l["seq"] > after]}
 
 
 class VisitorKeyReq(BaseModel):
@@ -1651,6 +1652,132 @@ async def visitor_delete_rule(request: Request, rule_id: str):
     eng = await visitor_engine(request)
     eng.delete_rule(rule_id)
     return {"ok": True}
+
+
+# ---------- a visitor's pairs: SL/TP on the ratio ----------
+# The pairs themselves live in the visitor's browser (live.js); one with an SL or TP on its ratio is given to
+# the server too, which watches the ratio while automations are armed and closes both legs with the dedicated
+# key, as pair_watch_loop does for the deck. Kept in the visitor's folder, gone with it when automations go off.
+def _visitor_pairs_file(account):
+    return users._dir(account) / "pairs.json"
+
+
+def _visitor_pairs(account):
+    try:
+        return json.loads(_visitor_pairs_file(account).read_text())
+    except (OSError, ValueError):
+        return []
+
+
+def _save_visitor_pairs(account, pairs):
+    f = _visitor_pairs_file(account)
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(pairs, indent=1))
+
+
+class VisitorPairReq(BaseModel):
+    long_id: int
+    short_id: int
+    long_qty: float
+    short_qty: float
+    sl: float | None = None
+    tp: float | None = None
+
+
+@app.put("/api/u/pairs/{pair_id}")
+async def visitor_pair_stops(request: Request, pair_id: str, r: VisitorPairReq):
+    """A pair's SL/TP on the ratio, with its legs as the browser has them; none of the two removes it here."""
+    account, _ = await visitor(request)
+    eng = await visitor_engine(request)
+    if (len(pair_id) > 80 or r.long_id == r.short_id or r.long_id not in api.markets or r.short_id not in api.markets
+            or not (r.long_qty > 0 and r.short_qty > 0)):
+        raise HTTPException(400, L("Coppia non valida", "Invalid pair"))
+    p = {"id": pair_id, "long_id": r.long_id, "short_id": r.short_id, "long_qty": r.long_qty, "short_qty": r.short_qty,
+         "sl": r.sl or None, "tp": r.tp or None, "at": time.time()}
+    ratio = _pair_ratio(p)
+    if ratio and p["sl"] and p["sl"] >= ratio:
+        raise HTTPException(400, L(f"Lo SL della coppia deve stare sotto il rapporto attuale ({ratio:.6g}), altrimenti scatterebbe subito",
+                                   f"The pair's SL must be below the current ratio ({ratio:.6g}), or it would trigger at once"))
+    if ratio and p["tp"] and p["tp"] <= ratio:
+        raise HTTPException(400, L(f"Il TP della coppia deve stare sopra il rapporto attuale ({ratio:.6g}), altrimenti scatterebbe subito",
+                                   f"The pair's TP must be above the current ratio ({ratio:.6g}), or it would trigger at once"))
+    pairs = [x for x in _visitor_pairs(account) if x["id"] != pair_id]
+    if p["sl"] or p["tp"]:
+        pairs.append(p)
+        eng.note(f"pair {api.markets[p['long_id']].symbol}/{api.markets[p['short_id']].symbol}: SL {p['sl'] or '-'} / TP {p['tp'] or '-'} on the ratio (from the browser)", "warning")
+    _save_visitor_pairs(account, pairs)
+    return {"pairs": pairs, "armed": eng.armed}
+
+
+@app.delete("/api/u/pairs/{pair_id}")
+async def visitor_pair_off(request: Request, pair_id: str):
+    account, _ = await visitor(request)
+    pairs = [x for x in _visitor_pairs(account) if x["id"] != pair_id]
+    if users._dir(account).exists():
+        _save_visitor_pairs(account, pairs)
+    return {"pairs": pairs}
+
+
+async def _close_visitor_pair(eng, p):
+    """Both legs, reduce-only, at most what the position still has on that side: the rest of a bigger
+    position on the same market stays open."""
+    positions = {x["market_id"]: x for x in (eng.account or {}).get("positions", [])}
+    errors = []
+    for key, mid, sign in (("long", p["long_id"], 1), ("short", p["short_id"], -1)):
+        m = api.markets[mid]
+        pos = positions.get(mid)
+        have = abs(pos["size"]) if pos and pos["size"] * sign > 0 else 0
+        size = round(min(p[f"{key}_qty"], have), m.size_decimals)
+        if size <= 0:
+            continue
+        try:
+            try:
+                ref = risk.quote(mid, -sign)
+            except Blocked:
+                ref = feed.mark(mid)
+            await eng.market_order(mid, -sign * size, ref, reduce_only=True)
+        except Exception as e:
+            errors.append(f"{m.symbol}: {getattr(e, 'detail', e)}")
+    if errors:
+        raise RuntimeError("; ".join(errors))
+
+
+_visitor_pair_retry = {}  # (account, pair id) -> time of the last failed close
+
+
+async def visitor_pair_watch_loop():
+    while True:
+        await asyncio.sleep(2)
+        for account, eng in list(users.engines.items()):
+            if not eng.armed:
+                continue
+            pairs = _visitor_pairs(account)
+            if not pairs:
+                continue
+            acc, keep = eng.account, []
+            positions = {x["market_id"]: x["size"] for x in (acc or {}).get("positions", [])}
+            for p in pairs:
+                # a leg gone or flipped (closed by hand, by its own SL): the pair is over; not in its first
+                # minute, when the account the engine read may be from before the legs filled
+                if acc is not None and time.time() - p.get("at", 0) > 60 and not (positions.get(p["long_id"], 0) > 0 and positions.get(p["short_id"], 0) < 0):
+                    continue
+                keep.append(p)
+                ratio = _pair_ratio(p)
+                if not ratio or time.time() - _visitor_pair_retry.get((account, p["id"]), 0) < 30:
+                    continue
+                hit = "sl" if p.get("sl") and ratio <= p["sl"] else "tp" if p.get("tp") and ratio >= p["tp"] else None
+                if not hit:
+                    continue
+                sym = f"{api.markets[p['long_id']].symbol}/{api.markets[p['short_id']].symbol}"
+                eng.note(f"pair {sym} {hit.upper()} {p[hit]:g} reached (ratio {ratio:.6g}): closing both legs", "warning")
+                try:
+                    await _close_visitor_pair(eng, p)
+                    keep.pop()
+                except Exception as e:
+                    _visitor_pair_retry[(account, p["id"])] = time.time()
+                    eng.note(f"pair {sym}: close failed, retrying in 30 s: {e}", "error")
+            if keep != pairs and account in users.engines:
+                _save_visitor_pairs(account, keep)
 
 
 # ---------- live push ----------

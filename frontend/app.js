@@ -483,7 +483,7 @@ class Panel {
       if (ly !== null && Math.abs(ly - y) <= 6) items.push({ line: true, cls: "danger", label: t("Togli il {kind} della coppia", { kind: d.label }), run: () => setPairStop(d.pairStop.id, d.pairStop.k, null) });
     }
     const last = this.last && this.last.close;
-    if (!info.trading || !last || browserKey()) return items; // ratio SL/TP: not with a browser key yet
+    if (!info.trading || !last || autoBlocked()) return items; // ratio SL/TP: with a browser key, the server's automations watch it
     for (const { x, inv } of this.pairsHere()) {
       // the stored ratio is long over short; on an inverted chart, up here is down there
       const up = (price > last) !== inv, k = up ? "tp" : "sl";
@@ -4402,8 +4402,8 @@ function pairRow(x) {
   const legRow = (g) => `<tr class="leg"><td class="mk">${esc(g.m.symbol)}<small class="${g.side > 0 ? "up" : "down"}">${g.side > 0 ? "Long" : "Short"}</small></td>
     <td class="r ${g.side > 0 ? "up" : "down"}">${fsize(g.qty, g.m)}</td><td class="r">${fusd(g.value)}</td><td class="r">${fusd(g.margin)}</td>
     <td class="r">${fp(g.entry, g.m)}</td><td class="r">${fp(g.mark, g.m)}</td><td class="r liq">${fp(liqOf(g.m), g.m)}</td><td class="r pnl ${cls(g.upnl)}">${fusd(g.upnl)}</td><td class="r ${cls(g.funding || 0)}">${g.funding != null ? fsmall(g.funding) : ""}</td><td></td><td></td><td></td><td></td></tr>`;
-  // with a browser key nobody watches the ratio with the page closed: the cell says so on a click
-  const stop = (k) => browserKey() ? `<button class="sltp-v ${k} none na" data-pstopna title="${t("SL/TP sul rapporto: non ancora con la chiave nel browser")}">—</button>`
+  // with a browser key and no automations nobody watches the ratio with the page closed: the cell says so on a click
+  const stop = (k) => autoBlocked() ? `<button class="sltp-v ${k} none na" data-pstopna title="${t("SL/TP sul rapporto: con la chiave nel browser servono le automazioni")}">—</button>`
     : `<button class="sltp-v ${k}${x[k] ? "" : " none"}" data-pstop="${x.id}:${k}" title="${t(k === "tp" ? "Take-profit della coppia sul rapporto" : "Stop-loss della coppia sul rapporto")}">${x[k] ? fmt(x[k]) : "—"}</button>`;
   return `<tr class="pair-row"><td class="mk">${gotoBtn(sym)}<small class="up">${t("Coppia")}</small></td>
     <td class="r"><span class="up">L ${esc(ml.symbol)}</span> / <span class="down">S ${esc(ms.symbol)}</span></td>
@@ -6740,7 +6740,7 @@ function renderTicketTrail() {
 // buttons stay in view and a click explains what turning them on brings. Pairs aren't there yet with a
 // browser key: the button says so.
 function browserKey() { return document.body.classList.contains("browser-key"); }
-const autoBlocked = () => browserKey() && !document.body.classList.contains("browser-auto");
+function autoBlocked() { return browserKey() && !document.body.classList.contains("browser-auto"); }
 function openAutoPitch(anchor, kind) {
   let pop = $("#autoPitch");
   if (!pop) {
@@ -6760,13 +6760,15 @@ function openAutoPitch(anchor, kind) {
   const pair = kind === "pairstop";
   const head = pair ? t("SL/TP della coppia") : kind === "event" ? t("Event trade") : t("Trailing stop");
   const lead = pair
-    ? t("SL e TP sul rapporto della coppia li segue il server: con la chiave nel browser non ci sono ancora. Puoi mettere SL e TP su ciascuna gamba, oppure provarli in paper.")
+    ? info.browser_automations
+      ? t("SL e TP sul rapporto della coppia li segue il server, anche a pagina chiusa: attiva le automazioni e affida al server una seconda chiave API, cifrata, che puoi cancellare quando vuoi.")
+      : t("Su questo sito le automazioni sul server non sono attive: SL e TP sul rapporto della coppia non ci sono. Puoi mettere SL e TP su ciascuna gamba.")
     : info.browser_automations
       ? t("Con la chiave nel browser gli ordini partono solo da questa pagina. Questo lavora da solo: attiva le automazioni e affida al server una seconda chiave API, cifrata, che puoi cancellare quando vuoi.")
       : t("Su questo sito le automazioni sul server non sono attive: con la chiave nel browser restano ordini, SL e TP su Lighter.");
   const items = ["Trailing stop che segue il prezzo, anche a pagina chiusa", "Breakeven dopo il primo take-profit", "Uscite a più livelli (TP1, TP2…)",
-    "Event trade: entra sul breakout di un dato macro", "Chase Limit e Iceberg"];
-  const can = !pair && info.browser_automations;
+    "Event trade: entra sul breakout di un dato macro", "Chase Limit e Iceberg", "SL e TP sul rapporto delle coppie"];
+  const can = info.browser_automations;
   pop.innerHTML = `<div class="modal-head"><h3>${esc(head)}</h3><button class="xbtn" data-pitch-close title="${t("Chiudi")}">✕</button></div>
     <p class="ap-lead">${esc(lead)}</p>
     ${can ? `<div class="caps muted">${t("Con le automazioni")}</div><ul class="ap-list">${items.map((x) => `<li>${esc(t(x))}</li>`).join("")}</ul>` : ""}

@@ -310,6 +310,11 @@ class GoEngine:
         return {str(r["state"]["coi"]): {"kind": r["type"], "qty": r["qty"], "filled": r["state"].get("filled", 0.0), "rule": r["id"]}
                 for r in self.rules.values() if r["type"] in ("chase", "iceberg") and r["state"].get("coi")}
 
+    async def market_order(self, market_id, size, ref, reduce_only=False):
+        res = await asyncio.to_thread(self.host.call, "POST", f"/v1/e/{self.key}/market",
+                                      {"market_id": market_id, "size": size, "ref": ref, "reduce_only": bool(reduce_only)}, 60)
+        self._apply(res["state"])
+
     def _position(self, market_id):
         for p in (self._account or {}).get("positions", []):
             if p["market_id"] == market_id:

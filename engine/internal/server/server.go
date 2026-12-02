@@ -415,6 +415,26 @@ func (h *Host) op(w http.ResponseWriter, r *http.Request) {
 		}
 		eng.SetAccount(req.Account)
 		done(w, eng, nil)
+	case "market":
+		var req struct {
+			MarketID   int     `json:"market_id"`
+			Size       float64 `json:"size"`
+			Ref        float64 `json:"ref"`
+			ReduceOnly bool    `json:"reduce_only"`
+		}
+		if err := decode(r, &req); err != nil {
+			fail(w, err)
+			return
+		}
+		if req.Size == 0 || req.Ref <= 0 {
+			fail(w, &engine.ValueError{Msg: "invalid order"})
+			return
+		}
+		if err := eng.MarketOrder(r.Context(), req.MarketID, req.Size, req.Ref, req.ReduceOnly); err != nil {
+			fail(w, err)
+			return
+		}
+		done(w, eng, nil)
 	case "describe":
 		var rule engine.Rule
 		if err := decode(r, &rule); err != nil {
