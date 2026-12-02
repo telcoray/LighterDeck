@@ -2684,8 +2684,8 @@ function updatePairSummary() {
   const levRow = pl.to < pl.lev
     ? `${esc(pl.first.symbol)} ${pl.lev}x · ${esc(pl.second.symbol)} ${pl.to}x (max)`
     : `${pl.lev}x · ${t("entrambe le gambe")}`;
-  const levNote = pl.change ? `<dd class="pair-lev-note">${t(pl.held ? "{sym} passa da {from}x a {to}x, anche la posizione già aperta" : "{sym} passa da {from}x a {to}x",
-    { sym: esc(pl.second.symbol), from: pl.from, to: pl.to })}</dd>` : "";
+  // the second market's own setting changes silently; it's worth a line only when a position there changes with it
+  const levNote = pl.change && pl.held ? `<dd class="pair-lev-note">${t("La posizione {sym} già aperta passa da {from}x a {to}x", { sym: esc(pl.second.symbol), from: pl.from, to: pl.to })}</dd>` : "";
   const row = (x, i) => `<dt><span class="${i === 0 ? "up" : "down"}">${i === 0 ? "Long" : "Short"}</span> ${esc(x.m.symbol)}</dt><dd>${x.qty ? `${x.qty.toFixed(x.m.size_decimals)} · ${fusd(x.usd)}` : "—"}</dd>`;
   const tot = (k) => legs.reduce((s, x) => s + x[k], 0);
   $("#tkPairSum").innerHTML = legs.map(row).join("") +
