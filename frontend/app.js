@@ -4031,7 +4031,7 @@ function sltpCell(p, m) {
 // (leverage included, as the PnL column counts it), a slider and the price itself; Enter saves, Esc closes,
 // Remove (or an empty price) takes the order away
 let posEdit = null; // a pair's stop being typed in its row
-const sltpPop = { mid: null, k: null, exec: "market", limitTyped: false };
+const sltpPop = { mid: null, k: null, exec: "market", gap: 0 }; // gap: limit minus trigger
 // Market or Limit, remembered for TP and SL apart
 let sltpExecPref = load("sltpExec", { tp: "market", sl: "market" });
 function sltpPos() { return account && sltpPop.mid != null && account.positions.find((x) => x.market_id === sltpPop.mid); }
@@ -4058,7 +4058,7 @@ function openSltpPop(btn) {
   $("#sltpPrice").value = cur ? cur.trigger_price : "";
   // an existing order keeps its own execution, its limit price too
   sltpPop.exec = cur ? (/limit/i.test(cur.type) ? "limit" : "market") : sltpExecPref[k] || "market";
-  sltpPop.limitTyped = !!(cur && sltpPop.exec === "limit" && cur.price && cur.price !== cur.trigger_price);
+  sltpPop.gap = cur && sltpPop.exec === "limit" && cur.price ? cur.price - cur.trigger_price : 0;
   $("#sltpLimit").value = cur && sltpPop.exec === "limit" ? cur.price || cur.trigger_price : "";
   sltpExecShow();
   $("#sltpPopRemove").classList.toggle("hidden", !cur);
@@ -4077,9 +4077,11 @@ function sltpExecShow() {
   $("#sltpLimitRow").classList.toggle("hidden", !lim);
   $("#sltpPriceLabel").textContent = lim ? "Trigger" : t("Prezzo");
 }
-// until a limit is typed, it follows the trigger
+// the limit moves with the trigger, keeping the distance the order has or that was typed (none at first)
 function sltpLimitFollow() {
-  if (sltpPop.exec === "limit" && !sltpPop.limitTyped) $("#sltpLimit").value = $("#sltpPrice").value;
+  if (sltpPop.exec !== "limit") return;
+  const p = sltpPos(), tr = +$("#sltpPrice").value;
+  $("#sltpLimit").value = tr > 0 ? +(tr + sltpPop.gap).toFixed(p ? decimals(byId[p.market_id]) : 8) : "";
 }
 // a % chosen (chip, slider or box): the price from it
 function sltpSetPct(pct, fromBox) {
@@ -4090,12 +4092,12 @@ function sltpSetPct(pct, fromBox) {
   sltpLimitFollow();
   sltpShow(pct);
 }
-// a price typed: the % from it
-function sltpFromPrice() {
+// a price typed: the % from it (a limit being typed is left as it is)
+function sltpFromPrice(follow = true) {
   const p = sltpPos(), price = +$("#sltpPrice").value;
   const pct = p && price > 0 ? sltpMath(p).pct(price) : 0;
   $("#sltpPctIn").value = price > 0 ? +pct.toFixed(1) : "";
-  sltpLimitFollow();
+  if (follow) sltpLimitFollow();
   sltpShow(pct);
 }
 function sltpShow(pct) {
@@ -4153,12 +4155,16 @@ function wireSltpPop() {
     const b = e.target.closest("[data-exec]");
     if (!b) return;
     sltpPop.exec = b.dataset.exec;
-    sltpPop.limitTyped = false;
+    sltpPop.gap = 0;
     sltpLimitFollow();
     sltpExecShow();
     sltpFromPrice();
   };
-  $("#sltpLimit").oninput = () => { sltpPop.limitTyped = $("#sltpLimit").value !== ""; sltpFromPrice(); };
+  $("#sltpLimit").oninput = () => {
+    const tr = +$("#sltpPrice").value, l = +$("#sltpLimit").value;
+    sltpPop.gap = tr > 0 && l > 0 ? l - tr : 0;
+    sltpFromPrice(false);
+  };
   $("#sltpPopClose").onclick = closeSltpPop;
   $("#sltpPopSave").onclick = () => saveSltp(false);
   $("#sltpPopRemove").onclick = () => saveSltp(true);
