@@ -209,7 +209,24 @@ const Live = (() => {
 
   const modifyOrder = (m, oi, size, price, trigger = 0) => send((n) => sign("SignModifyOrder", m.id, oi, sizeInt(m, size),
     priceInt(m, roundPrice(m, price)), trigger ? priceInt(m, roundPrice(m, trigger)) : 0, 0, 0, 0, 0, 0, 0, n, 0));
-  const cancelOrder = (m, oi) => send((n) => sign("SignCancelOrder", m.id, oi, 0, n));
+  // Lighter answers "accepted" at once and applies the cancel a moment later, when it can still refuse it:
+  // the outcome is read back and written to Executions, with Lighter's reason when it failed
+  const cancelOrder = async (m, oi) => {
+    if (!Number.isSafeInteger(+oi)) note(`cancel ${m.symbol}: order index ${oi} is too large for JavaScript`, "error");
+    const r = await send((n) => sign("SignCancelOrder", m.id, oi, 0, n));
+    txOutcome(r && r.tx_hash, `cancel ${m.symbol} order ${oi}`);
+    return r;
+  };
+  function txOutcome(hash, what) {
+    if (!hash) return;
+    setTimeout(async () => {
+      try {
+        const x = await get("tx", { by: "hash", value: hash });
+        const ev = x.event_info || "", bad = /error|fail|reject|invalid/i.test(ev + " " + (x.message || ""));
+        note(`${what}: Lighter status ${x.status}${x.message ? " · " + x.message : ""}${bad && ev ? " · " + ev.slice(0, 300) : ""}`, bad ? "error" : "info");
+      } catch (e) { note(`${what}: outcome not read (${e.message})`, "warning"); }
+    }, 3000);
+  }
   const cancelAll = () => send((n) => sign("SignCancelAllOrders", 0, 0, 255, 0, n));
   const updateLeverage = (m, lev, cross) => send((n) => sign("SignUpdateLeverage", m.id, Math.floor(10000 / lev), cross ? 0 : 1, 0, n));
 
