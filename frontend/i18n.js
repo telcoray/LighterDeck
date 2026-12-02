@@ -1141,6 +1141,19 @@ const EN = {
   "Mercati per confrontarli tutti, il Calendario completo, Automazioni per ciò che lavora da solo (stop che seguono il prezzo, event trade…) e Account per equity e PnL.": "Markets to compare them all, the full Calendar, Automations for what runs by itself (stops that follow the price, event trades…) and Account for equity and PnL.",
   "Scorciatoie": "Shortcuts",
   "Premi ? per vedere le scorciatoie da tastiera. Buon trading!": "Press ? to see the keyboard shortcuts. Happy trading!",
+  // ---- automations pitch ----
+  "Coppie": "Pairs",
+  "Long su un mercato e short su un altro, seguiti come una posizione sola, con SL e TP sul rapporto. Con la chiave nel browser arrivano presto: intanto puoi provarle in paper.": "Long one market and short another, followed as one position, with SL and TP on the ratio. With the key in the browser they're coming soon: meanwhile you can try them in paper.",
+  "Con la chiave nel browser gli ordini partono solo da questa pagina. Questo lavora da solo: attiva le automazioni e affida al server una seconda chiave API, cifrata, che puoi cancellare quando vuoi.": "With the key in the browser, orders leave only from this page. This works on its own: turn on the automations and give the server a second API key, encrypted, which you can delete whenever you like.",
+  "Su questo sito le automazioni sul server non sono attive: con la chiave nel browser restano ordini, SL e TP su Lighter.": "Server automations aren't on for this site: with the key in the browser you have orders, SL and TP on Lighter.",
+  "Con le automazioni": "With the automations",
+  "Trailing stop che segue il prezzo, anche a pagina chiusa": "A trailing stop that follows the price, even with the page closed",
+  "Breakeven dopo il primo take-profit": "Breakeven after the first take-profit",
+  "Uscite a più livelli (TP1, TP2…)": "Exits at several levels (TP1, TP2…)",
+  "Event trade: entra sul breakout di un dato macro": "Event trades: enter on the breakout of a macro release",
+  "Chase Limit e Iceberg": "Chase Limit and Iceberg",
+  "Scopri di più": "Learn more",
+  "Event trade": "Event trade",
 };
 
 // the text in the current language, or undefined when the dictionaries don't have it

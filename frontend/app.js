@@ -5245,7 +5245,7 @@ async function submitEventTrade() {
 function wireEventTrades() {
   const onList = async (e) => {
     const b = e.target.closest("[data-evtrade]");
-    if (b) { e.stopPropagation(); return openEventTrade(b); }
+    if (b) { e.stopPropagation(); if (autoBlocked()) return openAutoPitch(b, "event"); return openEventTrade(b); }
     const d = e.target.closest("[data-evrule-del]");
     if (d) {
       e.stopPropagation();
@@ -6347,7 +6347,7 @@ function wire() {
     const up = e.target.closest("[data-unpair]");
     if (up) { pairs = await api(`/pairs/${encodeURIComponent(up.dataset.unpair)}`, { method: "DELETE" }).catch((err) => { toast(err.message, true); return pairs; }); return renderPositions(); }
     const gb = e.target.closest("[data-pairfrom]");
-    if (gb) { e.stopPropagation(); return openPairGroup(gb, +gb.dataset.pairfrom); }
+    if (gb) { e.stopPropagation(); if (document.body.classList.contains("browser-key")) return openAutoPitch(gb, "pair"); return openPairGroup(gb, +gb.dataset.pairfrom); }
     const v = e.target.closest("[data-psl]");
     if (v && info.trading) { e.stopPropagation(); return openSltpPop(v); }
     const r = e.target.closest("[data-reverse]");
@@ -6731,6 +6731,47 @@ function renderTicketTrail() {
   updateTicketSummary();
 }
 
+// ---------- what the automations add, shown from a button they need ----------
+// With the key in the browser, Trailing and the event trades need the automations on the server; their
+// buttons stay in view and a click explains what turning them on brings. Pairs aren't there yet with a
+// browser key: the button says so.
+const autoBlocked = () => document.body.classList.contains("browser-key") && !document.body.classList.contains("browser-auto");
+function openAutoPitch(anchor, kind) {
+  let pop = $("#autoPitch");
+  if (!pop) {
+    pop = document.createElement("div");
+    pop.id = "autoPitch";
+    pop.className = "trail-pop auto-pitch-pop hidden";
+    pop.setAttribute("role", "dialog");
+    document.body.append(pop);
+    pop.addEventListener("click", (e) => {
+      if (e.target.closest("[data-pitch-close]")) pop.classList.add("hidden");
+      if (e.target.closest("[data-pitch-key]")) { pop.classList.add("hidden"); openKeyDialog(); }
+      if (e.target.closest("[data-pitch-page]")) { pop.classList.add("hidden"); switchView("auto"); }
+    });
+    document.addEventListener("mousedown", (e) => { if (!e.target.closest("#autoPitch, [data-trail], [data-evtrade], [data-pairfrom]")) pop.classList.add("hidden"); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") pop.classList.add("hidden"); });
+  }
+  const pair = kind === "pair";
+  const head = pair ? t("Coppie") : kind === "event" ? t("Event trade") : t("Trailing stop");
+  const lead = pair
+    ? t("Long su un mercato e short su un altro, seguiti come una posizione sola, con SL e TP sul rapporto. Con la chiave nel browser arrivano presto: intanto puoi provarle in paper.")
+    : info.browser_automations
+      ? t("Con la chiave nel browser gli ordini partono solo da questa pagina. Questo lavora da solo: attiva le automazioni e affida al server una seconda chiave API, cifrata, che puoi cancellare quando vuoi.")
+      : t("Su questo sito le automazioni sul server non sono attive: con la chiave nel browser restano ordini, SL e TP su Lighter.");
+  const items = ["Trailing stop che segue il prezzo, anche a pagina chiusa", "Breakeven dopo il primo take-profit", "Uscite a più livelli (TP1, TP2…)",
+    "Event trade: entra sul breakout di un dato macro", "Chase Limit e Iceberg"];
+  const can = !pair && info.browser_automations;
+  pop.innerHTML = `<div class="modal-head"><h3>${esc(head)}</h3><button class="xbtn" data-pitch-close title="${t("Chiudi")}">✕</button></div>
+    <p class="ap-lead">${esc(lead)}</p>
+    ${can ? `<div class="caps muted">${t("Con le automazioni")}</div><ul class="ap-list">${items.map((x) => `<li>${esc(t(x))}</li>`).join("")}</ul>` : ""}
+    <div class="ap-btns">${can ? `<button type="button" class="primary" data-pitch-key>${t("Attiva le automazioni")}</button><button type="button" class="ghost" data-pitch-page>${t("Scopri di più")}</button>` : `<button type="button" class="ghost" data-pitch-close>OK</button>`}</div>`;
+  pop.classList.remove("hidden");
+  const r = anchor.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  pop.style.left = Math.max(12, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 12)) + "px";
+  pop.style.top = Math.max(12, Math.min(r.top - h - 8 < 12 ? r.bottom + 8 : r.top - h - 8, innerHeight - h - 12)) + "px";
+}
+
 function trailButton(marketId, m) {
   const s = stops[marketId];
   if (!s) return `<button class="trail-btn" data-trail="${marketId}">+ ${t("Trailing")}</button>`;
@@ -6774,7 +6815,7 @@ function wireTrail() {
   $("#tkReduce").addEventListener("change", renderTicketTrail);
   $("#btab-positions").addEventListener("click", (e) => {
     const b = e.target.closest("[data-trail]");
-    if (b) { e.stopPropagation(); openTrailPop(+b.dataset.trail, b); }
+    if (b) { e.stopPropagation(); if (autoBlocked()) return openAutoPitch(b, "trail"); openTrailPop(+b.dataset.trail, b); }
   });
   $("#trailPopClose").onclick = $("#trailPopCancel").onclick = closeTrailPop;
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeTrailPop(); });

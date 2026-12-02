@@ -1229,8 +1229,13 @@ button.pill:hover { border-color: var(--line-3); color: var(--text); }
 .key-remember { display: flex; align-items: flex-start; gap: 9px; margin: 0 0 10px; font-size: 12px; line-height: 1.45; color: var(--text-2); cursor: pointer; }
 .key-remember input { flex: none; margin: 1px 0 0; }
 /* with a browser key, what runs on the server shows once automations are on; pairs aren't there yet */
-body.browser-key:not(.browser-auto) :is(#armedBtn, .ticket .trail-check, #tkTrailBox, #tkTpBox, .ev-trade, .trail-btn),
-body.browser-key :is(.pair-add, #mktSpread) { display: none !important; }
+/* + Trailing, the events' ⚡ and + Pair stay in view: a click says what the automations bring (openAutoPitch) */
+body.browser-key:not(.browser-auto) :is(#armedBtn, .ticket .trail-check, #tkTrailBox, #tkTpBox),
+body.browser-key #mktSpread { display: none !important; }
+.auto-pitch-pop .ap-lead { margin: 0 0 10px; font-size: 12px; line-height: 1.5; color: var(--text-2); }
+.auto-pitch-pop .ap-list { margin: 6px 0 12px; padding-left: 18px; font-size: 12px; line-height: 1.6; color: var(--text-2); }
+.auto-pitch-pop .ap-btns { display: flex; gap: 8px; }
+.auto-pitch-pop .ap-btns button { flex: 1; width: auto; margin: 0; height: 32px; }
 .key-auto { margin: 14px 0 4px; padding: 12px; border: 1px solid var(--line-2); border-radius: var(--r); background: var(--surface); }
 .key-auto-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; font-size: 12.5px; }
 .key-auto-head span { font-size: 11px; }
