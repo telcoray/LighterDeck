@@ -1108,6 +1108,7 @@ const EN = {
   "Prendi l'indirizzo dal wallet del browser (solo lettura, nessuna firma)": "Take the address from your browser wallet (read-only, no signature)",
   "Il wallet non ha condiviso nessun indirizzo": "The wallet didn't share an address",
   "Richiesta rifiutata nel wallet": "Request rejected in the wallet",
+  "Funding da quando la posizione è aperta: + incassato, − pagato.": "Funding since the position opened: + received, − paid.",
   // ---- guided tour ----
   "Fai il tour": "Take a tour",
   "Indietro": "Back",

@@ -60,7 +60,7 @@ const Paper = (() => {
       if (iso) isoEquity += margin + u;
       else mmr += value * m.mmf;
       positions.push({ market_id: +id, symbol: m.symbol, size: p.size, entry: p.entry, value, upnl: u, rpnl: p.rpnl || 0,
-        margin, leverage: lev(id), cross: !iso, mark });
+        margin, leverage: lev(id), cross: !iso, mark, funding: p.funding || 0 });
     }
     const total = S.cash + upnl, crossTotal = total - isoEquity;
     for (const p of positions) {

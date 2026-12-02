@@ -367,6 +367,8 @@ class LighterAPI:
                 "liq": dp(p["liquidation_price"] or 0), "margin": float(p.get("allocated_margin") or 0),
                 "leverage": round(100 / imf, 1) if imf else None,
                 "cross": p.get("margin_mode", 0) == 0,
+                # funding since the position opened, for the account: + received, - paid (despite the name)
+                "funding": float(p.get("total_funding_paid_out") or 0),
             })
         return {
             "index": self.account_index,

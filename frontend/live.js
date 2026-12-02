@@ -227,6 +227,7 @@ const Live = (() => {
         market_id: p.market_id, symbol: p.symbol, size: dispSize(m, size), entry: dispPrice(m, p.avg_entry_price),
         value: +p.position_value, upnl: +p.unrealized_pnl, rpnl: +(p.realized_pnl || 0), liq: dispPrice(m, p.liquidation_price || 0),
         margin: +(p.allocated_margin || 0), leverage: imf ? +(100 / imf).toFixed(1) : null, cross: (p.margin_mode || 0) === 0,
+        funding: +(p.total_funding_paid_out || 0), // since the position opened: + received, - paid
       });
     }
     const next = { index: cred.account_index, collateral: +(a.collateral || 0), available: +(a.available_balance || 0),
