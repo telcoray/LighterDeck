@@ -1140,6 +1140,7 @@ const EN = {
   "Mercati per confrontarli tutti, il Calendario completo, Automazioni per ciò che lavora da solo (stop che seguono il prezzo, event trade…) e Account per equity e PnL.": "Markets to compare them all, the full Calendar, Automations for what runs by itself (stops that follow the price, event trades…) and Account for equity and PnL.",
   "Scorciatoie": "Shortcuts",
   "Premi ? per vedere le scorciatoie da tastiera. Buon trading!": "Press ? to see the keyboard shortcuts. Happy trading!",
+  "Lighter ha limitato le richieste da questa rete: riprovo tra poco": "Lighter has limited requests from this network: trying again shortly",
   // ---- automations pitch ----
   "SL/TP della coppia": "Pair SL/TP",
   "Attiva le automazioni per SL e TP sul rapporto della coppia: il server segue il rapporto anche a pagina chiusa.": "Turn on automations for SL and TP on the pair's ratio: the server watches the ratio even with the page closed.",

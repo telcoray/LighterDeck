@@ -13,7 +13,7 @@ const Live = (() => {
     get chain() { return !info ? 304 : info.network === "testnet" ? 300 : info.network === "robinhood" ? 466324 : 304; },
   };
   const SLIP = 0.005;   // worst-price margin of closes and SL/TP, as the server's MAX_SLIPPAGE_PCT
-  const ORDERS_TTL = 4000;
+  const ORDERS_TTL = 4000, ORDERS_FRESH = 1500; // a "fresh" read still reuses one this recent
   // order types and time in force, as the signer numbers them
   const LIMIT = 0, MARKET = 1, STOP_LOSS = 2, STOP_LOSS_LIMIT = 3, TAKE_PROFIT = 4, TAKE_PROFIT_LIMIT = 5, TWAP = 6;
   const IOC = 0, GTT = 1, POST_ONLY = 2;
@@ -49,8 +49,19 @@ const Live = (() => {
   // order indexes can pass 2^53 (trigger orders sit near 2^55), past what a JavaScript number holds exactly:
   // they are read as text, so they reach Lighter unrounded
   const parseBig = (text) => JSON.parse(text.replace(/"(order_index|parent_order_index)":(\d{16,})/g, '"$1":"$2"'));
+  // Lighter limits requests per IP: after a 429 the reads pause for a while (the page keeps what it has)
+  let coolUntil = 0;
+  const cooling = () => Date.now() < coolUntil;
+  function rateLimited(r) {
+    if (r.status !== 429) return false;
+    if (!cooling()) note("Lighter: too many requests from this network, reads paused for 30 s", "warning");
+    coolUntil = Date.now() + 30000;
+    return true;
+  }
   async function get(path, params = {}, withAuth = false) {
+    if (cooling()) err(t("Lighter ha limitato le richieste da questa rete: riprovo tra poco"));
     const r = await fetch(`${net.url}/api/v1/${path}?${new URLSearchParams(params)}`, withAuth ? { headers: { authorization: await token() } } : {});
+    if (rateLimited(r)) err(t("Lighter ha limitato le richieste da questa rete: riprovo tra poco"));
     const body = await r.text().then(parseBig).catch(() => ({}));
     if (!r.ok || (body.code && body.code !== 200)) throw new Error(body.message || `${path}: ${r.status}`);
     return body;
@@ -268,7 +279,10 @@ const Live = (() => {
       initial: a.cross_initial_margin_requirement != null ? +a.cross_initial_margin_requirement : null,
       maintenance: a.cross_maintenance_margin_requirement != null ? +a.cross_maintenance_margin_requirement : null };
     refreshFees();
-    if (acc && JSON.stringify(acc.positions) !== JSON.stringify(positions)) changed = true;
+    // a change is a position opened, closed or resized (not its PnL or value, which move on every read):
+    // each change makes the page read the open orders again
+    const shape = (list) => JSON.stringify(list.map((p) => [p.market_id, p.size, p.entry, p.leverage, p.cross]));
+    if (acc && shape(acc.positions) !== shape(positions)) changed = true;
     acc = next;
     accAt = Date.now();
     return acc;
@@ -286,9 +300,14 @@ const Live = (() => {
     } catch {} // the ticket falls back on the market's listed fees
   }
 
+  const ordersInFlight = {};
   async function activeOrders(id, fresh = false) {
     const hit = orders[id];
-    if (!fresh && hit && Date.now() - hit.at < ORDERS_TTL) return hit.list;
+    if (hit && Date.now() - hit.at < (fresh ? ORDERS_FRESH : ORDERS_TTL)) return hit.list;
+    if (ordersInFlight[id]) return ordersInFlight[id]; // the same read already on its way
+    try { return await (ordersInFlight[id] = readOrders(id)); } finally { delete ordersInFlight[id]; }
+  }
+  async function readOrders(id) {
     const m = byId[id];
     const data = await get("accountActiveOrders", { account_index: cred.account_index, market_id: id }, true);
     const list = (data.orders || []).map((o) => ({
@@ -814,7 +833,8 @@ const Live = (() => {
     Live.on = true;
     await refresh().catch(() => {});
     clearInterval(timer);
-    timer = setInterval(() => refresh().catch(() => {}), 2000);
+    // every 2 s while the page is in view, every 15 s behind another tab: one IP, one request budget at Lighter
+    timer = setInterval(() => { if (!document.hidden || Date.now() - accAt > 15000) refresh().catch(() => {}); }, 2000);
     auto = { on: false };
     autoSeq = 0;
     await pollAuto().catch(() => {});
