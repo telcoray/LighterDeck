@@ -4311,7 +4311,7 @@ function renderPositions() {
   // a position wholly inside pairs is shown by them; one partly in pairs stays, with how much is paired
   const whole = (p) => paired[p.market_id] && paired[p.market_id] >= Math.abs(p.size) - 10 ** -(byId[p.market_id] ? byId[p.market_id].size_decimals : 8);
   const rows = [...live.map((x) => pairRow(x)), ...list.filter((p) => !whole(p))];
-  box.innerHTML = `<table class="table"><thead><tr><th>${t("Mercato")}</th><th class="r">Size</th><th class="r">${t("Valore")}</th><th class="r" title="${t("Il tuo capitale impegnato: valore all'entrata diviso la leva.")}">${t("Margine")}</th><th class="r">Entry</th><th class="r">Mark</th><th class="r">${t("Liquidazione")}</th><th class="r" title="${t("PnL non realizzato")} · ${t("La percentuale è calcolata sul margine iniziale.")}">PnL</th><th class="r" title="${t("Funding da quando la posizione è aperta: + incassato, − pagato.")}">Funding</th><th class="r sltp">TP / SL</th><th>${t("Trailing SL")}${runsIcon("trail")}</th><th>${t("Chiudi a mercato")}</th><th>${t("Coppia")}</th></tr></thead><tbody>${
+  box.innerHTML = `<table class="table"><thead><tr><th>${t("Mercato")}</th><th class="r">Size</th><th class="r">${t("Valore")}</th><th class="r" title="${t("Il tuo capitale impegnato: valore all'entrata diviso la leva.")}">${t("Margine")}</th><th class="r">Entry</th><th class="r">Mark</th><th class="r">${t("Liquidazione")}</th><th class="r" title="${t("PnL non realizzato")} · ${t("La percentuale è calcolata sul margine iniziale.")}">PnL</th><th class="r" title="${t("Funding da quando la posizione è aperta: + incassato, − pagato.")}">Funding</th><th class="r">TP / SL</th><th>${t("Trailing SL")}${runsIcon("trail")}</th><th>${t("Chiudi a mercato")}</th><th>${t("Coppia")}</th></tr></thead><tbody>${
     rows.map((p) => {
       if (typeof p === "string") return p; // a pair's own row
       const m = byId[p.market_id];
@@ -4410,11 +4410,11 @@ function evenCols(box) {
   else nat = keep(nat, "wide");
   const extra = room(nat);
   if (extra <= 0 || ths.length < 2) return;
-  ths.forEach((th, i) => {
-    const cs = getComputedStyle(th);
-    th.style.width = `${nat[i] - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)}px`;
-  });
-  tb.style.setProperty("--even", `${extra / (ths.length - 1)}px`);
+  // widths here include the padding (border-box), and the even space is padding too: the columns add up to the
+  // whole table, or the browser would share what's missing in proportion and the gaps would differ
+  const even = extra / (ths.length - 1);
+  ths.forEach((th, i) => (th.style.width = `${nat[i] + (i < ths.length - 1 ? even : 0)}px`));
+  tb.style.setProperty("--even", `${even}px`);
   tb.classList.add("even");
 }
 
