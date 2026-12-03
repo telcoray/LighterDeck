@@ -6842,7 +6842,7 @@ function openAutoPitch(anchor, kind) {
 
 function trailButton(marketId, m) {
   const s = stops[marketId];
-  if (!s) return `<button class="trail-btn" data-trail="${marketId}">+ ${t("Trailing SL")}</button>`;
+  if (!s) return `<button class="trail-btn" data-trail="${marketId}">+ ${t("Trailing")}</button>`;
   const paused = !autoOn() || !s.enabled;
   const title = paused ? t("Auto è OFF: il trailing è fermo") : t("Stop gestito attivo");
   return `<button class="trail-btn on${paused ? " paused" : ""}" data-trail="${marketId}" title="${title}">${trailLabel(s, m)}${s.stop ? " · " + fp(s.stop, m) : ""}</button>${runsIcon("trail")}`;

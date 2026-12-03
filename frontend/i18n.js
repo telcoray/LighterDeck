@@ -869,6 +869,7 @@ const EN = {
   "a breakeven dopo il TP1": "at breakeven after TP1",
   "breakeven dopo il TP1": "breakeven after TP1",
   "Trailing SL": "Trailing SL",
+  "Trailing": "Trailing",
   "stop a {p}": "stop at {p}",
   "{d} di {n} eseguiti": "{d} of {n} filled",
   "{p}% alla volta": "{p}% at a time",
