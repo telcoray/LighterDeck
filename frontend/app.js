@@ -4725,7 +4725,7 @@ const SESSIONS = [
   { name: "Australia", ex: "ASX", code: "XASX", ccy: "AUD", tz: "Australia/Sydney", open: [10, 0], close: [16, 0], calOnly: true },
 ];
 let exchangeHours = null;
-fetch("exchange_hours.json?v=4").then((r) => r.json()).then((d) => { exchangeHours = d.exchanges; renderSessions(); }).catch(() => {});
+fetch("exchange_hours.json?v=5").then((r) => r.json()).then((d) => { exchangeHours = d.exchanges; renderSessions(); }).catch(() => {});
 
 function zoned(ts, tz) {
   const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", weekday: "short" })
@@ -6155,7 +6155,7 @@ function wireAutoPage() {
 let changelog = null;
 function loadChangelog() {
   if (changelog) { renderChangelog(); return; }
-  fetch("changelog.json?v=4").then((r) => r.json()).then((d) => { changelog = d; renderChangelog(); }).catch(() => {});
+  fetch("changelog.json?v=5").then((r) => r.json()).then((d) => { changelog = d; renderChangelog(); }).catch(() => {});
 }
 // **bold**, *highlight*, `code`
 const logMd = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\*(.+?)\*/g, "<i>$1</i>").replace(/`(.+?)`/g, "<code>$1</code>");

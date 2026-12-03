@@ -6,6 +6,86 @@
  },
  "releases": [
   {
+   "v": "0.9.0",
+   "date": "2026-12-03",
+   "intro": "LighterDeck now trades on Lighter Robinhood as well as Lighter Core, automations run in a new order engine written in Go and turn on with one wallet signature, pairs work with the key in your browser, and the positions table, the TP / SL window and the first visit got a thorough going-over.",
+   "tags": [
+    "Lighter Robinhood",
+    "Go order engine",
+    "Automations",
+    "Pairs",
+    "TP / SL",
+    "Guided tour",
+    "Faster loading"
+   ],
+   "groups": [
+    {
+     "h": "Lighter Robinhood",
+     "items": [
+      "**A second exchange.** The menu at the top right switches between Lighter Core and Lighter Robinhood (Lighter on Robinhood Chain), each with its own markets, accounts and keys, on the same page and market.",
+      "**New markets show up by themselves**, within 10 minutes of Lighter listing them."
+     ]
+    },
+    {
+     "h": "Automations",
+     "items": [
+      "**A new order engine, written in Go.** It reacts to the order book within milliseconds and signs with Lighter's official Go signer. The older Python engine stays as a spare.",
+      "**On with one wallet signature.** The second API key the server needs is made in your browser, registered on Lighter and handed over, with nothing to copy. Pasting one still works.",
+      "**Stops survive a restart.** A server restart could drop a trailing stop's rule (the stop already on Lighter stayed, but no longer moved). Fixed.",
+      "**The Automations page is about your automations:** what is running, with pause and remove, then what you can automate, then the latency.",
+      "**Auto** has its own switch in the top bar; before automations are on, a click says what they bring.",
+      "**Event trades on the chart:** the breakout range as it forms, the two entry prices and when it expires.",
+      "**Executions** reads as a table: time, market and a plain sentence for each event."
+     ]
+    },
+    {
+     "h": "Pairs",
+     "items": [
+      "**With the key in your browser too:** ÷ Spread, + Pair, opening from the spread ticket, closing in part and separating the legs.",
+      "**SL and TP on the pair's ratio**, watched by the server once automations are on.",
+      "One leverage for both legs, and the size slider in the pair ticket."
+     ]
+    },
+    {
+     "h": "Positions and TP / SL",
+     "items": [
+      "**A window for TP and SL** from the positions table: presets in % of margin, a slider, the price and the result in $, at market or as a limit whose price follows the trigger.",
+      "**Funding column:** what each position received or paid since it opened.",
+      "**Trailing SL** has its own column, and reads as the stop loss it is. *+N* marks a position with more than one TP or SL.",
+      "The table fits narrower windows, and an arrow folds the bottom panel away.",
+      "**Cancelling and moving TP / SL orders with the key in the browser** works for every order: large order numbers were rounded, and Lighter refused them.",
+      "Far fewer requests to Lighter with the key in the browser."
+     ]
+    },
+    {
+     "h": "Charts and order book",
+     "items": [
+      "**A navigation bar on the chart:** zoom, back and forward in time, refresh.",
+      "Charts open on the latest candles, and stay there unless you move them.",
+      "Hiding fills or event dots no longer resizes the candles.",
+      "The order book shortens large sizes, and reopens a stream that went quiet."
+     ]
+    },
+    {
+     "h": "First visit",
+     "items": [
+      "**Take a tour:** a guided walk through the Trade page, from the top bar.",
+      "**It loads faster,** with prices on screen at once.",
+      "It starts on BTC, ETH, SPY and LIT, with a pair among the favourites.",
+      "A star next to the market's name adds it to the favourites; spreads have a logo of their own.",
+      "Market hours name the holiday when an exchange is closed."
+     ]
+    },
+    {
+     "h": "For your own deck",
+     "items": [
+      "The Go engine runs by default once it's built (`engine/`, see the README); `ENGINE_GO=0` goes back to the Python one.",
+      "GitHub builds the engine for Linux, and `deploy/update.sh` updates a server in one command."
+     ]
+    }
+   ]
+  },
+  {
    "v": "0.8.0",
    "date": "2026-11-25",
    "intro": "Connecting is one signature in your wallet, the site starts in paper with a Paper / Live switch in the top bar, the Account page is open to everyone, the order book gets its own controls and Lighter's latest trades, Markets takes over from the Farming page, and charts follow your own time zone.",
