@@ -2506,7 +2506,7 @@ function runsWhere(what) { return what === "alert" || Paper.on ? "page" : "serve
 function runsTitle(what) {
   if (what === "alert") return t("Gira in questa pagina: avvisa solo mentre LighterDeck è aperto");
   if (Paper.on) return t("Paper: gira in questa pagina, solo mentre LighterDeck è aperto");
-  if (what === "trail") return t("Il server di LighterDeck sposta lo stop, anche a pagina chiusa. Se il server si ferma, lo stop resta attivo su Lighter all'ultimo prezzo, ma non si sposta più.");
+  if (what === "trail") return t("Il server di LighterDeck sposta lo stop, anche a pagina chiusa.");
   return t("Ci pensa il server di LighterDeck, anche a pagina chiusa. Se il server si ferma, si mette in pausa finché non riparte.");
 }
 const runsIcon = (what) => `<i class="runs runs-${runsWhere(what)}" title="${esc(runsTitle(what))}">${RUNS_SVG[runsWhere(what)]}</i>`;
@@ -4311,7 +4311,7 @@ function renderPositions() {
   // a position wholly inside pairs is shown by them; one partly in pairs stays, with how much is paired
   const whole = (p) => paired[p.market_id] && paired[p.market_id] >= Math.abs(p.size) - 10 ** -(byId[p.market_id] ? byId[p.market_id].size_decimals : 8);
   const rows = [...live.map((x) => pairRow(x)), ...list.filter((p) => !whole(p))];
-  box.innerHTML = `<table class="table"><thead><tr><th>${t("Mercato")}</th><th class="r">Size</th><th class="r">${t("Valore")}</th><th class="r" title="${t("Il tuo capitale impegnato: valore all'entrata diviso la leva.")}">${t("Margine")}</th><th class="r">Entry</th><th class="r">Mark</th><th class="r">${t("Liquidazione")}</th><th class="r" title="${t("PnL non realizzato")} · ${t("La percentuale è calcolata sul margine iniziale.")}">PnL</th><th class="r" title="${t("Funding da quando la posizione è aperta: + incassato, − pagato.")}">Funding</th><th class="r">TP / SL</th><th>${t("Trailing SL")}</th><th>${t("Chiudi a mercato")}</th><th>${t("Coppia")}</th></tr></thead><tbody>${
+  box.innerHTML = `<table class="table"><thead><tr><th>${t("Mercato")}</th><th class="r">Size</th><th class="r">${t("Valore")}</th><th class="r" title="${t("Il tuo capitale impegnato: valore all'entrata diviso la leva.")}">${t("Margine")}</th><th class="r">Entry</th><th class="r">Mark</th><th class="r">${t("Liquidazione")}</th><th class="r" title="${t("PnL non realizzato")} · ${t("La percentuale è calcolata sul margine iniziale.")}">PnL</th><th class="r" title="${t("Funding da quando la posizione è aperta: + incassato, − pagato.")}">Funding</th><th class="r">TP / SL</th><th>${t("Trailing SL")}${runsIcon("trail")}</th><th>${t("Chiudi a mercato")}</th><th>${t("Coppia")}</th></tr></thead><tbody>${
     rows.map((p) => {
       if (typeof p === "string") return p; // a pair's own row
       const m = byId[p.market_id];
@@ -6845,7 +6845,7 @@ function trailButton(marketId, m) {
   if (!s) return `<button class="trail-btn" data-trail="${marketId}">+ ${t("Trailing")}</button>`;
   const paused = !autoOn() || !s.enabled;
   const title = paused ? t("Auto è OFF: il trailing è fermo") : t("Stop gestito attivo");
-  return `<button class="trail-btn on${paused ? " paused" : ""}" data-trail="${marketId}" title="${title}">${trailLabel(s, m)}${s.stop ? " · " + fp(s.stop, m) : ""}</button>${runsIcon("trail")}`;
+  return `<button class="trail-btn on${paused ? " paused" : ""}" data-trail="${marketId}" title="${title}">${trailLabel(s, m)}${s.stop ? " · " + fp(s.stop, m) : ""}</button>`;
 }
 
 function openTrailPop(marketId, anchor) {

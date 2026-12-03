@@ -66,7 +66,7 @@ const EN = {
   "Funding dell'ora": "Hourly funding",
   "Gira in questa pagina: avvisa solo mentre LighterDeck è aperto": "Runs in this page: it only alerts while LighterDeck is open",
   "Paper: gira in questa pagina, solo mentre LighterDeck è aperto": "Paper: runs in this page, only while LighterDeck is open",
-  "Il server di LighterDeck sposta lo stop, anche a pagina chiusa. Se il server si ferma, lo stop resta attivo su Lighter all'ultimo prezzo, ma non si sposta più.": "LighterDeck's server moves the stop, even with the page closed. If the server goes down, the stop stays active on Lighter at its last price, but no longer moves.",
+  "Il server di LighterDeck sposta lo stop, anche a pagina chiusa.": "LighterDeck's server moves the stop, even with the page closed.",
   "Ci pensa il server di LighterDeck, anche a pagina chiusa. Se il server si ferma, si mette in pausa finché non riparte.": "LighterDeck's server takes care of it, even with the page closed. If the server goes down, it pauses until it's back.",
   "Collega Lighter per fare trading": "Connect Lighter to trade",
   "Collega Lighter": "Connect Lighter",
