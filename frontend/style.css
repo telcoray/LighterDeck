@@ -1079,6 +1079,15 @@ button.pill:hover { border-color: var(--line-3); color: var(--text); }
 .key-facts dt { color: var(--muted); white-space: nowrap; }
 .key-facts dd { margin: 0; text-align: right; font-family: var(--mono); color: var(--text); }
 .key-actions { display: flex; justify-content: flex-end; gap: 8px; }
+#keyActions { margin-top: 14px; }
+#keyActions #keyRemove { margin-right: auto; } /* away from Done, the way out */
+.auto-done { display: flex; flex-direction: column; align-items: center; padding: 14px 6px 4px; text-align: center; }
+.auto-done.hidden { display: none; }
+.auto-done svg { color: var(--green); }
+.auto-done h3 { margin: 14px 0 6px; font-size: 16px; font-weight: 600; color: var(--text); }
+.auto-done p { margin: 0 0 18px; max-width: 320px; font-size: 12.5px; line-height: 1.5; color: var(--text-2); }
+.auto-done .ghost { width: 100%; height: 36px; margin-top: 8px; }
+.auto-done .ghost:not(.solid-green) { border-color: transparent; }
 .key-confirm { padding: 10px 12px; border: 1px solid rgba(240,90,90,.35); border-radius: var(--r); background: var(--red-soft); }
 .key-confirm p { margin: 0 0 10px; color: var(--text); font-size: 12px; line-height: 1.5; }
 .ghost.danger.solid { border-color: var(--red); color: #fff; background: var(--red); }
@@ -1698,7 +1707,6 @@ option { background: var(--surface); color: var(--text); }
 #keyForm.paste-closed #keyCreate:not(.hidden) ~ #keySubmit { display: none; }
 #keyCreate:not(.hidden) ~ .key-paste { margin-top: 14px; }
 
-/* the key dialog's Done right after a key is connected: solid green, the obvious next click */
 
 /* Markets: the last 6 hours' funding as six marks (filled past 0.01%, green when longs collected, red when shorts did),
    then how many */

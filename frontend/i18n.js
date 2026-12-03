@@ -1167,6 +1167,10 @@ const EN = {
   "Chase Limit e Iceberg": "Chase Limit and Iceberg",
   "Scopri di più": "Learn more",
   "Event trade": "Event trade",
+  "Le automazioni sono pronte": "Automations are ready",
+  "Accendi Auto e trailing SL, breakeven ed event trade lavorano per te anche a browser chiuso.": "Turn Auto on, and trailing SL, breakeven and event trades work for you even with the browser closed.",
+  "Auto è già acceso: trailing SL, breakeven ed event trade lavorano per te anche a browser chiuso.": "Auto is already on: trailing SL, breakeven and event trades work for you even with the browser closed.",
+  "Non ora": "Not now",
 };
 
 // the text in the current language, or undefined when the dictionaries don't have it

@@ -7015,6 +7015,7 @@ function openKeyDialog(justConnected = false) {
   $("#keyTerms").checked = load("termsAccepted", null) === TERMS_VERSION;
   $("#keyConnected").classList.toggle("hidden", !on);
   $("#keyForm").classList.toggle("hidden", on);
+  $("#autoDone").classList.add("hidden");
   $("#keyTitle").textContent = on ? t("API key collegata") : t("Collega un'API key");
   if (on) {
     $("#keyOk").classList.toggle("hidden", justConnected !== true);
@@ -7079,6 +7080,7 @@ function renderKeyAuto() {
   $("#keyAutoWallets").classList.add("hidden");
   autoPasteOpen(!wallet);
   $("#keyAutoOff").classList.toggle("hidden", !a.on);
+  $("#keyAutoNote").classList.toggle("hidden", !!a.on); // why a second key is needed: only until there is one
   $("#keyAutoError").classList.add("hidden");
 }
 
@@ -7090,7 +7092,19 @@ function autoTurnedOn() {
   $("#keyAutoPrivate").value = "";
   document.body.classList.add("browser-auto");
   renderKeyAuto();
-  toast(t("Automazioni attive: accendi Auto per farle partire"));
+  if ($("#keyModal").classList.contains("hidden")) return toast(t("Automazioni attive: accendi Auto per farle partire"));
+  // the dialog becomes one good screen: it worked, and the next step is right there
+  renderArmed(!!Live.auto().armed);
+  const armed = info.armed;
+  $("#keyConnected").classList.add("hidden");
+  $("#keyTitle").textContent = t("Automazioni");
+  $("#autoDoneText").textContent = armed ? t("Auto è già acceso: trailing SL, breakeven ed event trade lavorano per te anche a browser chiuso.")
+    : t("Accendi Auto e trailing SL, breakeven ed event trade lavorano per te anche a browser chiuso.");
+  $("#autoDoneArm").classList.toggle("hidden", armed);
+  $("#autoDoneClose").textContent = t(armed ? "Fatto" : "Non ora");
+  $("#autoDoneClose").classList.toggle("solid-green", armed);
+  $("#autoDone").classList.remove("hidden");
+  $(armed ? "#autoDoneClose" : "#autoDoneArm").focus();
 }
 // the automations' key made with the wallet: one signature, nothing to copy
 async function autoWithWallet(provider) {
@@ -7697,6 +7711,11 @@ function wireKeyDialog() {
       btn.disabled = false;
       btn.textContent = t("Verifica e collega");
     }
+  };
+  $("#keyDone").onclick = $("#autoDoneClose").onclick = dismissKeyDialog;
+  $("#autoDoneArm").onclick = async () => {
+    await toggleArmed(); // the first click asks to confirm, as everywhere
+    if (info.armed) { closeKeyDialog(); toast(t("Auto acceso"), "ok"); }
   };
   $("#keyAutoPasteBtn").onclick = () => {
     const open = $("#keyAutoForm").classList.contains("folded");
