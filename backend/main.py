@@ -73,17 +73,34 @@ async def broadcast_loop():
                 clients.discard(ws)
 
 
+MARKETS_EVERY = 600
+
+
+def share_multipliers():
+    feed.multipliers = book.multipliers = {mid: m.multiplier for mid, m in api.markets.items()}
+
+
+async def markets_loop():
+    """A market Lighter adds shows up within minutes, without a restart (ldengine does the same)."""
+    while True:
+        await asyncio.sleep(MARKETS_EVERY)
+        try:
+            await api.load_markets()
+            share_multipliers()
+        except Exception as e:
+            log.warning("markets not read again: %s", e)
+
+
 @asynccontextmanager
 async def lifespan(app):
     await api.start()
-    feed.multipliers = {mid: m.multiplier for mid, m in api.markets.items()}
-    book.multipliers = feed.multipliers
+    share_multipliers()
     calendar.stock_symbols = lambda: {m.symbol for m in api.markets.values() if "STOCK" in m.categories}
     if go:
         await go.start()
         if api.signer:
             go.set_deck_key(config.ACCOUNT_INDEX, config.API_KEY_INDEX, config.API_PRIVATE_KEY)
-    tasks = [asyncio.create_task(t) for t in (feed.run(), calendar.run(), engine.run(), broadcast_loop(), pair_watch_loop(), visitor_pair_watch_loop(), recent_funding_loop())]
+    tasks = [asyncio.create_task(t) for t in (markets_loop(), feed.run(), calendar.run(), engine.run(), broadcast_loop(), pair_watch_loop(), visitor_pair_watch_loop(), recent_funding_loop())]
     if config.ENGINE_FAST and not go:
         tasks.append(asyncio.create_task(book.run()))
     await users.start()

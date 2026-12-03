@@ -267,6 +267,8 @@ class LighterAPI:
             return data
 
     async def load_markets(self):
+        """Lighter's perps: at start, then every few minutes for the ones it lists meanwhile (main.py). One it stops
+        trading stays known until the next start: there may still be a position or a rule on it."""
         data = await self._get("/api/v1/orderBookDetails")
         markets = {}
         for d in data["order_book_details"]:
@@ -285,8 +287,13 @@ class LighterAPI:
                     m.apply_token(by_symbol[m.symbol])
         except Exception as e:  # metadata is cosmetic; trading works without it
             log.warning("tokenlist unavailable: %s", e)
-        self.markets = markets
-        log.info("loaded %d markets", len(markets))
+            markets.update(self.markets)  # the ones already known keep their names and categories
+        new = [m.symbol for mid, m in markets.items() if mid not in self.markets]
+        if not self.markets:
+            log.info("loaded %d markets", len(new))
+        elif new:
+            log.info("new markets: %s", ", ".join(new))
+        self.markets = {**self.markets, **markets}
 
     async def _native_candles(self, market_id, resolution, count):
         """Up to `count` most recent candles of a timeframe Lighter serves, paging back 500 at a time."""

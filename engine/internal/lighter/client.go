@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
@@ -135,7 +136,8 @@ func (c *Client) do(req *http.Request, path string, out any) error {
 	return json.Unmarshal(body, out)
 }
 
-// LoadMarkets reads the active perps.
+// LoadMarkets reads the active perps. Called again later it adds the new ones; a market Lighter stopped trading stays
+// known until the next start, as there may still be a position or a rule on it.
 func (c *Client) LoadMarkets(ctx context.Context) error {
 	var data struct {
 		Details []marketDetails `json:"order_book_details"`
@@ -150,9 +152,28 @@ func (c *Client) LoadMarkets(ctx context.Context) error {
 		}
 	}
 	c.mu.Lock()
+	for id, m := range c.markets {
+		if _, ok := ms[id]; !ok {
+			ms[id] = m
+		}
+	}
 	c.markets = ms
 	c.mu.Unlock()
 	return nil
+}
+
+// KeepMarkets reads them again every so often, until ctx ends.
+func (c *Client) KeepMarkets(ctx context.Context, every time.Duration) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(every):
+		}
+		if err := c.LoadMarkets(ctx); err != nil {
+			slog.Warn("markets not read again", "err", err)
+		}
+	}
 }
 
 // SetMarkets replaces the markets (tests).

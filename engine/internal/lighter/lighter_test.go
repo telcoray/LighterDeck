@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	lgclient "github.com/elliottech/lighter-go/client"
 )
@@ -306,5 +307,23 @@ func TestNewCOIIncreases(t *testing.T) {
 			t.Fatalf("client order index went back: %d after %d", c, last)
 		}
 		last = c
+	}
+}
+
+// A market listed after the start appears; one no longer active stays known.
+func TestMarketsReadAgain(t *testing.T) {
+	f := &fakeServer{}
+	srv := httptest.NewServer(f.handler())
+	defer srv.Close()
+	c := NewClient(Config{URL: srv.URL})
+	c.SetMarkets(map[int]*Market{7: {ID: 7, Symbol: "OLD"}})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go c.KeepMarkets(ctx, 5*time.Millisecond)
+	for i := 0; i < 400 && c.Market(1) == nil; i++ {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if c.Market(1) == nil || c.Market(7) == nil || c.Market(2048) != nil {
+		t.Fatalf("markets %v", c.Markets())
 	}
 }

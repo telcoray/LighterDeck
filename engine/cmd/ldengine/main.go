@@ -81,6 +81,8 @@ func main() {
 	}
 	slog.Info("markets loaded", "count", len(client.Markets()))
 
+	go client.KeepMarkets(ctx, 10*time.Minute)
+
 	prices := feed.NewPrices(client.Multipliers)
 	book := feed.NewBook(client.Multipliers)
 	go prices.Run(ctx, client.WSURL())
