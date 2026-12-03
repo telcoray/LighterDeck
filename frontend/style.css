@@ -451,6 +451,7 @@ body.resizing { cursor: row-resize; user-select: none; }
 .btab .table:not(.wide) .qbtn button[data-key]::after { display: none; } /* the key stays in the tooltip: the row fits a narrower window */
 /* a wide panel: side and margin on the market's line, PnL $ and % on one line, Reverse in full, keys shown */
 #btab-positions .table th.r { text-align: left; } /* every title at the start of its column */
+@media (min-width: 641px) { #btab-positions .table .sltp { padding-left: 16px; text-align: left; } #btab-positions td.sltp > .sltp-v:first-child { margin-left: -4px; } } /* under its title, set or not */
 .table .wide-only { display: none; }
 .table.wide .wide-only { display: inline; }
 .btab .table.wide td.mk small { display: inline; margin: 0 0 0 8px; }
