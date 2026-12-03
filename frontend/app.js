@@ -7073,8 +7073,41 @@ function renderKeyAuto() {
   $("#keyAutoState").textContent = a.on ? t("attive · API key #{n}", { n: a.api_key_index }) : t("spente");
   $("#keyAutoState").className = a.on ? "up" : "muted";
   $("#keyAutoForm").classList.toggle("hidden", !!a.on);
+  // with a wallet in the browser the key is made with it, and pasting one is folded; without, pasting is the way
+  const wallet = !a.on && walletProviders.size > 0;
+  $("#keyAutoCreate").classList.toggle("hidden", !wallet);
+  $("#keyAutoWallets").classList.add("hidden");
+  autoPasteOpen(!wallet);
   $("#keyAutoOff").classList.toggle("hidden", !a.on);
   $("#keyAutoError").classList.add("hidden");
+}
+
+function autoPasteOpen(open) {
+  $("#keyAutoForm").classList.toggle("folded", !open);
+  $("#keyAutoPasteBtn").setAttribute("aria-expanded", String(open));
+}
+function autoTurnedOn() {
+  $("#keyAutoPrivate").value = "";
+  document.body.classList.add("browser-auto");
+  renderKeyAuto();
+  toast(t("Automazioni attive: accendi Auto per farle partire"));
+}
+// the automations' key made with the wallet: one signature, nothing to copy
+async function autoWithWallet(provider) {
+  const btn = $("#keyAutoCreateBtn"), box = $("#keyAutoError");
+  box.classList.add("hidden");
+  btn.disabled = true;
+  btn.textContent = t("Collegamento al wallet…");
+  try {
+    await Live.autoCreate({ provider, step: (s) => { btn.textContent = t(s === "sign" ? "Firma nel wallet…" : s === "auto" ? "Verifica in corso…" : "Registrazione su Lighter…"); } });
+    autoTurnedOn();
+  } catch (e) {
+    box.textContent = e && e.code === 4001 ? t("Richiesta rifiutata nel wallet") : (e && e.message) || String(e);
+    box.classList.remove("hidden");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = t("Attiva con il wallet");
+  }
 }
 
 function renderKeyEquity() {
@@ -7665,6 +7698,24 @@ function wireKeyDialog() {
       btn.textContent = t("Verifica e collega");
     }
   };
+  $("#keyAutoPasteBtn").onclick = () => {
+    const open = $("#keyAutoForm").classList.contains("folded");
+    autoPasteOpen(open);
+    if (open && !touchUI()) $("#keyAutoIndex").focus();
+  };
+  $("#keyAutoCreateBtn").onclick = () => {
+    const list = [...walletProviders.values()];
+    if (list.length === 1) return autoWithWallet(list[0].provider);
+    $("#keyAutoWallets").innerHTML = list.map((w, i) =>
+      `<button type="button" class="chip" data-wallet="${i}">${w.info.icon ? `<img src="${esc(w.info.icon)}" alt="">` : ""}${esc(w.info.name)}</button>`).join("");
+    $("#keyAutoWallets").classList.toggle("hidden");
+  };
+  $("#keyAutoWallets").onclick = (e) => {
+    const b = e.target.closest("[data-wallet]");
+    if (!b) return;
+    $("#keyAutoWallets").classList.add("hidden");
+    autoWithWallet([...walletProviders.values()][+b.dataset.wallet].provider);
+  };
   $("#keyAutoForm").onsubmit = async (e) => {
     e.preventDefault();
     const btn = $("#keyAutoSubmit"), box = $("#keyAutoError");
@@ -7672,10 +7723,7 @@ function wireKeyDialog() {
     btn.textContent = t("Verifica in corso…");
     try {
       await Live.autoOn(+$("#keyAutoIndex").value, $("#keyAutoPrivate").value.trim());
-      $("#keyAutoPrivate").value = "";
-      document.body.classList.add("browser-auto");
-      renderKeyAuto();
-      toast(t("Automazioni attive: accendi Auto per farle partire"));
+      autoTurnedOn();
     } catch (err) {
       box.textContent = err.message;
       box.classList.remove("hidden");

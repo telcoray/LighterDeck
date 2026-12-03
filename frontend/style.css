@@ -1066,6 +1066,10 @@ button.pill:hover { border-color: var(--line-3); color: var(--text); }
 /* masked like a password, but a text field, so browsers don't offer to save it */
 .secret { -webkit-text-security: disc; text-security: disc; }
 .key-row { display: grid; grid-template-columns: 1fr 104px; gap: 8px; }
+#keyAutoForm.folded { display: none; }
+#keyAutoError { margin: 10px 0 0; }
+#keyAutoCreate:has(~ .folded) { margin-bottom: 0; }
+#keyAutoCreate:has(~ .folded) .key-or button::before { transform: rotate(-45deg); }
 #keyAutoForm .key-row { grid-template-columns: 104px 1fr; } /* the index is a number, the private key is long */
 .key-ok { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; margin-bottom: 12px; border: 1px solid rgba(43,217,164,.35); border-radius: var(--r); background: var(--green-soft); color: var(--green); }
 .key-ok svg { flex: none; margin-top: 1px; }

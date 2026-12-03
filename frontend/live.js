@@ -768,15 +768,19 @@ const Live = (() => {
     err(t("Lighter non ha ancora registrato la chiave: riprova tra poco"));
   }
 
-  async function createKey({ account_index, api_key_index, provider, address, step = () => {} }) {
+  const keyIndexes = async (account_index) => ((await get("apikeys", { account_index, api_key_index: 255 })).api_keys || []).map((k) => k.api_key_index);
+
+  async function createKey({ account_index, api_key_index, provider, address, step = () => {}, purpose = "browser" }) {
     await loadSigner();
-    if (pendingKey && pendingKey.account_index === account_index) { step("register"); return waitListed(pendingKey); }
+    if (pendingKey && pendingKey.account_index === account_index && pendingKey.purpose === purpose) { step("register"); return waitListed(pendingKey); }
     const k = window.GenerateAPIKey();
     if (!k || k.error) err(k ? k.error : t("Impossibile generare la chiave"));
     const hex0x = (s) => (s.startsWith("0x") ? s : "0x" + s);
     const made = window.CreateClient(net.url, k.privateKey, net.chain, api_key_index, account_index);
     if (made && made.error) err(made.error);
     const { nonce: n } = await get("nextNonce", { account_index, api_key_index });
+    // registering on an index in use would replace the key there: one that has sent anything is looked up first
+    if (n > 0 && (await keyIndexes(account_index)).includes(api_key_index)) err(t("Indice già usato da un'altra chiave: riprova"));
     const tx = window.SignChangePubKey(hex0x(k.publicKey), 0, n, api_key_index, account_index);
     if (!tx || tx.error) err(tx ? tx.error : t("Firma non riuscita"));
     if (!tx.messageToSign) err(t("Firma non riuscita"));
@@ -795,7 +799,7 @@ const Live = (() => {
       body: new URLSearchParams({ tx_type: tx.txType, tx_info: JSON.stringify(txInfo) }) });
     const body = await r.json().catch(() => ({}));
     if (!r.ok || body.code !== 200) err(body.message || `sendTx: ${r.status}`);
-    pendingKey = { account_index, api_key_index, key: k.privateKey, pub: hex0x(k.publicKey).slice(2).toLowerCase() };
+    pendingKey = { account_index, api_key_index, purpose, key: k.privateKey, pub: hex0x(k.publicKey).slice(2).toLowerCase() };
     return waitListed(pendingKey);
   }
 
@@ -848,6 +852,28 @@ const Live = (() => {
     await pollAuto();
   }
 
+  // the same with nothing to copy: the key is made here, registered with one wallet signature and handed over
+  async function autoCreate({ provider, step = () => {} }) {
+    const account_index = cred.account_index;
+    const addresses = await provider.request({ method: "eth_requestAccounts" });
+    const owner = String((await get("account", { by: "index", value: account_index })).accounts[0].l1_address || "").toLowerCase();
+    const address = (addresses || []).find((a) => a.toLowerCase() === owner);
+    if (!address) err(t("Nel wallet scegli {addr}: è l'indirizzo di questo conto Lighter", { addr: owner.slice(0, 6) + "…" + owner.slice(-4) }));
+    const used = [...(await keyIndexes(account_index)), cred.api_key_index];
+    let api_key_index = 3; // 0-2 belong to Lighter's apps
+    while (used.includes(api_key_index)) api_key_index++;
+    if (api_key_index > 254) err(t("Nessun indice libero per una nuova chiave"));
+    const made = await createKey({ account_index, api_key_index, provider, address, step, purpose: "auto" });
+    step("auto");
+    for (let i = 0; ; i++) { // the server checks it with Lighter, which may take a moment more to know it everywhere
+      try { await autoOn(made.api_key_index, made.key); break; } catch (e) {
+        if (i === 3) throw e;
+        await new Promise((ok) => setTimeout(ok, 2500));
+      }
+    }
+    pendingKey = null;
+  }
+
   async function autoOff() {
     await server("/key", { method: "DELETE" });
     auto = { on: false };
@@ -886,7 +912,7 @@ const Live = (() => {
 
   return {
     on: false,
-    route, connect, restore, disconnect, autoOn, autoOff, createKey,
+    route, connect, restore, disconnect, autoOn, autoCreate, autoOff, createKey,
     auto: () => auto,
     saved: () => { try { return !!(sessionStorage.getItem(STORE) || localStorage.getItem(STORE)); } catch { return false; } },
     info: () => (cred ? { account_index: cred.account_index, api_key_index: cred.api_key_index } : null),
