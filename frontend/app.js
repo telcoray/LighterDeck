@@ -967,7 +967,7 @@ class Panel {
         const kind = orderKind(o);
         if (kind === "TWAP") continue; // it has no level on the chart: it fills over time, in the orders table
         // the managed stop's own order is drawn by the stop line below
-        if (chartEls.stop && s && s.stop && kind === "SL" && Math.abs(o.trigger_price - s.stop) < tick * 1.5) continue;
+        if (chartEls.stop && kind === "SL" && isManagedStop(o, s, tick)) continue;
         const price = o.trigger_price || o.price;
         const line = add({ price, color: kind === "SL" ? C.red : kind === "TP" ? C.green : cssVar("--text-2"),
           lineStyle: kind === "LIMIT" ? 0 : 2, title: `${kind} ${fsize(o.remaining, m)}` });
@@ -2506,8 +2506,8 @@ function runsWhere(what) { return what === "alert" || Paper.on ? "page" : "serve
 function runsTitle(what) {
   if (what === "alert") return t("Gira in questa pagina: avvisa solo mentre LighterDeck è aperto");
   if (Paper.on) return t("Paper: gira in questa pagina, solo mentre LighterDeck è aperto");
-  return t("Gira sul server di LighterDeck: continua a pagina chiusa e si ferma se si ferma il server")
-    + (what === "trail" ? ". " + t("Lo stop è un ordine su Lighter: resta attivo all'ultimo prezzo anche senza server") : "");
+  if (what === "trail") return t("Il server di LighterDeck sposta lo stop, anche a pagina chiusa. Se il server si ferma, lo stop resta attivo su Lighter all'ultimo prezzo, ma non si sposta più.");
+  return t("Ci pensa il server di LighterDeck, anche a pagina chiusa. Se il server si ferma, si mette in pausa finché non riparte.");
 }
 const runsIcon = (what) => `<i class="runs runs-${runsWhere(what)}" title="${esc(runsTitle(what))}">${RUNS_SVG[runsWhere(what)]}</i>`;
 // the marks written in the page itself (ticket, menus, tabs) follow paper / live and the language
@@ -4090,6 +4090,13 @@ function renderAccount() {
 
 // the position's own TP and SL: reduce-only trigger orders that close it, nearest to the price if there
 // are several (the managed trailing stop has its own column)
+// Is this order the managed stop's own? By its client index: the orders and the server's news of the stop arrive
+// at different moments, so while a trailing moves the prices differ, and it showed as a stop of yours for a few
+// seconds. By price too, for paper (no client index).
+function isManagedStop(o, s, tick) {
+  if (!s) return false;
+  return (!!s.coi && String(o.client_order_index) === String(s.coi)) || (!!s.stop && Math.abs(o.trigger_price - s.stop) < tick * 1.5);
+}
 function positionStops(p) {
   const m = byId[p.market_id], s = stops[p.market_id], tick = 10 ** -decimals(m);
   const mark = prices[p.market_id] ? prices[p.market_id].mark : p.entry;
@@ -4097,7 +4104,7 @@ function positionStops(p) {
   for (const o of openOrders[p.market_id] || []) {
     const kind = orderKind(o);
     if ((kind !== "SL" && kind !== "TP") || o.is_ask !== p.size > 0) continue;
-    if (kind === "SL" && s && s.stop && Math.abs(o.trigger_price - s.stop) < tick * 1.5) continue;
+    if (kind === "SL" && isManagedStop(o, s, tick)) continue;
     const k = kind.toLowerCase(), cur = out[k];
     out.n = out.n || { tp: 0, sl: 0 };
     out.n[k]++;

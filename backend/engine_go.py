@@ -280,7 +280,7 @@ class GoEngine:
     def market_stops(self):
         from engine import STOP_FIELDS
         return {r["market_id"]: {"id": r["id"], "enabled": r.get("enabled", True), "stop": r["state"].get("stop"),
-                                 "best": r["state"].get("best"), "note": r.get("note"),
+                                 "best": r["state"].get("best"), "coi": r["state"].get("coi"), "note": r.get("note"),
                                  **{k: r[k] for k in STOP_FIELDS if r.get(k)}}
                 for r in self.rules.values() if r["type"] == "managed_stop"}
 
