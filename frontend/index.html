@@ -95,7 +95,7 @@
   border: 1px solid #3a2a2a; border-radius: 8px; background: #16110f; color: #e8d6d0; font: 13px/1.5 system-ui, sans-serif; text-align: center; }
 .boot-stuck button { margin-left: 8px; padding: 4px 12px; border: 1px solid #555; border-radius: 5px; background: #222; color: #fff; cursor: pointer; }</style>
 <link rel="icon" href="favicon.svg?v=1" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=482">
+<link rel="stylesheet" href="style.css?v=483">
 </head>
 <body>
 
@@ -386,7 +386,7 @@
           </div>
           <div class="checks trail-check solo-only basic-only">
             <label title="Chiude la posizione a pezzi, su più livelli"><input type="checkbox" id="tkScaled" autocomplete="off"> Uscite scalari<i data-runs="auto"></i></label>
-            <label title="LighterDeck sposta lo stop dietro al prezzo mentre la posizione guadagna"><input type="checkbox" id="tkTrail" autocomplete="off"> Trailing stop<i data-runs="trail"></i></label>
+            <label title="LighterDeck sposta lo stop dietro al prezzo mentre la posizione guadagna"><input type="checkbox" id="tkTrail" autocomplete="off"> Trailing SL<i data-runs="trail"></i></label>
           </div>
           <div class="tp-levels hidden solo-only basic-only" id="tkTpBox"></div>
           <div class="trail-box hidden solo-only basic-only" id="tkTrailBox"></div>
@@ -543,7 +543,7 @@
 
     <h2 class="ax-h">Cosa puoi automatizzare</h2>
     <div class="ax-cards">
-      <div class="ax-card"><b>Trailing stop e breakeven</b><p>Lo stop segue il prezzo mentre la posizione guadagna e non torna mai indietro. Distanza in % di PnL, in % di prezzo, in $ o in ATR; può partire dopo un certo guadagno e passare prima a breakeven.</p><small>Ticket → Trailing stop, o il pulsante trailing nella riga della posizione</small></div>
+      <div class="ax-card"><b>Trailing SL e breakeven</b><p>Lo stop segue il prezzo mentre la posizione guadagna e non torna mai indietro. Distanza in % di PnL, in % di prezzo, in $ o in ATR; può partire dopo un certo guadagno e passare prima a breakeven.</p><small>Ticket → Trailing SL, o il pulsante trailing nella riga della posizione</small></div>
       <div class="ax-card"><b>Uscite scalari</b><p>Da 2 a 5 take-profit, ognuno con la sua quota della posizione. Dopo il TP1 lo stop può passare a breakeven.</p><small>Ticket → Uscite scalari</small></div>
       <div class="ax-card"><b>Trade su evento</b><p>Entra all'uscita di un dato macro, oppure sulla rottura del range dei 15 minuti prima, con stop e target. Il range si vede sul grafico.</p><small>Calendario → ⚡ sull'evento</small></div>
       <div class="ax-card"><b>Chase Limit</b><p>Un ordine limit, solo maker, che segue il miglior prezzo del book finché non viene eseguito, fino al prezzo massimo che scegli.</p><small>Ticket → Avanzate → Chase Limit</small></div>
@@ -749,7 +749,7 @@
   <p class="key-error hidden" id="sltpPopError"></p>
 </div>
 <div class="trail-pop hidden" id="trailPop" role="dialog" aria-labelledby="trailPopTitle">
-  <div class="modal-head"><h3 id="trailPopTitle">Trailing stop</h3><button class="xbtn" id="trailPopClose" title="Chiudi (Esc)">✕</button></div>
+  <div class="modal-head"><h3 id="trailPopTitle">Trailing SL</h3><button class="xbtn" id="trailPopClose" title="Chiudi (Esc)">✕</button></div>
   <div id="trailPopBody"></div>
   <p class="key-error hidden" id="trailPopError"></p>
   <div class="key-actions"><button class="ghost danger hidden" id="trailPopRemove">Rimuovi</button><button class="ghost" id="trailPopCancel">Annulla</button><button class="ghost solid-green" id="trailPopSave">Salva</button></div>
@@ -919,13 +919,13 @@
   })();
 </script>
 <script src="vendor/lightweight-charts-4.2.0.standalone.production.js"></script>
-<script src="i18n.js?v=482"></script>
-<script src="i18n-zh.js?v=482"></script>
-<script src="i18n-ko.js?v=482"></script>
-<script src="formulas.js?v=482"></script>
-<script src="paper.js?v=482"></script>
-<script src="live.js?v=482"></script>
-<script src="app.js?v=482"></script>
-<script src="picker.js?v=482"></script>
+<script src="i18n.js?v=483"></script>
+<script src="i18n-zh.js?v=483"></script>
+<script src="i18n-ko.js?v=483"></script>
+<script src="formulas.js?v=483"></script>
+<script src="paper.js?v=483"></script>
+<script src="live.js?v=483"></script>
+<script src="app.js?v=483"></script>
+<script src="picker.js?v=483"></script>
 </body>
 </html>

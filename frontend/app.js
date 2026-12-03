@@ -3147,7 +3147,7 @@ function renderProtectionSummary(m) {
   } else if (tp > 0) {
     parts.push(`TP ${fp(tp, m)}${$("#tkTpExec").value === "limit" ? " · Limit" : ""}`);
   }
-  if ($("#tkTrail").checked && !$("#tkReduce").checked) parts.push(t("Trailing stop"));
+  if ($("#tkTrail").checked && !$("#tkReduce").checked) parts.push(t("Trailing SL"));
   const summary = $("#tkProtectionSummary");
   summary.textContent = parts.join(" · ");
   summary.classList.toggle("hidden", !parts.length || !$("#tkProtection").classList.contains("hidden"));
@@ -4311,7 +4311,7 @@ function renderPositions() {
   // a position wholly inside pairs is shown by them; one partly in pairs stays, with how much is paired
   const whole = (p) => paired[p.market_id] && paired[p.market_id] >= Math.abs(p.size) - 10 ** -(byId[p.market_id] ? byId[p.market_id].size_decimals : 8);
   const rows = [...live.map((x) => pairRow(x)), ...list.filter((p) => !whole(p))];
-  box.innerHTML = `<table class="table"><thead><tr><th>${t("Mercato")}</th><th class="r">Size</th><th class="r">${t("Valore")}</th><th class="r" title="${t("Il tuo capitale impegnato: valore all'entrata diviso la leva.")}">${t("Margine")}</th><th class="r">Entry</th><th class="r">Mark</th><th class="r">${t("Liquidazione")}</th><th class="r" title="${t("PnL non realizzato")} · ${t("La percentuale è calcolata sul margine iniziale.")}">PnL</th><th class="r" title="${t("Funding da quando la posizione è aperta: + incassato, − pagato.")}">Funding</th><th class="r">TP / SL</th><th>${t("Trailing")}</th><th>${t("Chiudi a mercato")}</th><th>${t("Coppia")}</th></tr></thead><tbody>${
+  box.innerHTML = `<table class="table"><thead><tr><th>${t("Mercato")}</th><th class="r">Size</th><th class="r">${t("Valore")}</th><th class="r" title="${t("Il tuo capitale impegnato: valore all'entrata diviso la leva.")}">${t("Margine")}</th><th class="r">Entry</th><th class="r">Mark</th><th class="r">${t("Liquidazione")}</th><th class="r" title="${t("PnL non realizzato")} · ${t("La percentuale è calcolata sul margine iniziale.")}">PnL</th><th class="r" title="${t("Funding da quando la posizione è aperta: + incassato, − pagato.")}">Funding</th><th class="r">TP / SL</th><th>${t("Trailing SL")}</th><th>${t("Chiudi a mercato")}</th><th>${t("Coppia")}</th></tr></thead><tbody>${
     rows.map((p) => {
       if (typeof p === "string") return p; // a pair's own row
       const m = byId[p.market_id];
@@ -6002,7 +6002,7 @@ function myAutomations() {
     if (s.breakeven_at_pct) parts.push(t("breakeven a PnL +{p}%", { p: s.breakeven_at_pct }));
     if (s.be_now) parts.push(t("a breakeven dopo il TP1"));
     const rule = onServer && s.id ? s.id : null;
-    rows.push({ key: "stop:" + id, m, name: trail ? t("Trailing stop") : t("Stop gestito"), detail: parts.join(" · "),
+    rows.push({ key: "stop:" + id, m, name: trail ? t("Trailing SL") : t("Stop gestito"), detail: parts.join(" · "),
       status: s.stop ? t("stop a {p}", { p: fp(s.stop, m) }) : t("in attesa"), enabled: s.enabled !== false, rule, remove: { stop: id } });
   }
   // scaled exits
@@ -6819,7 +6819,7 @@ function openAutoPitch(anchor, kind) {
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") pop.classList.add("hidden"); });
   }
   const pair = kind === "pairstop";
-  const head = pair ? t("SL/TP della coppia") : kind === "event" ? t("Event trade") : kind === "auto" ? t("Automazioni") : t("Trailing stop");
+  const head = pair ? t("SL/TP della coppia") : kind === "event" ? t("Event trade") : kind === "auto" ? t("Automazioni") : t("Trailing SL");
   const lead = pair
     ? info.browser_automations
       ? t("SL e TP sul rapporto della coppia li segue il server, anche a pagina chiusa: attiva le automazioni e affida al server una seconda chiave API, cifrata, che puoi cancellare quando vuoi.")
@@ -6842,7 +6842,7 @@ function openAutoPitch(anchor, kind) {
 
 function trailButton(marketId, m) {
   const s = stops[marketId];
-  if (!s) return `<button class="trail-btn" data-trail="${marketId}">+ ${t("Trailing")}</button>`;
+  if (!s) return `<button class="trail-btn" data-trail="${marketId}">+ ${t("Trailing SL")}</button>`;
   const paused = !autoOn() || !s.enabled;
   const title = paused ? t("Auto è OFF: il trailing è fermo") : t("Stop gestito attivo");
   return `<button class="trail-btn on${paused ? " paused" : ""}" data-trail="${marketId}" title="${title}">${trailLabel(s, m)}${s.stop ? " · " + fp(s.stop, m) : ""}</button>${runsIcon("trail")}`;
@@ -6852,7 +6852,7 @@ function openTrailPop(marketId, anchor) {
   const m = byId[marketId], s = stops[marketId];
   const pop = $("#trailPop");
   pop.dataset.market = marketId;
-  $("#trailPopTitle").textContent = t("Trailing stop · {sym}", { sym: m.symbol });
+  $("#trailPopTitle").textContent = t("Trailing SL · {sym}", { sym: m.symbol });
   const v = s ? { mode: s.trail_pnl ? "pnl" : s.trail_pct ? "pct" : s.trail_price ? "price" : "atr", value: s.trail_pnl || s.trail_pct || s.trail_price || s.trail_atr,
     activate_pct: s.trail_activate_pct, breakeven_at_pct: s.breakeven_at_pct } : load("trailPrefs", TRAIL_DEFAULT);
   $("#trailPopBody").innerHTML = `<div class="trail-box"></div>`;
