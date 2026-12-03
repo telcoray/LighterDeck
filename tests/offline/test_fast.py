@@ -173,6 +173,18 @@ async def main():
     await eng.work()
     check("chase: at the book's best bid", api.orders and api.orders[-1]["price"] == 99.5, api.orders)
 
+    # ---- after a restart the account is read before the first price comes: the stop must outlive that moment
+    eng, api, feed, book = fresh()
+    r = eng.add_rule({"type": "managed_stop", "market_id": 1, "trail_pct": 1.0, "auto_remove": True})
+    book.quotes[1] = (100.9, 101.1, time.time())
+    await eng.react({1}, time.time())
+    book.quotes.pop(1); feed.stats[1]["mark"] = None
+    await eng.react({1}, time.time())
+    check("stop: without a price the rule and its stop stay", r["id"] in eng.rules and r["state"].get("stop") == 100.0, r["state"])
+    eng.account = {"positions": []}
+    await eng.react({1}, time.time())
+    check("stop: a closed position still removes it, price or not", r["id"] not in eng.rules)
+
     # ---- nothing watched with Auto off
     eng, api, feed, book = fresh()
     eng.add_rule({"type": "managed_stop", "market_id": 1, "trail_pct": 1.0})

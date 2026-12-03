@@ -57,7 +57,10 @@ func (e *Engine) managedStop(ctx context.Context, r *Rule) (bool, error) {
 	st, mid := &r.State, r.MarketID
 	pos := e.position(mid)
 	mark, ok := e.price(mid)
-	if pos == nil || !ok || mark == 0 {
+	if pos != nil && (!ok || mark == 0) {
+		return false, nil // no price yet (a restart, the feed down): the position is still there, so is its stop
+	}
+	if pos == nil {
 		if st.Size != nil && *st.Size != 0 {
 			e.note(e.describe(r)+": position closed", "info", r)
 			r.State = State{}

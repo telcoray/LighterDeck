@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/telcoray/lighterdeck/engine/internal/feed"
 	"github.com/telcoray/lighterdeck/engine/internal/lighter"
 )
 
@@ -95,6 +96,25 @@ func TestManagedStopPositionClosedRemovesIt(t *testing.T) {
 	r.eng.SetAccount(&lighter.Account{Positions: []lighter.Position{}})
 	r.eng.React(ctx, 1)
 	check(t, "position closed: the rule goes", r.eng.Rule(id) == nil)
+}
+
+// After a restart the account is read before the first price comes: the stop must outlive that moment.
+func TestManagedStopWithoutAPriceStays(t *testing.T) {
+	r := newRig(t, true)
+	r.withPosition(1)
+	id := r.addStop(t, "trail_pct", 1.0, "auto_remove", true)
+	r.quote(100.9, 101.1)
+	r.eng.React(ctx, 1)
+	before := *r.eng.Rule(id).State.Stop
+	r.book.DropQuote(1)
+	r.prices.Set(1, feed.Stats{}, time.Now())
+	r.eng.Tick(ctx)
+	rule := r.eng.Rule(id)
+	check(t, "no price: the rule and its stop stay", rule != nil && rule.State.Stop != nil && *rule.State.Stop == before, rule)
+	r.setSent(id, 0)
+	r.quote(102.9, 103.1)
+	r.eng.React(ctx, 1)
+	check(t, "the price back: it moves again", *r.eng.Rule(id).State.Stop == 102, r.eng.Rule(id).State)
 }
 
 func TestBreakevenAndInitialStop(t *testing.T) {

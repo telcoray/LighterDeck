@@ -338,7 +338,9 @@ class Engine:
         mid = r["market_id"]
         pos = self._position(mid)
         mark = self._price(mid)
-        if not pos or not mark:
+        if pos and not mark:
+            return False  # no price yet (a restart, the feed down): the position is still there, so is its stop
+        if not pos:
             if st.get("size"):
                 self.note(f"{self.describe(r)}: position closed", rule=r)
                 r["state"] = {}
