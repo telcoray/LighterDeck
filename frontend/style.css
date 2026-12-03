@@ -1046,7 +1046,7 @@ kbd { font-family: var(--mono); font-size: 9.5px; border: 1px solid var(--line-2
 .trail-pop .trail-box { margin: 0 0 10px; padding: 0; border: 0; background: none; }
 .trail-btn { height: 24px; padding: 0 9px; border: 1px dashed var(--line-3); border-radius: 4px; color: var(--muted); font-family: var(--mono); font-size: 10.5px; white-space: nowrap; }
 .trail-btn:hover { color: var(--text); border-color: var(--text-2); }
-.trail-btn.on { border-style: solid; border-color: rgba(43,217,164,.4); color: var(--green); background: var(--green-soft); }
+.trail-btn.on { border-style: solid; }
 .trail-btn.on.paused { border-color: rgba(232,177,74,.45); color: var(--amber); background: none; }
 .ghost.solid-green { border-color: var(--green); color: var(--green-ink); background: var(--green); font-weight: 600; }
 .ghost.solid-green:hover { filter: brightness(1.08); color: var(--green-ink); }
@@ -1177,7 +1177,8 @@ button.pill:hover { border-color: var(--line-3); color: var(--text); }
 .ev-trade { color: var(--amber); }
 .ev-trade:hover { border-color: var(--amber); }
 .trail-btn, .pair-add { font-family: var(--mono); } /* + Pair matches + Trailing in the positions */
-.trail-btn.on { border-color: rgba(43,217,164,.4); color: var(--green); background: var(--green-soft); }
+.trail-btn.on { border-color: var(--line-3); color: var(--text-2); }
+.trail-btn.on:not(.paused) .stop-px { color: var(--red); } /* a stop loss, as in the TP / SL column */
 .trail-btn.on.paused { border-color: rgba(232,177,74,.45); color: var(--amber); background: none; }
 
 /* context badges share the pill's size */

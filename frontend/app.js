@@ -6844,8 +6844,10 @@ function trailButton(marketId, m) {
   const s = stops[marketId];
   if (!s) return `<button class="trail-btn" data-trail="${marketId}">+ ${t("Trailing")}</button>`;
   const paused = !autoOn() || !s.enabled;
-  const title = paused ? t("Auto è OFF: il trailing è fermo") : t("Stop gestito attivo");
-  return `<button class="trail-btn on${paused ? " paused" : ""}" data-trail="${marketId}" title="${title}">${trailLabel(s, m)}${s.stop ? " · " + fp(s.stop, m) : ""}</button>`;
+  const d = trailLabel(s, m), be = d === "BE";
+  const title = paused ? t("Auto è OFF: il trailing è fermo") : be ? t("Stop gestito attivo") : t("Segue il prezzo migliore a {d} di distanza", { d });
+  // the distance with a minus, as the stop-loss chips have it, and the stop's price in their red
+  return `<button class="trail-btn on${paused ? " paused" : ""}" data-trail="${marketId}" title="${title}">${be ? "" : "−"}${d}${s.stop ? ` · <span class="stop-px">${fp(s.stop, m)}</span>` : ""}</button>`;
 }
 
 function openTrailPop(marketId, anchor) {

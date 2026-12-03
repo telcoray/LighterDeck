@@ -806,6 +806,7 @@ const EN = {
   "Auto è OFF: il trailing parte quando lo attivi.": "Auto is OFF: trailing starts when you turn it on.",
   "Auto è OFF: il trailing è fermo": "Auto is OFF: trailing is paused",
   "Stop gestito attivo": "Managed stop active",
+  "Segue il prezzo migliore a {d} di distanza": "Follows the best price, {d} behind it",
   "Trailing SL · {sym}": "Trailing SL · {sym}",
   "Inserisci la distanza del trailing.": "Enter the trailing distance.",
   "Trailing impostato: parte quando attivi Auto.": "Trailing set: it starts when you turn Auto on.",
