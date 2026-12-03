@@ -218,7 +218,7 @@ body.paper [data-view="activity"] { display: none !important; }
 .pill .dot { width: 5px; height: 5px; box-shadow: none; }
 .kill { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border: 1px solid var(--line-2); border-radius: 13px; font-size: 11px; color: var(--text-2); }
 .kill:hover { border-color: var(--line-3); color: var(--text); }
-.kill.on { border-color: rgba(242,84,109,.5); color: var(--red); background: var(--red-soft); }
+.kill.on { border-color: color-mix(in srgb, var(--green) 45%, transparent); color: var(--green); background: var(--green-soft); }
 .net { height: 26px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: 13px; font-size: 12px; color: var(--text-2); border: 1px solid var(--line-2); background: transparent; }
 .net.real { color: var(--green); border-color: color-mix(in srgb, var(--green) 45%, transparent); background: var(--green-soft); } /* orders are real */
 button.net { cursor: default; font-family: inherit; }
@@ -1066,6 +1066,7 @@ button.pill:hover { border-color: var(--line-3); color: var(--text); }
 /* masked like a password, but a text field, so browsers don't offer to save it */
 .secret { -webkit-text-security: disc; text-security: disc; }
 .key-row { display: grid; grid-template-columns: 1fr 104px; gap: 8px; }
+#keyAutoForm .key-row { grid-template-columns: 104px 1fr; } /* the index is a number, the private key is long */
 .key-ok { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; margin-bottom: 12px; border: 1px solid rgba(43,217,164,.35); border-radius: var(--r); background: var(--green-soft); color: var(--green); }
 .key-ok svg { flex: none; margin-top: 1px; }
 .key-ok b { display: block; font-weight: 600; margin-bottom: 2px; }
