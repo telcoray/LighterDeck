@@ -141,6 +141,9 @@ Per un server Linux, compilando da un altro computer: `GOOS=linux GOARCH=amd64 g
 (`GOARCH=arm64` su un server ARM). `engine/bin/` è ignorata da git, quindi al deploy copia il binario accanto al codice,
 e di nuovo ogni volta che cambia `engine/`. `ENGINE_GO_BIN` lo indica se sta altrove.
 
+GitHub lo compila anche per Linux (amd64) a ogni modifica di `engine/`, nel branch `engine-bin`. `deploy/update.sh`, lanciato
+come root sul server del sito pubblico, prende l'ultimo codice con il motore che gli corrisponde e riavvia i siti.
+
 Il vecchio motore Python (`backend/engine.py`) resta di scorta, con le stesse regole e lo stesso `rules.json`: gira quando
 `ldengine` non è compilato, o con `ENGINE_GO=0`. Con `ENGINE_FAST=1` segue anche lui il book, invece di guardare ogni 3
 secondi. `SERVER_LOCATION` (es. `Tokyo`) indica dove gira il server nella pagina Automazioni, accanto alla latenza

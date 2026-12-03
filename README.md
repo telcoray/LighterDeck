@@ -140,6 +140,9 @@ For a Linux server built on another computer: `GOOS=linux GOARCH=amd64 go build 
 (`GOARCH=arm64` on an ARM server). `engine/bin/` is git-ignored, so copy the binary next to the code when you deploy,
 and again whenever `engine/` changes. `ENGINE_GO_BIN` points to it elsewhere.
 
+GitHub also builds it for Linux (amd64) whenever `engine/` changes, on the `engine-bin` branch. `deploy/update.sh`, run as
+root on the public site's server, takes the latest code with the engine that matches it and restarts the sites.
+
 The older Python engine (`backend/engine.py`) stays as a spare, with the same rules and the same `rules.json`: it runs
 when `ldengine` isn't built, or with `ENGINE_GO=0`. With `ENGINE_FAST=1` it follows the order book too, instead of
 looking every 3 seconds. `SERVER_LOCATION` (e.g. `Tokyo`) names where the server runs on the Automations page, next to
