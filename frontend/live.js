@@ -134,12 +134,46 @@ const Live = (() => {
     return r;
   }
 
+  // ---------- how long a real market order takes ----------
+  // From the moment it leaves this browser to the news of its fill, on one clock. The news comes from Lighter's stream
+  // of the account's trades (public, nothing to sign, no requests), where each trade carries the order's client index.
+  const FILLS = "ld.fillMs";
+  const waiting = new Map(); // client order index -> { t0, sym }
+  let fills = null;
+  function fillSocket() {
+    if (fills || !cred || !info.ws_url) return;
+    const ws = (fills = new WebSocket(info.ws_url)), channel = `account_all_trades/${cred.account_index}`;
+    ws.onopen = () => ws.send(JSON.stringify({ type: "subscribe", channel }));
+    ws.onmessage = (ev) => {
+      const at = performance.now(), msg = JSON.parse(ev.data);
+      if (msg.type === "ping") return ws.send(JSON.stringify({ type: "pong" }));
+      if (msg.type !== "update/account_all_trades" || !waiting.size) return;
+      for (const x of Object.values(msg.trades || {}).flat()) {
+        const w = waiting.get(+x.ask_client_id) || waiting.get(+x.bid_client_id);
+        if (!w) continue;
+        waiting.delete(w.coi); // its first fill
+        const ms = Math.round(at - w.t0);
+        note(`${w.sym} filled in ${ms} ms`);
+        try { localStorage.setItem(FILLS, JSON.stringify([ms, ...fillTimes()].slice(0, 20))); } catch {}
+      }
+    };
+    ws.onclose = () => { if (fills !== ws) return; fills = null; if (Live.on) setTimeout(fillSocket, 5000); };
+  }
+  function fillTimes() { try { return JSON.parse(localStorage.getItem(FILLS)) || []; } catch { return []; } }
+  function timeFill(coi, sym) { // only while the stream is there to tell
+    if (!coi || !fills || fills.readyState !== 1) return;
+    waiting.set(coi, { t0: performance.now(), sym, coi });
+    setTimeout(() => waiting.delete(coi), 20000); // not filled: nothing to count
+  }
+
   // one transaction at a time, each with the next nonce; after a failure the nonce is asked again
-  function send(build) {
+  // market: the client index and symbol of a market order, timed until its fill
+  function send(build, market = null) {
     const run = queue.then(async () => {
       if (nonce === null) nonce = (await get("nextNonce", { account_index: cred.account_index, api_key_index: cred.api_key_index })).nonce;
       try {
         const tx = build(nonce);
+        if (market) timeFill(market.coi, market.sym);
         const r = await fetch(`${net.url}/api/v1/sendTx`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
           body: new URLSearchParams({ tx_type: tx.txType, tx_info: tx.txInfo }) });
         const body = await r.json().catch(() => ({}));
@@ -180,7 +214,7 @@ const Live = (() => {
 
   // ---------- orders, as the server's lighter_api.py builds them ----------
   const createOrder = (m, o) => send((n) => sign("SignCreateOrder", m.id, o.coi, o.base, o.price, o.isAsk ? 1 : 0, o.type, o.tif,
-    o.reduce ? 1 : 0, o.trigger || 0, o.expiry, 0, 0, 0, 0, 0, 0, n));
+    o.reduce ? 1 : 0, o.trigger || 0, o.expiry, 0, 0, 0, 0, 0, 0, n), o.type === MARKET ? { coi: o.coi, sym: m.symbol } : null);
 
   function marketOrder(m, size, ref, reduce = false, slip = SLIP) {
     const isAsk = size < 0, worst = roundPrice(m, ref * (isAsk ? 1 - slip : 1 + slip));
@@ -210,7 +244,8 @@ const Live = (() => {
       const o = list[0];
       return createOrder(m, { coi: c, base: o.BaseAmount, price: o.Price, isAsk, type: o.Type, tif, reduce: false, expiry: o.OrderExpiry });
     }
-    return send((n) => sign("SignCreateGroupedOrders", list.length === 3 ? OTOCO : OTO, list, 0, 0, 0, 0, 0, 0, n));
+    return send((n) => sign("SignCreateGroupedOrders", list.length === 3 ? OTOCO : OTO, list, 0, 0, 0, 0, 0, 0, n),
+      kind === "market" ? { coi: c, sym: m.symbol } : null);
   }
 
   // limit: once triggered it rests as a limit at that price instead of going at market
@@ -835,6 +870,8 @@ const Live = (() => {
 
   async function start() {
     Live.on = true;
+    if (fills) { const old = fills; fills = null; old.close(); } // another account's
+    fillSocket();
     await refresh().catch(() => {});
     clearInterval(timer);
     // every 2 s while the page is in view, every 15 s behind another tab: one IP, one request budget at Lighter
@@ -898,6 +935,7 @@ const Live = (() => {
 
   function disconnect() {
     Live.on = false;
+    if (fills) { const old = fills; fills = null; old.close(); }
     clearInterval(timer);
     clearInterval(autoTimer);
     auto = { on: false };
@@ -917,6 +955,7 @@ const Live = (() => {
     saved: () => { try { return !!(sessionStorage.getItem(STORE) || localStorage.getItem(STORE)); } catch { return false; } },
     info: () => (cred ? { account_index: cred.account_index, api_key_index: cred.api_key_index } : null),
     account: () => acc,
+    fillTimes,
     stale: () => !acc || Date.now() - accAt > 10000,
     logs: (after) => logs.filter((l) => l.seq > after),
     tick() { const c = changed; changed = false; return c; }, // true after an order or a position change

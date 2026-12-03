@@ -5819,6 +5819,7 @@ const LOG_LINES = [
   [/^(?:manual )?(market|limit) (buy|sell) ([\d.]+) (\S+) @ ~?([\d.]+)(.*)$/, (m) => ({ sym: m[4], text: `${m[2] === "buy" ? "Buy" : "Sell"} ${m[3]} · ${m[1]} @ ${logPx(m[5], m[4])}${m[6]}` })],
   [/^(?:manual )?close (\d+)% (\S+) \(-?([\d.]+)\)$/, (m) => ({ sym: m[2], text: t("Chiuso il {f}% della posizione", { f: m[1] }) })],
   [/^cancel (\S+) order \S+: Lighter status \d+$/, (m) => ({ sym: m[1], text: t("Ordine annullato") })],
+  [/^(\S+) filled in (\d+) ms$/, (m) => ({ sym: m[1], text: t("Eseguito in {n} ms", { n: m[2] }) })],
   [/^cancelled all open orders$/, () => ({ text: t("Annullati tutti gli ordini aperti") })],
 ];
 const logPx = (v, sym) => fp(+v, bySymbol[sym]);
@@ -5936,6 +5937,11 @@ function renderLatency() {
   $("#latApi").innerHTML = fmtMs(lat.api);
   $("#latYou").innerHTML = fmtMs(lat.you);
   $("#latDeck").innerHTML = fmtMs(lat.deck);
+  // the median of your last market orders
+  const took = Live.fillTimes().sort((a, b) => a - b);
+  $("#latFill").innerHTML = fmtMs(took.length ? took[took.length >> 1] : null);
+  $("#latFillNote").textContent = took.length ? t("dall'invio all'esecuzione, mediana degli ultimi {n}: comprende il ritardo che Lighter dà al tuo tipo di conto", { n: took.length })
+    : t("compare dopo il primo ordine market con la chiave in questo browser");
   if (lat.fast) $("#axNote").textContent = t("Il motore reagisce a ogni cambio del miglior prezzo nel book dei mercati con una regola attiva, cioè ogni pochi millisecondi; il conto si rilegge ogni 3 secondi e uno stop si sposta al massimo una volta al secondo.");
   if (lat.ws === null) { $("#latWhy").textContent = ""; return; } // the first ping comes within 10 seconds
   const ms = lat.ws < 10 ? lat.ws.toFixed(1) : Math.round(lat.ws);

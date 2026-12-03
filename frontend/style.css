@@ -1791,7 +1791,7 @@ option { background: var(--surface); color: var(--text); }
 .ax-lat-head b { font-weight: 500; color: var(--text); font-size: 13px; }
 .ax-lat-head .muted { font-size: 11px; }
 .ax-lat-head .ghost { height: 26px; padding: 0 10px; font-size: 11px; }
-.ax-lat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.ax-lat-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
 .ax-tile { padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
 .ax-tile .k { display: block; color: var(--muted); font-size: 9.5px; text-transform: uppercase; letter-spacing: .08em; }
 .ax-tile b { display: block; margin-top: 4px; font-family: var(--mono); font-size: 16px; font-weight: 500; color: var(--text); font-variant-numeric: tabular-nums; }

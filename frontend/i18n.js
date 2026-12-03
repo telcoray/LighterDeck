@@ -1183,6 +1183,10 @@ const EN = {
   "API key #{n} collegata al conto #{a}": "API key #{n} connected to account #{a}",
   "Chiuso il {f}% della posizione": "Closed {f}% of the position",
   "Annullati tutti gli ordini aperti": "All open orders cancelled",
+  "Eseguito in {n} ms": "Filled in {n} ms",
+  "I tuoi ordini market": "Your market orders",
+  "dall'invio all'esecuzione, mediana degli ultimi {n}: comprende il ritardo che Lighter dà al tuo tipo di conto": "from sending to the fill, median of the last {n}: it includes the delay Lighter gives your account type",
+  "compare dopo il primo ordine market con la chiave in questo browser": "shows after your first market order with the key in this browser",
 };
 
 // the text in the current language, or undefined when the dictionaries don't have it
