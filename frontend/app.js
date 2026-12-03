@@ -5800,17 +5800,58 @@ function renderArmed(armed) {
 
 // ================= activity log =================
 let logSeq = 0;
+// The engine's and the browser key's notes are written for a log file; here the usual ones become a market and a
+// plain sentence. Anything else shows as it was written. null: a line that only repeats the next one.
+const LOG_NOT_MARKETS = new Set(["SL", "TP", "BE", "LONG", "SHORT", "RFQ", "API", "PNL", "ATR", "TWAP", "AUTO", "STOP", "ON", "OFF"]);
+const LOG_LINES = [
+  [/^rule \w+ added: \S+ managed stop: /, () => null],
+  [/^(\S+) managed stop: (.+): position closed$/, (m) => ({ sym: m[1], text: t("Posizione chiusa, trailing SL finito") })],
+  [/^(\S+) managed stop: (.+?)(?: \(from the \w+\))?$/, (m) => ({ sym: m[1], text: t("Trailing SL impostato: {d}", { d: logTrail(m[2]) }) })],
+  [/^(\S+) managed stop removed/, (m) => ({ sym: m[1], text: t("Trailing SL tolto: lo stop già piazzato resta su Lighter") })],
+  [/^(\S+) stop placed @ ([\d.]+) for -?([\d.]+)$/, (m) => ({ sym: m[1], text: t("Stop piazzato a {p}", { p: logPx(m[2], m[1]) }) })],
+  [/^(\S+) stop -> ([\d.]+) \(best/, (m) => ({ sym: m[1], text: t("Stop spostato a {p}", { p: logPx(m[2], m[1]) }), group: "move:" + m[1] })],
+  [/^(\S+) TP(\d+) placed @ ([\d.]+) for/, (m) => ({ sym: m[1], text: t("TP{n} piazzato a {p}", { n: m[2], p: logPx(m[3], m[1]) }) })],
+  [/^(\S+) TP1 filled: stop to breakeven$/, (m) => ({ sym: m[1], text: t("TP1 eseguito: stop a breakeven") })],
+  [/^automations ARMED$/, () => ({ text: t("Auto acceso") })],
+  [/^automations DISARMED/, () => ({ text: t("Auto spento") })],
+  [/^automations turned on with API key #(\d+)$/, (m) => ({ text: t("Automazioni attivate con l'API key #{n}", { n: m[1] }) })],
+  [/^browser key #(\d+) connected to account #(\d+)$/, (m) => ({ text: t("API key #{n} collegata al conto #{a}", { n: m[1], a: m[2] }) })],
+  [/^(?:manual )?(market|limit) (buy|sell) ([\d.]+) (\S+) @ ~?([\d.]+)(.*)$/, (m) => ({ sym: m[4], text: `${m[2] === "buy" ? "Buy" : "Sell"} ${m[3]} · ${m[1]} @ ${logPx(m[5], m[4])}${m[6]}` })],
+  [/^(?:manual )?close (\d+)% (\S+) \(-?([\d.]+)\)$/, (m) => ({ sym: m[2], text: t("Chiuso il {f}% della posizione", { f: m[1] }) })],
+  [/^cancel (\S+) order \S+: Lighter status \d+$/, (m) => ({ sym: m[1], text: t("Ordine annullato") })],
+  [/^cancelled all open orders$/, () => ({ text: t("Annullati tutti gli ordini aperti") })],
+];
+const logPx = (v, sym) => fp(+v, bySymbol[sym]);
+const logTrail = (d) => d.replace(/\btrail /, "").replace(" from PnL +0%", "").replace(/ from PnL \+([\d.]+)%/, (_, p) => " " + t("da PnL +{p}%", { p }));
+function logLine(msg) {
+  for (const [re, make] of LOG_LINES) { const m = msg.match(re); if (m) return make(m); }
+  const text = msg.replace(/^Paper: /, "");
+  const sym = (text.match(/\b[A-Z0-9]{2,}(?:\/[A-Z0-9]{2,})?\b/g) || []).find((s) => !LOG_NOT_MARKETS.has(s) && (bySymbol[s] || pairOf(s)));
+  return { sym, text: text.charAt(0).toUpperCase() + text.slice(1) };
+}
+function logTime(ts) {
+  const d = new Date(ts * 1000), today = d.toDateString() === new Date().toDateString();
+  return (today ? "" : d.toLocaleDateString(LOCALE, { day: "numeric", month: "short" }) + " ") + d.toLocaleTimeString(LOCALE);
+}
 function addLogs(entries) {
   entries = entries.filter((l) => l.seq > logSeq);
   if (!entries.length) return;
   logSeq = entries[entries.length - 1].seq;
   for (const box of [$("#btab-log"), $("#activityLog")]) {
-    if (box.querySelector(".empty")) box.innerHTML = "";
+    if (!box.querySelector(".xl-head")) box.innerHTML = `<div class="xl xl-head"><span>${t("Ora")}</span><span>${t("Mercato")}</span><span>${t("Evento")}</span></div>`;
+    const head = box.firstElementChild;
     for (const l of entries) {
-      const row = document.createElement("div");
-      row.className = "row " + l.level;
-      row.innerHTML = `<time>${new Date(l.ts * 1000).toLocaleTimeString(LOCALE)}</time><span>${esc(l.msg)}</span>`;
-      box.prepend(row);
+      const x = logLine(l.msg);
+      if (!x) continue;
+      // a trailing stop on the move: one row that follows it, with how many times it moved
+      const prev = head.nextElementSibling, same = x.group && prev && prev.dataset.group === x.group;
+      const n = same ? +prev.dataset.n + 1 : 1, row = same ? prev : document.createElement("div");
+      row.className = "xl" + (l.level === "error" ? " error" : "");
+      Object.assign(row.dataset, { group: x.group || "", n });
+      const pr = x.sym && pairOf(x.sym);
+      const icon = !x.sym ? "" : pr ? `<span class="pair-ico">${ico(pr[0].symbol, "xs")}${ico(pr[1].symbol, "xs")}</span>` : ico(x.sym, "xs");
+      row.innerHTML = `<time>${logTime(l.ts)}</time><span class="xl-mk">${x.sym ? icon + esc(x.sym) : ""}</span><span title="${esc(l.msg)}">${esc(x.text)}${n > 1 ? ` <small>×${n}</small>` : ""}</span>`;
+      if (!same) head.after(row);
     }
     while (box.children.length > 300) box.lastChild.remove();
   }

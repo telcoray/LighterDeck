@@ -1171,6 +1171,18 @@ const EN = {
   "Accendi Auto e trailing SL, breakeven ed event trade lavorano per te anche a browser chiuso.": "Turn Auto on, and trailing SL, breakeven and event trades work for you even with the browser closed.",
   "Auto è già acceso: trailing SL, breakeven ed event trade lavorano per te anche a browser chiuso.": "Auto is already on: trailing SL, breakeven and event trades work for you even with the browser closed.",
   "Non ora": "Not now",
+  // ---- Executions ----
+  "Posizione chiusa, trailing SL finito": "Position closed, trailing SL done",
+  "Trailing SL impostato: {d}": "Trailing SL set: {d}",
+  "Trailing SL tolto: lo stop già piazzato resta su Lighter": "Trailing SL removed: the stop already placed stays on Lighter",
+  "Stop piazzato a {p}": "Stop placed at {p}",
+  "Stop spostato a {p}": "Stop moved to {p}",
+  "TP{n} piazzato a {p}": "TP{n} placed at {p}",
+  "TP1 eseguito: stop a breakeven": "TP1 filled: stop to breakeven",
+  "Automazioni attivate con l'API key #{n}": "Automations turned on with API key #{n}",
+  "API key #{n} collegata al conto #{a}": "API key #{n} connected to account #{a}",
+  "Chiuso il {f}% della posizione": "Closed {f}% of the position",
+  "Annullati tutti gli ordini aperti": "All open orders cancelled",
 };
 
 // the text in the current language, or undefined when the dictionaries don't have it

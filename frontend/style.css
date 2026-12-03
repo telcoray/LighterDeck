@@ -826,11 +826,22 @@ tr:hover .open-btn { color: var(--green); }
 .badge { font-size: 10px; padding: 2px 7px; border-radius: 10px; border: 1px solid var(--line-2); color: var(--text-2); font-family: var(--mono); white-space: nowrap; }
 .badge.done { color: var(--green); border-color: rgba(43,217,164,.3); }
 .badge.window { color: var(--amber); border-color: rgba(232,177,74,.3); }
-.log { font-family: var(--mono); font-size: 11px; }
-.log .row { display: flex; gap: 14px; padding: 7px 14px; border-bottom: 1px solid var(--line); color: var(--text-2); }
-.log .row time { color: var(--muted); flex: none; }
-.log .row.warning { color: var(--amber); }
-.log .row.error { color: var(--red); }
+/* Executions: when, which market, what happened */
+.xl { display: grid; grid-template-columns: 116px 116px minmax(0, 1fr); gap: 12px; align-items: center; padding: 7px 14px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--text); }
+.xl-head { position: sticky; top: 0; z-index: 1; padding: 6px 14px; background: var(--bg); color: var(--muted); font-size: 10.5px; }
+.xl time { color: var(--muted); font-family: var(--mono); font-size: 11px; white-space: nowrap; }
+.xl-mk { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; white-space: nowrap; }
+.xl small { margin-left: 4px; color: var(--muted); font-family: var(--mono); }
+.xl:not(.xl-head):hover { background: var(--surface); }
+.xl.error, .xl.error .xl-mk { color: var(--red); }
+@media (max-width: 768px) {
+  .xl-head { display: none; }
+  .xl { grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; padding: 9px 14px; }
+  .xl time { grid-column: 2; grid-row: 1; }
+  .xl-mk { grid-column: 1; grid-row: 1; }
+  .xl > :last-child { grid-column: 1 / -1; }
+  .xl:has(.xl-mk:empty) > :last-child { grid-column: 1; grid-row: 1; }
+}
 #activityLog .row { padding: 8px 0; }
 
 /* ---------- status bar ---------- */
