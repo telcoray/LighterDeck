@@ -148,8 +148,9 @@ input[type=checkbox] { width: 12px; height: 12px; margin: 0; accent-color: var(-
 .pubbar a:hover { text-decoration: underline; }
 .pubbar .xbtn { width: 22px; height: 22px; border-radius: 4px; color: var(--muted); flex: none; }
 .pubbar .xbtn:hover { color: var(--text); }
-/* public site: no deck of its own; a browser key brings the tables back, its automations the Auto switch */
-body.public:not(.browser-auto) #armedBtn, body.public [data-view="activity"],
+/* public site: no deck of its own; a browser key brings the tables back and the Auto switch, which says what the
+   automations bring until they are on. Not while the page loads: it showed for a moment, then went */
+html.booting #armedBtn, body.no-auto #armedBtn, body.public:not(.browser-key) #armedBtn, body.public [data-view="activity"],
 body.public:not(.paper):not(.browser-key) #bottomSplit, body.public:not(.paper):not(.browser-key) #bottom { display: none !important; }
 body.public:not(.paper):not(.browser-key):not(.live-first) #accountPill { cursor: default; }
 body.paper [data-view="activity"] { display: none !important; }
@@ -1230,7 +1231,7 @@ button.pill:hover { border-color: var(--line-3); color: var(--text); }
 .key-remember input { flex: none; margin: 1px 0 0; }
 /* with a browser key, what runs on the server shows once automations are on */
 /* + Trailing and the events' ⚡ stay in view: a click says what the automations bring (openAutoPitch) */
-body.browser-key:not(.browser-auto) :is(#armedBtn, .ticket .trail-check, #tkTrailBox, #tkTpBox) { display: none !important; }
+body.browser-key:not(.browser-auto) :is(.ticket .trail-check, #tkTrailBox, #tkTpBox) { display: none !important; }
 /* a pair's SL/TP on the ratio with a browser key: not there yet, a click says why */
 .sltp-v.na { opacity: .55; cursor: help; }
 .auto-pitch-pop .ap-lead { margin: 0 0 10px; font-size: 12px; line-height: 1.5; color: var(--text-2); }

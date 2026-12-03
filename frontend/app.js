@@ -5323,6 +5323,7 @@ function wireEventTrades() {
 // lighterdeck.xyz runs read-only: a welcome bar, a residence check, and your own events kept in this browser
 function applyPublic() {
   document.body.classList.toggle("public", !!info.public);
+  document.body.classList.toggle("no-auto", !!info.public && !info.browser_automations);
   if (!info.public) return;
   // the visitor's country, from Cloudflare (the server's answer is the same for everyone so it can be kept)
   if ((info.blocked_countries || []).length) {
@@ -5770,6 +5771,7 @@ function wireLevWheel() {
 }
 
 async function toggleArmed() {
+  if (autoBlocked()) return openAutoPitch($("#armedBtn"), "auto"); // a browser key with no automations yet: what they bring
   const next = !info.armed;
   if (next && !askConfirm("armed", t("Conferma Auto ON"))) return;
   try { const r = await api(`/armed?armed=${next}`, { method: "POST" }); renderArmed(r.armed); } catch (e) { toast(e.message, true); }
@@ -6806,11 +6808,11 @@ function openAutoPitch(anchor, kind) {
       if (e.target.closest("[data-pitch-key]")) { pop.classList.add("hidden"); openKeyDialog(); }
       if (e.target.closest("[data-pitch-page]")) { pop.classList.add("hidden"); switchView("auto"); }
     });
-    document.addEventListener("mousedown", (e) => { if (!e.target.closest("#autoPitch, [data-trail], [data-evtrade], [data-pstopna]")) pop.classList.add("hidden"); });
+    document.addEventListener("mousedown", (e) => { if (!e.target.closest("#autoPitch, #armedBtn, [data-trail], [data-evtrade], [data-pstopna]")) pop.classList.add("hidden"); });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") pop.classList.add("hidden"); });
   }
   const pair = kind === "pairstop";
-  const head = pair ? t("SL/TP della coppia") : kind === "event" ? t("Event trade") : t("Trailing stop");
+  const head = pair ? t("SL/TP della coppia") : kind === "event" ? t("Event trade") : kind === "auto" ? t("Automazioni") : t("Trailing stop");
   const lead = pair
     ? info.browser_automations
       ? t("SL e TP sul rapporto della coppia li segue il server, anche a pagina chiusa: attiva le automazioni e affida al server una seconda chiave API, cifrata, che puoi cancellare quando vuoi.")
