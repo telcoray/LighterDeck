@@ -7167,8 +7167,7 @@ function credentialsChanged(newInfo) {
   loadOrders(true);
 }
 
-// the network badge: blue on the testnet; on the mainnet green when orders are real (a connected account,
-// not paper), neutral grey when nothing real is at stake (paper, read-only: it only says where prices come from)
+// the network badge: its logo and name, as in the menu; blue on the testnet. Paper / Live says whether orders are real
 // the same LighterDeck on Lighter's other networks: the badge opens them, on the same page and market
 // the exchanges the menu switches between, each a LighterDeck site of its own (info.network_sites); the testnet
 // still runs for the tests but isn't offered
@@ -7204,7 +7203,7 @@ function renderNetMenu() {
 function renderNetBadge() {
   if (!info) return;
   const real = !Paper.on && (Live.on || (!info.public && liveTrading));
-  const cls = info.network === "testnet" ? "testnet" : real ? "real" : "";
+  const cls = info.network === "testnet" ? "testnet" : "";
   for (const el of [$("#netBadge")]) el.className = "net" + (cls ? " " + cls : "");
   $("#netBadge").title = info.network === "testnet" ? t("Rete di prova di Lighter: niente soldi veri")
     : real ? t("Rete vera di Lighter: gli ordini sono reali") : t("Prezzi dalla rete vera di Lighter; qui non si muovono soldi veri");
@@ -7885,7 +7884,8 @@ async function init() {
   $$(".marketSelect").forEach((s) => (s.innerHTML = opts));
   renderEventSelect();
   const net = NET_NAMES[info.network] || "Lighter Core";
-  $("#netBadge").textContent = net;
+  // as its row in the menu: logo and name
+  $("#netBadge").innerHTML = `${NET_ICONS[info.network] ? `<img class="net-ico" src="${NET_ICONS[info.network]}" alt="">` : ""}<span>${esc(net)}</span>`;
   $("#sbNet").textContent = net;
   renderNetMenu();
   renderArmed(info.armed);
