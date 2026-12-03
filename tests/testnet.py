@@ -55,6 +55,7 @@ for k in ("LIGHTER_ACCOUNT_INDEX", "LIGHTER_API_KEY_INDEX", "LIGHTER_API_PRIVATE
     os.environ.pop(k, None)
 os.environ["LIGHTER_URL"] = URL
 os.environ["DATA_DIR"] = tempfile.mkdtemp(prefix="lighterdeck-testnet-")
+os.environ.setdefault("ENGINE_GO", "0")  # these scenarios drive the Python engine from inside
 sys.path.insert(0, str(ROOT / "backend"))
 
 import config  # noqa: E402

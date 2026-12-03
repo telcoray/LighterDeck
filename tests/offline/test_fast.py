@@ -2,7 +2,7 @@
 Nothing leaves this process."""
 import asyncio, json, os, sys, tempfile, time
 from pathlib import Path
-os.environ.update(DATA_DIR=tempfile.mkdtemp(), ENGINE_FAST="1")
+os.environ.update(DATA_DIR=tempfile.mkdtemp(), ENGINE_GO="0", ENGINE_FAST="1")
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
 import engine as E
 import feed as F

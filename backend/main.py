@@ -39,8 +39,10 @@ calendar = Calendar()
 risk = RiskGuard(api, feed)
 logos = Logos()
 book = BookWatch()  # the order book's best prices, for the fast engine (config.ENGINE_FAST)
-# the automations run in the Go engine (ENGINE_GO) or here in Python
+# the automations run in the Go engine; here in Python when it isn't built or is turned off (ENGINE_GO=0)
 go = GoHost(api, calendar) if config.ENGINE_GO else None
+if not go:
+    log.warning("automations run in the spare Python engine: ldengine isn't built (see engine/ in the README) or ENGINE_GO=0")
 engine = go.deck if go else Engine(api, feed, calendar, risk, book=book)
 users = Users(api, feed, calendar, book, go=go)  # public site: visitors' automations
 clients = set()

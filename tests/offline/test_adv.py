@@ -1,7 +1,7 @@
 """Advanced orders on the server with a fake signer: nothing leaves this process."""
 import base64, os, sys, tempfile, time
 from pathlib import Path
-os.environ.update(DATA_DIR=tempfile.mkdtemp())
+os.environ.update(DATA_DIR=tempfile.mkdtemp(), ENGINE_GO="0")
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
 import lighter_api, main
 from fastapi.testclient import TestClient

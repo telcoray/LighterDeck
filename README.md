@@ -33,7 +33,8 @@ A trading terminal for the perpetual futures on [Lighter](https://lighter.xyz), 
 
 ```
 frontend/   web page (HTML/CSS/JS, TradingView Lightweight Charts)
-backend/    FastAPI: Lighter data, calendar, risk checks, order signing (official SDK), automation engine
+backend/    FastAPI: Lighter data, calendar, risk checks, order signing (official SDK)
+engine/     the order engine in Go: every automation, next to Lighter
 deploy/     systemd services, nginx site for the public instance, example configuration
 tools/      link preview card (og.png), exchange sessions for the market hours (exchange_hours.json)
 ```
@@ -125,26 +126,24 @@ and is remembered per browser. `LD_VAULT_KEY` (a secret of your own, kept off th
 visitors hand a second API key to the server, encrypted, for the automations that must run with the page
 closed.
 
-`ENGINE_FAST=1` makes the automation engine react to the order book instead of looking every 3 seconds:
-it follows Lighter's `order_book` channel of the markets with an active rule (an update every few
-milliseconds) and runs their managed stops, breakouts and chased orders on every change of the best
-price, with a stop moved at most once a second. Off by default; try it on testnet first.
-`SERVER_LOCATION` (e.g. `Tokyo`) names where the server runs on the Automations page, next to its
-measured latency to Lighter.
-
-`ENGINE_GO=1` runs the automations in the Go engine (`engine/`) instead of the Python one: the same rules,
-the same `rules.json` (either engine reads the other's), always reacting to the order book as `ENGINE_FAST`
-does, and signing its orders with Lighter's official Go signer. The server starts it, sends it the keys
-over a local connection (127.0.0.1, a token made up at each start) and starts it again if it stops. Build
-it with Go 1.26 or later:
+The automations run in LighterDeck's order engine, written in Go (`engine/`). It reacts to the order book of the
+markets with an active rule (Lighter's `order_book` channel, an update every few milliseconds), moves a stop at most
+once a second, and signs its orders with Lighter's official Go signer. The server starts it, sends it the keys over a
+local connection (127.0.0.1, a token made up at each start) and starts it again if it stops. Build it once, with
+Go 1.26 or later:
 
 ```
-cd engine && go build -o bin/ldengine ./cmd/ldengine
+cd engine && go build -o bin/ldengine ./cmd/ldengine      # bin/ldengine.exe on Windows
 ```
 
 For a Linux server built on another computer: `GOOS=linux GOARCH=amd64 go build -o bin/ldengine ./cmd/ldengine`
-(`GOARCH=arm64` on an ARM server). `engine/bin/` is git-ignored, so copy the binary next to the code when
-you deploy. `ENGINE_GO_BIN` points to it elsewhere. Off by default; try it on testnet first.
+(`GOARCH=arm64` on an ARM server). `engine/bin/` is git-ignored, so copy the binary next to the code when you deploy,
+and again whenever `engine/` changes. `ENGINE_GO_BIN` points to it elsewhere.
+
+The older Python engine (`backend/engine.py`) stays as a spare, with the same rules and the same `rules.json`: it runs
+when `ldengine` isn't built, or with `ENGINE_GO=0`. With `ENGINE_FAST=1` it follows the order book too, instead of
+looking every 3 seconds. `SERVER_LOCATION` (e.g. `Tokyo`) names where the server runs on the Automations page, next to
+its measured latency to Lighter.
 
 ## Security
 

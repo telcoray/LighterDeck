@@ -1,7 +1,7 @@
 """The server's account() passes on Lighter's margin figures. Made-up response, nothing leaves this process."""
 import asyncio, os, sys, tempfile
 from pathlib import Path
-os.environ.update(DATA_DIR=tempfile.mkdtemp())
+os.environ.update(DATA_DIR=tempfile.mkdtemp(), ENGINE_GO="0")
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
 import lighter_api
 

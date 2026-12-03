@@ -1,7 +1,7 @@
 """Chase and iceberg on the engine, with a fake Lighter: nothing leaves this process."""
 import asyncio, os, sys, tempfile, time
 from pathlib import Path
-os.environ.update(DATA_DIR=tempfile.mkdtemp())
+os.environ.update(DATA_DIR=tempfile.mkdtemp(), ENGINE_GO="0")
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
 import engine as E
 

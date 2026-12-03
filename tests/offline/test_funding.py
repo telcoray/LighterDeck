@@ -1,7 +1,7 @@
 """A funding payment as the Funding history tab shows it. Made-up rows, nothing leaves this process."""
 import os, sys, tempfile
 from pathlib import Path
-os.environ.update(DATA_DIR=tempfile.mkdtemp())
+os.environ.update(DATA_DIR=tempfile.mkdtemp(), ENGINE_GO="0")
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
 import lighter_api
 

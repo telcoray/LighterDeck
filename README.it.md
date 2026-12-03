@@ -33,7 +33,8 @@ Terminale di trading per i perpetual di Lighter (lighter.xyz), con automazioni l
 
 ```
 frontend/   pagina web (HTML/CSS/JS, TradingView Lightweight Charts)
-backend/    FastAPI: dati Lighter, calendario, rischio, firma ordini (SDK ufficiale), motore automazioni
+backend/    FastAPI: dati Lighter, calendario, rischio, firma ordini (SDK ufficiale)
+engine/     il motore degli ordini in Go: tutte le automazioni, vicino a Lighter
 deploy/     servizi systemd, sito nginx per l'istanza pubblica, esempio di configurazione
 tools/      immagine di anteprima dei link (og.png), sessioni delle borse per le aperture (exchange_hours.json)
 ```
@@ -126,25 +127,24 @@ una scelta, a un clic sotto il ticket, ricordata in ogni browser. `LD_VAULT_KEY`
 dal repository) permette inoltre di affidare al server, cifrata, una seconda API key per le automazioni
 che devono funzionare a pagina chiusa.
 
-`ENGINE_FAST=1` fa reagire il motore delle automazioni al book invece di guardare ogni 3 secondi: segue il
-canale `order_book` di Lighter dei mercati con una regola attiva (un aggiornamento ogni pochi millisecondi)
-e fa girare stop gestiti, breakout e ordini Chase a ogni cambio del miglior prezzo, spostando uno stop al
-massimo una volta al secondo. Spento di default; provalo prima sul testnet. `SERVER_LOCATION` (es. `Tokyo`)
-indica dove gira il server nella pagina Automazioni, accanto alla latenza misurata verso Lighter.
-
-`ENGINE_GO=1` fa girare le automazioni nel motore Go (`engine/`) al posto di quello Python: le stesse
-regole, lo stesso `rules.json` (ognuno dei due motori legge quello dell'altro), sempre in reazione al book
-come con `ENGINE_FAST`, e gli ordini firmati con il firmatario Go ufficiale di Lighter. Il server lo avvia,
-gli passa le chiavi su una connessione locale (127.0.0.1, con un token nuovo a ogni avvio) e lo riavvia se
-si ferma. Si compila con Go 1.26 o successivo:
+Le automazioni girano nel motore degli ordini di LighterDeck, scritto in Go (`engine/`). Reagisce al book dei mercati
+con una regola attiva (il canale `order_book` di Lighter, un aggiornamento ogni pochi millisecondi), sposta uno stop al
+massimo una volta al secondo e firma gli ordini con il firmatario Go ufficiale di Lighter. Il server lo avvia, gli passa
+le chiavi su una connessione locale (127.0.0.1, con un token nuovo a ogni avvio) e lo riavvia se si ferma. Si compila una
+volta, con Go 1.26 o successivo:
 
 ```
-cd engine && go build -o bin/ldengine ./cmd/ldengine
+cd engine && go build -o bin/ldengine ./cmd/ldengine      # bin/ldengine.exe su Windows
 ```
 
 Per un server Linux, compilando da un altro computer: `GOOS=linux GOARCH=amd64 go build -o bin/ldengine ./cmd/ldengine`
-(`GOARCH=arm64` su un server ARM). `engine/bin/` è ignorata da git, quindi al deploy copia il binario accanto
-al codice. `ENGINE_GO_BIN` lo indica se sta altrove. Spento di default; provalo prima sul testnet.
+(`GOARCH=arm64` su un server ARM). `engine/bin/` è ignorata da git, quindi al deploy copia il binario accanto al codice,
+e di nuovo ogni volta che cambia `engine/`. `ENGINE_GO_BIN` lo indica se sta altrove.
+
+Il vecchio motore Python (`backend/engine.py`) resta di scorta, con le stesse regole e lo stesso `rules.json`: gira quando
+`ldengine` non è compilato, o con `ENGINE_GO=0`. Con `ENGINE_FAST=1` segue anche lui il book, invece di guardare ogni 3
+secondi. `SERVER_LOCATION` (es. `Tokyo`) indica dove gira il server nella pagina Automazioni, accanto alla latenza
+misurata verso Lighter.
 
 ## Sicurezza
 

@@ -1,4 +1,4 @@
-"""Automation engine: managed stops (initial / breakeven / trailing) and event-driven entries.
+"""Automation engine, the Python spare of the Go one (engine/): managed stops (initial / breakeven / trailing) and event-driven entries.
 
 Every rule lives in data/rules.json. The engine only sends orders while `armed` is true;
 disarming is the kill switch for all automations (manual orders from the UI still work).

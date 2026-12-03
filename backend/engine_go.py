@@ -1,4 +1,4 @@
-"""The order engine in Go (engine/, the ldengine binary), used instead of engine.py when ENGINE_GO=1.
+"""The order engine: the Go one (engine/, the ldengine binary). engine.py is its spare, for when it isn't built.
 
 This server starts ldengine, gives it a token made up at each start, sends it the keys (the deck's own and the
 visitors' automation keys, decrypted here as before) and restarts it if it stops. ldengine runs every
@@ -16,7 +16,6 @@ import json
 import logging
 import os
 import secrets
-import sys
 from pathlib import Path
 
 import config
@@ -25,7 +24,7 @@ from i18n import lang
 log = logging.getLogger("engine_go")
 
 ENGINE_DIR = Path(__file__).resolve().parent.parent / "engine"
-DEFAULT_BIN = ENGINE_DIR / "bin" / ("ldengine.exe" if sys.platform == "win32" else "ldengine")
+DEFAULT_BIN = Path(config.ENGINE_GO_BIN)
 RESTART_AFTER = 2.0
 
 
@@ -36,7 +35,7 @@ class EngineDown(RuntimeError):
 class GoHost:
     def __init__(self, api, calendar, binary=None):
         self.api, self.calendar = api, calendar
-        self.binary = Path(binary or config.ENGINE_GO_BIN or DEFAULT_BIN)
+        self.binary = Path(binary or DEFAULT_BIN)
         self.token = secrets.token_hex(24)
         self.addr = None  # (host, port) once ldengine has said where it listens
         self.proc = None
