@@ -4323,7 +4323,7 @@ function renderPositions() {
         <td class="r ${p.size > 0 ? "up" : "down"}">${fsize(p.size, m)}${paired[p.market_id] ? `<small class="pos-lev">${t("di cui {q} in coppia", { q: fsize(paired[p.market_id], m) })}</small>` : ""}</td><td class="r main">${fusd(p.value)}</td>
         <td class="r">${margin ? fusd(margin) : "—"}</td><td class="r">${fp(p.entry, m)}</td><td class="r main">${fp(mark, m)}</td>
         <td class="r liq" title="${p.cross === false ? t("Isolated: si liquida quando la perdita si mangia il margine di questa posizione.") : t("Cross: si liquida solo quando la perdita si mangia il collaterale di tutto l'account, non solo il margine di questa posizione. Per questo può essere molto lontana.")}">${fp(p.liq, m)}</td><td class="r pnl ${cls(p.upnl)}">${fusd(p.upnl)}<small>${isFinite(pct) ? fpct(pct) : ""}</small></td>
-        <td class="r ${cls(p.funding || 0)}">${p.funding != null ? fsmall(p.funding) : "—"}</td>
+        ${fundCell(p.funding)}
         <td class="r sltp">${sltpCell(p, m)}</td>
         <td>${trailButton(p.market_id, m)}</td>
         <td><span class="qbtn">${[25, 50, 75, 100].map((f) => `<button data-close="${p.market_id}" data-f="${f}"${f === 100 ? ` class="all" data-ck="close:${p.market_id}" data-key="F" title="${t("Chiudi tutto · F")}"` : ` data-ck="close:${p.market_id}:${f}"${f === 50 ? ` title="${t("Chiudi metà · H")}"` : ""}`}>${f}%</button>`).join("")}<button class="rev" data-reverse="${p.market_id}" data-ck="reverse:${p.market_id}" data-key="R" title="${t("Reverse: chiude e apre il lato opposto, stessa size · R")}">⇄ Rev<span class="wide-only">erse</span></button></span></td>
@@ -4460,7 +4460,7 @@ function pairRow(x) {
   const pairFund = legs[0].funding == null && legs[1].funding == null ? null : (legs[0].funding || 0) + (legs[1].funding || 0);
   const legRow = (g) => `<tr class="leg"><td class="mk">${esc(g.m.symbol)}<small class="${g.side > 0 ? "up" : "down"}">${g.side > 0 ? "Long" : "Short"}</small></td>
     <td class="r ${g.side > 0 ? "up" : "down"}">${fsize(g.qty, g.m)}</td><td class="r">${fusd(g.value)}</td><td class="r">${fusd(g.margin)}</td>
-    <td class="r">${fp(g.entry, g.m)}</td><td class="r">${fp(g.mark, g.m)}</td><td class="r liq">${fp(liqOf(g.m), g.m)}</td><td class="r pnl ${cls(g.upnl)}">${fusd(g.upnl)}</td><td class="r ${cls(g.funding || 0)}">${g.funding != null ? fsmall(g.funding) : ""}</td><td></td><td></td><td></td><td></td></tr>`;
+    <td class="r">${fp(g.entry, g.m)}</td><td class="r">${fp(g.mark, g.m)}</td><td class="r liq">${fp(liqOf(g.m), g.m)}</td><td class="r pnl ${cls(g.upnl)}">${fusd(g.upnl)}</td>${fundCell(g.funding)}<td></td><td></td><td></td><td></td></tr>`;
   // with a browser key and no automations nobody watches the ratio with the page closed: the cell says so on a click
   const stop = (k) => autoBlocked() ? `<button class="sltp-v ${k} none na" data-pstopna title="${t("SL/TP sul rapporto: con la chiave nel browser servono le automazioni")}">—</button>`
     : `<button class="sltp-v ${k}${x[k] ? "" : " none"}" data-pstop="${x.id}:${k}" title="${t(k === "tp" ? "Take-profit della coppia sul rapporto" : "Stop-loss della coppia sul rapporto")}">${x[k] ? fmt(x[k]) : "—"}</button>`;
@@ -4470,7 +4470,7 @@ function pairRow(x) {
     <td class="r">${margin ? fusd(margin) : "—"}</td><td class="r" title="${t("Rapporto all'entrata")}">${fmt(entry)}</td><td class="r main" title="${t("Rapporto attuale")}">${fmt(now)}</td>
     <td class="r liq" title="${t("La liquidazione più vicina fra le due gambe")}">${near ? `<span class="${near.pct < BADGE_LIQ ? "down" : ""}">${near.pct > 100 ? "> 100%" : near.pct.toFixed(1) + "%"}</span><small class="pos-lev">${esc(near.m.symbol)}</small>` : "—"}</td>
     <td class="r pnl ${cls(upnl)}">${fusd(upnl)}<small>${isFinite(pct) ? fpct(pct) : ""}</small></td>
-    <td class="r ${cls(pairFund || 0)}">${pairFund != null ? fsmall(pairFund) : "—"}</td>
+    ${fundCell(pairFund)}
     <td class="r sltp">${stop("tp")}<span class="sltp-sep">/</span>${stop("sl")}</td><td></td>
     <td><span class="qbtn">${[50, 100].map((f) => `<button data-pclose="${x.id}" data-f="${f}" class="${f === 100 ? "all" : ""}" data-ck="pclose:${x.id}${f === 100 ? "" : ":" + f}">${f}%</button>`).join("")}<button class="unpair" data-unpair="${x.id}" title="${t("Separa: le due posizioni restano aperte, non più come coppia")}">${t("Separa")}</button></span></td><td></td></tr>`
     + legs.map(legRow).join("");
@@ -4498,6 +4498,8 @@ function openPairGroup(anchor, mid) {
 }
 
 // money too small for cents: "<$0.01" with its sign instead of "$0.00"
+// the positions' Funding column: under a cent it says nothing worth the room
+const fundCell = (v) => (Math.abs(v || 0) < 0.01 ? `<td class="r">—</td>` : `<td class="r ${cls(v)}">${fsigned(v)}</td>`);
 const fsmall = (v) => (!v ? "$0" : Math.abs(v) < 0.01 ? `${v < 0 ? "−" : "+"}<$0.01` : fsigned(v));
 
 // SL/TP of a pair on its ratio: typed in the row, dragged on the spread chart or set from its right-click menu
