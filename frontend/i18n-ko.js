@@ -802,3 +802,4 @@ Object.assign(DICTS.ko, { "Position closed, trailing SL done": "포지션 청산
 Object.assign(DICTS.ko, { "Filled in {n} ms": "{n}ms 만에 체결", "Your market orders": "내 시장가 주문", "from sending to the fill, median of the last {n}: it includes the delay Lighter gives your account type": "전송부터 체결까지, 최근 {n}건의 중앙값: Lighter가 계정 유형에 두는 지연 포함", "shows after your first market order with the key in this browser": "이 브라우저의 키로 첫 시장가 주문을 낸 뒤 표시됩니다" });
 Object.assign(DICTS.ko, { "Less than a cent of funding so far.": "지금까지 펀딩이 1센트 미만입니다." });
 Object.assign(DICTS.ko, { "Load the previous 100": "이전 100건 불러오기" });
+Object.assign(DICTS.ko, { "Since opened": "포지션을 연 이후" });

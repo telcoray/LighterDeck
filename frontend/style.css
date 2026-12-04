@@ -1430,6 +1430,8 @@ body.live-first:not(.paper):not(.browser-key) #accountPill { color: var(--green)
 .fund-per b { font-weight: 500; font-family: var(--mono); }
 .btab-bar b { font-weight: 500; font-family: var(--mono); }
 .btab-more { display: block; margin: 10px auto 12px; }
+#btab-funding .fund-per:not(.open) { margin-right: auto; } /* with the listed total; the open positions' own on the right */
+@media (max-width: 640px) { #btab-funding .btab-bar { flex-direction: column; align-items: flex-start; gap: 4px; } }
 
 /* ================= where it runs: a cloud for LighterDeck's server, a window for this page ================= */
 .runs { display: inline-flex; align-items: center; margin-left: 4px; color: var(--muted); vertical-align: -1px; font-style: normal; cursor: help; }

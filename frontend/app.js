@@ -4619,8 +4619,13 @@ async function loadFundingPaid(more = false) {
   for (const r of rows) per[r.symbol] = (per[r.symbol] || 0) + r.change;
   const total = rows.reduce((s, r) => s + r.change, 0);
   const since = time(rows[rows.length - 1].ts);
-  box.innerHTML = `<div class="btab-bar"><span class="muted">${rows.length === 1 ? t("1 pagamento dal {t}", { t: since }) : t("{n} pagamenti dal {t}", { n: rows.length, t: since })} · ${t("totale")} <b class="${cls(total)}">${fsigned(total)}</b></span>
-    <span class="fund-per">${Object.entries(per).filter((x) => Math.abs(x[1]) >= 0.01).sort((a, b) => a[1] - b[1]).map(([sym, v]) => `<span>${esc(sym)} <b class="${cls(v)}">${fsigned(v)}</b></span>`).join("")}</span></div>
+  const cent = (x) => Math.abs(x[1] || 0) >= 0.01, chip = ([sym, v]) => `<span>${esc(sym)} <b class="${cls(v)}">${fsigned(v)}</b></span>`;
+  const several = Object.entries(per).filter(cent).sort((x, y) => x[1] - y[1]);
+  // each open position's own total, which Lighter sends with it: the payments listed may not go back that far
+  const open = (account ? account.positions : []).map((p) => [p.symbol, p.funding]).filter(cent);
+  box.innerHTML = `<div class="btab-bar"><span class="muted">${rows.length === 1 ? t("1 pagamento dal {t}", { t: since }) : t("{n} pagamenti dal {t}", { n: rows.length, t: since })} · ${t("totale")} <b class="${cls(total)}">${fsigned(total)}</b></span>${
+      several.length > 1 ? `<span class="fund-per">${several.map(chip).join("")}</span>` : ""}
+    ${open.length ? `<span class="fund-per open"><span class="muted">${t("Da quando è aperta")}</span>${open.map(chip).join("")}</span>` : ""}</div>
     <table class="table"><thead><tr><th>${t("Ora")}</th><th>${t("Mercato")}</th><th>${t("Lato")}</th><th class="r">Size</th><th class="r" title="${t("Tasso dell'ora: positivo quando i long pagano gli short")}">${t("Tasso")}</th><th class="r">${t("Pagato / ricevuto")}</th></tr></thead><tbody>${
     rows.map((r) => {
       const m = byId[r.market_id];

@@ -802,3 +802,4 @@ Object.assign(DICTS.zh, { "Position closed, trailing SL done": "仓位已平，�
 Object.assign(DICTS.zh, { "Filled in {n} ms": "{n} 毫秒内成交", "Your market orders": "你的市价单", "from sending to the fill, median of the last {n}: it includes the delay Lighter gives your account type": "从发送到成交，最近 {n} 笔的中位数：包含 Lighter 对你账户类型设置的延迟", "shows after your first market order with the key in this browser": "用此浏览器中的密钥下第一笔市价单后显示" });
 Object.assign(DICTS.zh, { "Less than a cent of funding so far.": "目前资金费不足一美分。" });
 Object.assign(DICTS.zh, { "Load the previous 100": "加载之前的 100 条" });
+Object.assign(DICTS.zh, { "Since opened": "自开仓以来" });
