@@ -198,6 +198,12 @@ const cls = (v) => (v >= 0 ? "up" : "down");
 let posHidden = load("posHidden", false);
 const shown = () => (posHidden || !account ? [] : account.positions);
 const EYE = (off) => `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>${off ? '<path d="M2.5 13.5l11-11"/>' : ""}</svg>`;
+// in place of the table, and as tall: not an "empty" tab, which would shrink the panel and move the charts
+function veil(box) {
+  if (box.querySelector(".pos-veil")) return;
+  const tb = box.querySelector("table"), h = tb ? tb.offsetHeight : 0;
+  box.innerHTML = `<div class="pos-veil" style="min-height:${h}px">${t("Posizioni nascoste: l'occhio in alto le mostra di nuovo.")}</div>`;
+}
 function renderEye() {
   const b = $("#eyeBtn"), any = !!account && account.positions.length > 0;
   b.classList.toggle("hidden", !any);
@@ -639,7 +645,7 @@ class Panel {
       if (bars.length && o.price >= Math.min(...bars.map((b) => b.low)) && o.price <= Math.max(...bars.map((b) => b.high))) need = n;
     }
     const key = `${this.cfg.symbol}:${this.cfg.tf}:${spacing}`;
-    if (this.gapKey !== key || !labels) { this.gapKey = key; this.gapHeld = 0; }
+    if (this.gapKey !== key || (!labels && !posHidden)) { this.gapKey = key; this.gapHeld = 0; }
     this.gapHeld = Math.max(this.gapHeld, need);
     return this.gapHeld;
   }
@@ -4327,7 +4333,7 @@ function renderPositions() {
   const box = $("#btab-positions");
   const list = account ? account.positions : [];
   $("#posCount").textContent = posHidden && list.length ? "–" : list.length; // 0 too: the tabs after it never move
-  if (posHidden && list.length) { box.innerHTML = `<div class="empty">${t("Posizioni nascoste: l'occhio in alto le mostra di nuovo.")}</div>`; return; }
+  if (posHidden && list.length) { veil(box); return; }
   if (!list.length) {
     box.innerHTML = `<div class="empty">${info.trading ? t("Nessuna posizione aperta.") : t("Sola lettura: collega un'API key per vedere posizioni e ordini.")}</div>`;
     return;
@@ -4608,6 +4614,7 @@ async function loadOrders(fresh = false) {
   const all = await fetchOpenOrders(fresh).catch((e) => { box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return null; });
   if (!all) return;
   const orders = posHidden ? all.filter((o) => !o.reduce_only) : all; // a position's SL, TP… go with it
+  if (!orders.length && all.length) return veil(box);
   if (!orders.length) { box.innerHTML = `<div class="empty">${t("Nessun ordine aperto sui mercati in uso.")}</div>`; return; }
   box.innerHTML = `<table class="table"><thead><tr><th>${t("Mercato")}</th><th>${t("Tipo")}</th><th>${t("Lato")}</th><th class="r">${t("Prezzo")}</th><th class="r">Trigger</th><th class="r">${t("Size residua")}</th><th>Reduce only</th><th></th></tr></thead><tbody>${
     orders.map((o) => {
