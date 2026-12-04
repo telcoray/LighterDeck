@@ -803,4 +803,4 @@ Object.assign(DICTS.ko, { "Filled in {n} ms": "{n}ms 만에 체결", "Your marke
 Object.assign(DICTS.ko, { "Less than a cent of funding so far.": "지금까지 펀딩이 1센트 미만입니다." });
 Object.assign(DICTS.ko, { "Load the previous 100": "이전 100건 불러오기" });
 Object.assign(DICTS.ko, { "Since opened": "포지션을 연 이후" });
-Object.assign(DICTS.ko, { "Hide the open positions": "열린 포지션 숨기기", "Show the open positions": "열린 포지션 보기", "Positions hidden: the eye at the top shows them again.": "포지션이 숨겨졌습니다: 위쪽의 눈 아이콘으로 다시 볼 수 있습니다." });
+Object.assign(DICTS.ko, { "Hide all open positions": "열린 포지션 숨기기", "Show all open positions": "열린 포지션 보기" });

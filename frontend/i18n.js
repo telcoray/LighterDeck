@@ -1190,9 +1190,8 @@ const EN = {
   "I tuoi ordini market": "Your market orders",
   "dall'invio all'esecuzione, mediana degli ultimi {n}: comprende il ritardo che Lighter dà al tuo tipo di conto": "from sending to the fill, median of the last {n}: it includes the delay Lighter gives your account type",
   "compare dopo il primo ordine market con la chiave in questo browser": "shows after your first market order with the key in this browser",
-  "Nascondi le posizioni aperte": "Hide the open positions",
-  "Mostra le posizioni aperte": "Show the open positions",
-  "Posizioni nascoste: l'occhio in alto le mostra di nuovo.": "Positions hidden: the eye at the top shows them again.",
+  "Nascondi tutte le posizioni aperte": "Hide all open positions",
+  "Mostra tutte le posizioni aperte": "Show all open positions",
 };
 
 // the text in the current language, or undefined when the dictionaries don't have it
