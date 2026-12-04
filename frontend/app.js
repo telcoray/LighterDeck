@@ -4615,7 +4615,7 @@ async function loadFundingPaid() {
       const m = byId[r.market_id];
       return `<tr><td>${time(r.ts)}${r.hours > 1 ? ` <span class="fills">× ${r.hours}h</span>` : ""}</td><td class="mk">${gotoBtn(r.symbol)}</td>
         <td class="${r.side === "long" ? "up" : "down"}">${r.side === "long" ? "Long" : "Short"}</td><td class="r">${m ? fsize(r.size, m) : r.size}</td>
-        <td class="r">${fpctf(r.rate)}</td><td class="r main ${cls(r.change)}">${fsigned(r.change)}</td></tr>`;
+        <td class="r">${fpctf(r.rate)}</td><td class="r ${cls(r.change)}">${fsigned(r.change)}</td></tr>`;
     }).join("")}</tbody></table>`;
 }
 
@@ -5077,7 +5077,7 @@ function renderAccountMarkets() {
   $("#acMarkets").innerHTML = `<table class="table"><thead><tr><th>${t("Mercato")}</th><th class="r" title="${t("Dai fill del periodo, al netto del prezzo medio di entrata")}">${t("Realizzato")}</th><th class="r">Funding</th><th class="r">${t("Totale")}</th><th class="r">Fill</th><th class="r">${t("Volume")}</th></tr></thead><tbody>${
     d.markets.map((r) => { const tot = r.realized + r.funding; return `<tr><td class="mk">${esc(r.symbol)}</td>
       <td class="r ${cls(r.realized)}">${r.realized ? fsigned(r.realized) : "—"}</td><td class="r ${cls(r.funding)}">${r.funding ? fsigned(r.funding) : "—"}</td>
-      <td class="r main ${cls(tot)}">${fsigned(tot)}</td><td class="r">${r.fills}</td><td class="r">${fcompact(r.volume)}</td></tr>`; }).join("")}</tbody></table>
+      <td class="r ${cls(tot)}">${fsigned(tot)}</td><td class="r">${r.fills}</td><td class="r">${fcompact(r.volume)}</td></tr>`; }).join("")}</tbody></table>
     <p class="hint">${t("Il PnL di un trade si conta quando chiudi: le posizioni ancora aperte sono nel PnL non realizzato in alto.")}</p>`;
 }
 
