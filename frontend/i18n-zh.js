@@ -803,3 +803,4 @@ Object.assign(DICTS.zh, { "Filled in {n} ms": "{n} 毫秒内成交", "Your marke
 Object.assign(DICTS.zh, { "Less than a cent of funding so far.": "目前资金费不足一美分。" });
 Object.assign(DICTS.zh, { "Load the previous 100": "加载之前的 100 条" });
 Object.assign(DICTS.zh, { "Since opened": "自开仓以来" });
+Object.assign(DICTS.zh, { "Hide the open positions": "隐藏持仓", "Show the open positions": "显示持仓", "Positions hidden: the eye at the top shows them again.": "持仓已隐藏：点击顶部的眼睛图标重新显示。" });

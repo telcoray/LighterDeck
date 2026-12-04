@@ -1920,3 +1920,8 @@ option { background: var(--surface); color: var(--text); }
 .tour-foot .grow { flex: 1; }
 .tour-foot button { width: auto; height: 28px; margin: 0; padding: 0 12px; font-size: 12px; border-radius: 6px; }
 @media (prefers-reduced-motion: reduce) { .tour-spot { transition: none; } }
+
+/* positions hidden with the eye in the top bar: what speaks of them in the ticket and on the account card goes too */
+body.pos-hidden :is(#accGauge, #accMgLegend, #accPosDt, #accPos, #accUsedDt, #accUsed, #accLevDt, #accLev, #accRoomDt, #accRoom, #accUpnlDt, #accUpnl, #tkPosition),
+body.pos-hidden :is(dt:has(+ #tkPosition), .ticket dl > div:has(> :is(#tkPositionAfter, #tkEntry, #tkPosMargin, #tkAcct, #tkRoom))) { display: none !important; }
+#eyeBtn[data-off="true"] { color: var(--amber); }

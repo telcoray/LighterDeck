@@ -192,6 +192,32 @@ function fcompact(v) {
 }
 const fpct = (v, d = 2) => (v >= 0 ? "+" : "") + v.toFixed(d) + "%";
 const cls = (v) => (v >= 0 ? "up" : "down");
+
+// The eye in the top bar hides the open positions (a screenshot, a stream): shown() is what the page may show of them.
+// What it does with them (closing, margin, alerts) still reads the account.
+let posHidden = load("posHidden", false);
+const shown = () => (posHidden || !account ? [] : account.positions);
+const EYE = (off) => `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>${off ? '<path d="M2.5 13.5l11-11"/>' : ""}</svg>`;
+function renderEye() {
+  const b = $("#eyeBtn"), any = !!account && account.positions.length > 0;
+  b.classList.toggle("hidden", !any);
+  document.body.classList.toggle("pos-hidden", posHidden);
+  if (b.dataset.off === String(posHidden)) return;
+  b.dataset.off = posHidden;
+  b.innerHTML = EYE(posHidden);
+  b.title = posHidden ? t("Mostra le posizioni aperte") : t("Nascondi le posizioni aperte");
+  b.setAttribute("aria-label", b.title);
+}
+function toggleEye() {
+  posHidden = !posHidden;
+  store("posHidden", posHidden);
+  renderAccount();
+  panels.forEach((p) => p.drawMarkers());
+  // a tab that isn't open fills again when it is: until then it must not keep what was just hidden
+  for (const [id, fill] of [["#btab-orders", loadOrders], ["#btab-funding", loadFundingPaid]]) {
+    if ($(id).classList.contains("hidden")) $(id).innerHTML = ""; else fill();
+  }
+}
 // market logo (cached by the backend) with the initial underneath as fallback; one that fails to load goes
 // (a listener, not an onerror attribute: the page's CSP runs no inline handlers)
 document.addEventListener("error", (e) => { if (e.target.matches && e.target.matches("img[data-logo]")) e.target.remove(); }, true);
@@ -459,7 +485,7 @@ class Panel {
   }
 
   drawPairLines() {
-    if (!chartEls.position && !chartEls.orders) return;
+    if (posHidden || (!chartEls.position && !chartEls.orders)) return;
     const add = (o) => { const l = this.series.createPriceLine({ lineWidth: 1, lineStyle: 0, ...o, title: lineTitle(o.title) }); this.lines.push(l); return l; };
     const conv = (v, inv) => (inv ? 1 / v : v);
     for (const { x, inv } of this.pairsHere()) {
@@ -748,7 +774,7 @@ class Panel {
     }));
     // your fills: an arrow under the bar for buys, over it for sells, one per side and bar
     this.fillBars = new Map();
-    if (chartEls.fills && info.trading) {
+    if (chartEls.fills && info.trading && !posHidden) {
       for (const f of this.fills) {
         const time = barStart(this.cfg.tf, Math.floor(f.ts / 1000));
         if (time < first) continue;
@@ -956,7 +982,7 @@ class Panel {
     if (this.pair) return this.drawPairLines();
     if (!m) return;
     const add = (o) => { const l = this.series.createPriceLine({ lineWidth: 1, lineStyle: 0, ...o, title: lineTitle(o.title) }); this.lines.push(l); return l; };
-    const pos = account && account.positions.find((p) => p.market_id === m.id);
+    const pos = shown().find((p) => p.market_id === m.id);
     const s = pos && stops[m.id];
     this.posPrice = pos && chartEls.position ? pos.entry : null;
     if (pos && chartEls.position) add({ price: pos.entry, color: cssVar("--blue"), lineStyle: 2, title: `${pos.size > 0 ? "LONG" : "SHORT"} ${fsize(pos.size, m)}` });
@@ -965,6 +991,7 @@ class Panel {
       const tick = 10 ** -decimals(m);
       for (const o of openOrders[m.id] || []) {
         const kind = orderKind(o);
+        if (posHidden && o.reduce_only) continue; // a position's SL, TP…
         if (kind === "TWAP") continue; // it has no level on the chart: it fills over time, in the orders table
         // the managed stop's own order is drawn by the stop line below
         if (chartEls.stop && kind === "SL" && isManagedStop(o, s, tick)) continue;
@@ -1282,7 +1309,7 @@ class Panel {
         if (n >= 0) items.push({ label: t("TP{n} del ticket a {price}", { n: n + 1, price: at }), note: `${ticket.side === "buy" ? "Long" : "Short"}`, run: () => chartTicketStop("tp", price, n) });
       } else items.push({ label: t(isTp ? "TP del ticket a {price}" : "SL del ticket a {price}", { price: at }), note: `${ticket.side === "buy" ? "Long" : "Short"}`, run: () => chartTicketStop(isTp ? "tp" : "sl", price) });
       // the open position's SL/TP: set now, or moved if it has one
-      const pos = account && account.positions.find((p) => p.market_id === m.id);
+      const pos = shown().find((p) => p.market_id === m.id);
       if (pos) {
         const k = (price - last) * Math.sign(pos.size) > 0 ? "tp" : "sl";
         const cur = positionStops(pos)[k];
@@ -1548,7 +1575,7 @@ function renderMarketBar() {
   const f = $("#stFund");
   f.textContent = p.funding.toFixed(4) + "%";
   // plain while normal; once high (as its badge): red if your position pays it, green if it receives it, amber otherwise
-  const fpos = Math.abs(p.funding) >= BADGE_FUNDING && account && account.positions.find((x) => x.market_id === m.id);
+  const fpos = Math.abs(p.funding) >= BADGE_FUNDING && shown().find((x) => x.market_id === m.id);
   f.className = Math.abs(p.funding) < BADGE_FUNDING ? "" : fpos ? (Math.sign(fpos.size) === Math.sign(p.funding) ? "down" : "up") : "warn";
   if (fundView.open && $("#fundPop").dataset.mid !== String(m.id)) { $("#fundPop").dataset.mid = m.id; loadFundingHistory(); }
   $("#stOi").textContent = fcompact(p.oi);
@@ -1617,7 +1644,7 @@ function contextBadges(m) {
   }
   // funding far from the usual
   if (p && Math.abs(p.funding) >= BADGE_FUNDING) {
-    const pos = account && account.positions.find((x) => x.market_id === m.id);
+    const pos = shown().find((x) => x.market_id === m.id);
     const pays = pos && Math.sign(pos.size) === Math.sign(p.funding);
     out.push({ key: "funding", cls: pays ? "bad" : "warn", text: t("Funding {r}/h", { r: fpctf(p.funding) }) + (pays ? " · " + t("lo paghi") : ""),
       title: p.funding > 0 ? t("Funding alto: i long pagano gli short ogni ora") : t("Funding alto: gli short pagano i long ogni ora"), go: "funding" });
@@ -1635,7 +1662,7 @@ function contextBadges(m) {
     else if (!st.lunchNext && st.at - now < 1800000) out.push({ key: "session", cls: "warn", text: t("{ex} chiude tra {d}", { ex: s.ex, d: dur(st.at - now) }), title: t("La borsa del sottostante sta per chiudere") });
   }
   // your position close to liquidation
-  const pos = account && account.positions.find((x) => x.market_id === m.id);
+  const pos = shown().find((x) => x.market_id === m.id);
   const mark = p && p.mark;
   if (pos && pos.liq && mark) {
     const gap = Math.abs(mark - pos.liq) / mark * 100;
@@ -1727,7 +1754,7 @@ function renderFundingStats() {
   // the legend reads the sign the rate has now
   $("#fundSign").textContent = r < 0 ? t("Negativo: gli short pagano i long") : t("Positivo: i long pagano gli short");
   // what the open position pays (−) or receives (+) at the next funding, at the current estimate
-  const pos = account && account.positions.find((x) => x.market_id === m.id);
+  const pos = shown().find((x) => x.market_id === m.id);
   $("#fdPosRow").classList.toggle("hidden", !pos || r === null);
   if (pos && r !== null) {
     const usd = -Math.sign(pos.size) * Math.abs(pos.size) * (p.mark || pos.entry) * r / 100;
@@ -4050,6 +4077,7 @@ function setTicketMargin(change) {
 // ================= account / bottom tables =================
 function renderAccount() {
   renderNetBadge();
+  renderEye();
   renderAccountHead();
   const has = !!account;
   const liveInfo = Live.on && Live.info();
@@ -4298,7 +4326,8 @@ function renderPositions() {
   if (posPress) { posPress.pending = true; return; }
   const box = $("#btab-positions");
   const list = account ? account.positions : [];
-  $("#posCount").textContent = list.length; // 0 too: the tabs after it never move
+  $("#posCount").textContent = posHidden && list.length ? "–" : list.length; // 0 too: the tabs after it never move
+  if (posHidden && list.length) { box.innerHTML = `<div class="empty">${t("Posizioni nascoste: l'occhio in alto le mostra di nuovo.")}</div>`; return; }
   if (!list.length) {
     box.innerHTML = `<div class="empty">${info.trading ? t("Nessuna posizione aperta.") : t("Sola lettura: collega un'API key per vedere posizioni e ordini.")}</div>`;
     return;
@@ -4576,8 +4605,9 @@ async function fetchOpenOrders(fresh = false) {
 async function loadOrders(fresh = false) {
   const box = $("#btab-orders");
   if (!info.trading) { box.innerHTML = `<div class="empty">${t("Sola lettura.")}</div>`; fetchOpenOrders(); return; }
-  const orders = await fetchOpenOrders(fresh).catch((e) => { box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return null; });
-  if (!orders) return;
+  const all = await fetchOpenOrders(fresh).catch((e) => { box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return null; });
+  if (!all) return;
+  const orders = posHidden ? all.filter((o) => !o.reduce_only) : all; // a position's SL, TP… go with it
   if (!orders.length) { box.innerHTML = `<div class="empty">${t("Nessun ordine aperto sui mercati in uso.")}</div>`; return; }
   box.innerHTML = `<table class="table"><thead><tr><th>${t("Mercato")}</th><th>${t("Tipo")}</th><th>${t("Lato")}</th><th class="r">${t("Prezzo")}</th><th class="r">Trigger</th><th class="r">${t("Size residua")}</th><th>Reduce only</th><th></th></tr></thead><tbody>${
     orders.map((o) => {
@@ -4622,7 +4652,7 @@ async function loadFundingPaid(more = false) {
   const cent = (x) => Math.abs(x[1] || 0) >= 0.01, chip = ([sym, v]) => `<span>${esc(sym)} <b class="${cls(v)}">${fsigned(v)}</b></span>`;
   const several = Object.entries(per).filter(cent).sort((x, y) => x[1] - y[1]);
   // each open position's own total, which Lighter sends with it: the payments listed may not go back that far
-  const open = (account ? account.positions : []).map((p) => [p.symbol, p.funding]).filter(cent);
+  const open = shown().map((p) => [p.symbol, p.funding]).filter(cent);
   box.innerHTML = `<div class="btab-bar"><span class="muted">${rows.length === 1 ? t("1 pagamento dal {t}", { t: since }) : t("{n} pagamenti dal {t}", { n: rows.length, t: since })} · ${t("totale")} <b class="${cls(total)}">${fsigned(total)}</b></span>${
       several.length > 1 ? `<span class="fund-per">${several.map(chip).join("")}</span>` : ""}
     ${open.length ? `<span class="fund-per open"><span class="muted">${t("Da quando è aperta")}</span>${open.map(chip).join("")}</span>` : ""}</div>
@@ -7977,6 +8007,7 @@ async function init() {
   wireTrail();
   wirePosPress();
   applyTheme(load("theme", "ghiaccio")); // first visit: Ice (Ghiaccio)
+  $("#eyeBtn").onclick = toggleEye;
   $("#themeBtn").onclick = (e) => { e.stopPropagation(); $("#langMenu").classList.add("hidden"); $("#themeMenu").classList.toggle("hidden"); fitInView($("#themeMenu")); };
   $("#themeMenu").onclick = (e) => {
     e.stopPropagation();
