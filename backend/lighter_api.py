@@ -344,12 +344,14 @@ class LighterAPI:
 
     async def fundings(self, market_id, hours):
         """Hourly funding of a market, oldest first: unix seconds and % per hour, positive when longs pay."""
-        now = int(time.time())
-        data = await self._get("/api/v1/fundings", {"market_id": market_id, "resolution": "1h",
-                                                    "start_timestamp": now - hours * 3600, "end_timestamp": now,
-                                                    "count_back": 0})
-        return [{"t": f["timestamp"], "rate": float(f["rate"]) * (1 if f["direction"] == "long" else -1)}
-                for f in data.get("fundings", [])]
+        now, step = int(time.time()), 720 * 3600  # Lighter returns at most 750 hours at a time
+        starts = range(now - hours * 3600, now, step) if hours > 744 else [now - hours * 3600]
+        pages = await asyncio.gather(*(self._get("/api/v1/fundings", {
+            "market_id": market_id, "resolution": "1h", "start_timestamp": s,
+            "end_timestamp": min(s + step + 4 * 3600, now) if hours > 744 else now, "count_back": 0}) for s in starts))
+        rates = {f["timestamp"]: float(f["rate"]) * (1 if f["direction"] == "long" else -1)
+                 for p in pages for f in p.get("fundings", [])}  # the pages overlap: an hour on an edge can be left out
+        return [{"t": t, "rate": rates[t]} for t in sorted(rates)]
 
     async def account(self):
         if self.account_index is None:

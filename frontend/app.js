@@ -1767,7 +1767,7 @@ async function loadFundingHistory() {
       layout: { background: { color: "transparent" }, fontSize: 10.5, fontFamily: "JetBrains Mono, monospace" },
       rightPriceScale: { scaleMargins: { top: 0.1, bottom: 0.1 } },
       leftPriceScale: { visible: true, scaleMargins: { top: 0.1, bottom: 0.1 } },
-      timeScale: { timeVisible: true, secondsVisible: false },
+      timeScale: { timeVisible: true, secondsVisible: false, minBarSpacing: 0.05 }, // three months of hours fit too
       // no line following the pointer up and down: the dots sit on both curves and the box reads them out
       crosshair: { mode: 0, vertLine: { style: 2 }, horzLine: { visible: false, labelVisible: false } },
       handleScroll: false, handleScale: false,

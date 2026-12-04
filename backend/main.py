@@ -444,7 +444,7 @@ async def funding_recent():
 
 @app.get("/api/funding")
 async def funding(market_id: int, days: int = 7):
-    days = max(1, min(days, 31))  # Lighter returns at most 750 hourly points
+    days = max(1, min(days, 90))
     hit = _funding_cache.get((market_id, days))
     if hit and time.time() - hit[0] < 300:
         return hit[1]
