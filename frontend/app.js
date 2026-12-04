@@ -4602,8 +4602,13 @@ async function loadTrades() {
 async function loadFundingPaid() {
   const box = $("#btab-funding");
   if (!info.trading) { box.innerHTML = `<div class="empty">${t("Sola lettura.")}</div>`; return; }
-  const rows = await api("/funding_history").catch((e) => { box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return null; });
-  if (!rows) return;
+  const all = await api("/funding_history").catch((e) => { box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return null; });
+  if (!all) return;
+  // a market that hasn't paid or received a cent in all is left out
+  const moved = {};
+  for (const r of all) moved[r.symbol] = (moved[r.symbol] || 0) + Math.abs(r.change);
+  const rows = all.filter((r) => moved[r.symbol] >= 0.01);
+  if (all.length && !rows.length) { box.innerHTML = `<div class="empty">${t("Meno di un centesimo di funding finora.")}</div>`; return; }
   if (!rows.length) { box.innerHTML = `<div class="empty">${t("Nessun pagamento di funding: arriva ogni ora sulle posizioni aperte.")}</div>`; return; }
   const time = (ts) => new Date(ts).toLocaleString(LOCALE, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   const per = {};
@@ -4611,7 +4616,7 @@ async function loadFundingPaid() {
   const total = rows.reduce((s, r) => s + r.change, 0);
   const since = time(rows[rows.length - 1].ts);
   box.innerHTML = `<div class="btab-bar"><span class="muted">${rows.length === 1 ? t("1 pagamento dal {t}", { t: since }) : t("{n} pagamenti dal {t}", { n: rows.length, t: since })} · ${t("totale")} <b class="${cls(total)}">${fsigned(total)}</b></span>
-    <span class="fund-per">${Object.entries(per).sort((a, b) => a[1] - b[1]).map(([sym, v]) => `<span>${esc(sym)} <b class="${cls(v)}">${fsigned(v)}</b></span>`).join("")}</span></div>
+    <span class="fund-per">${Object.entries(per).filter((x) => Math.abs(x[1]) >= 0.01).sort((a, b) => a[1] - b[1]).map(([sym, v]) => `<span>${esc(sym)} <b class="${cls(v)}">${fsigned(v)}</b></span>`).join("")}</span></div>
     <table class="table"><thead><tr><th>${t("Ora")}</th><th>${t("Mercato")}</th><th>${t("Lato")}</th><th class="r">Size</th><th class="r" title="${t("Tasso dell'ora: positivo quando i long pagano gli short")}">${t("Tasso")}</th><th class="r">${t("Pagato / ricevuto")}</th></tr></thead><tbody>${
     rows.map((r) => {
       const m = byId[r.market_id];
