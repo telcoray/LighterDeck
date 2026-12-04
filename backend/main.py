@@ -508,11 +508,11 @@ async def orderbook(market_id: int):
 
 
 @app.get("/api/funding_history")
-async def funding_history():
-    """The account's latest funding payments (the Funding history tab)."""
+async def funding_history(cursor: str = ""):
+    """The account's funding payments, 100 at a time (the Funding history tab)."""
     _need_key()
     try:
-        return await api.funding_history()
+        return await api.funding_page(cursor)
     except RuntimeError as e:
         raise HTTPException(502, str(e))
 

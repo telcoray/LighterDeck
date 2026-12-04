@@ -300,7 +300,7 @@ export async function run(...names) {
       const trades = await api("/trades");
       check("trades read, with realized PnL", Array.isArray(trades) && trades.every((x) => "pnl" in x), trades[0]);
       note(`${trades.length} fills listed`);
-      const rows = await api("/funding_history");
+      const { rows } = await api("/funding_history");
       check("funding history read", Array.isArray(rows), rows);
       const row = rows.find((x) => x.size && x.rate && x.change && byId[x.market_id] && px(x.market_id));
       if (!row) return note("no funding payment on this account yet");

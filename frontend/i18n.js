@@ -1183,6 +1183,7 @@ const EN = {
   "API key #{n} collegata al conto #{a}": "API key #{n} connected to account #{a}",
   "Chiuso il {f}% della posizione": "Closed {f}% of the position",
   "Annullati tutti gli ordini aperti": "All open orders cancelled",
+  "Carica i 100 precedenti": "Load the previous 100",
   "Meno di un centesimo di funding finora.": "Less than a cent of funding so far.",
   "Eseguito in {n} ms": "Filled in {n} ms",
   "I tuoi ordini market": "Your market orders",

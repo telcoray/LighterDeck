@@ -495,9 +495,17 @@ class LighterAPI:
 
     async def funding_history(self, limit=100):
         """The account's latest funding payments, newest first (one row per market and hour)."""
-        data = await self._get("/api/v1/positionFunding", {"account_index": self.account_index, "limit": limit},
-                               headers={"authorization": await self._auth_token()})
-        return [funding_row(f, self.markets.get(f["market_id"])) for f in data.get("position_fundings", [])]
+        return (await self.funding_page(limit=limit))["rows"]
+
+    async def funding_page(self, cursor=None, limit=100):
+        """One page of them, and the cursor of the older one (None at the end)."""
+        params = {"account_index": self.account_index, "limit": limit}
+        if cursor:
+            params["cursor"] = cursor
+        data = await self._get("/api/v1/positionFunding", params, headers={"authorization": await self._auth_token()})
+        rows = data.get("position_fundings", [])
+        return {"rows": [funding_row(f, self.markets.get(f["market_id"])) for f in rows],
+                "next": data.get("next_cursor") or None if len(rows) == limit else None}
 
     async def daily_pnl(self):
         """PnL since 00:00 UTC, closed trades and open positions together (fees and funding included).

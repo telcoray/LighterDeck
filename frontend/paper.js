@@ -1037,7 +1037,10 @@ const Paper = (() => {
     if (p === "/leverage" && method === "POST") return run(() => setLeverage(+qs.get("market_id"), +qs.get("leverage"), qs.get("cross") !== "false"));
     if (p === "/open_orders") return run(() => S.orders.map(({ sl, tp, trail, post_only, ts, ...o }) => ({ ...o, symbol: byId[o.market_id] ? byId[o.market_id].symbol : String(o.market_id),
       remaining: o.remaining || Math.abs((S.positions[o.market_id] || {}).size || 0) })));
-    if (p === "/funding_history") return run(() => (S.fundings || []).slice(0, 100));
+    if (p === "/funding_history") return run(() => {
+      const all = S.fundings || [], from = +qs.get("cursor") || 0;
+      return { rows: all.slice(from, from + 100), next: all.length > from + 100 ? String(from + 100) : null };
+    });
     if (p === "/account_stats") return run(() => paperStats(Math.max(1, Math.min(365, +qs.get("days") || 30))));
     if (p === "/account_markets") return run(() => AccountStats.markets(S.trades, S.fundings || [], now() - Math.max(1, Math.min(365, +qs.get("days") || 30)) * 86400000));
     if (p === "/fills") return run(() => S.trades.filter((x) => x.ts >= +qs.get("start") * 1000 && x.ts < +qs.get("end") * 1000));

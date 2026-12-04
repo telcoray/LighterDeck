@@ -4599,16 +4599,20 @@ async function loadTrades() {
 }
 
 // what the positions paid (−) or received (+) at each hourly funding: a total per market on top, then the payments
-async function loadFundingPaid() {
+let fundPaid = { rows: [], next: null }; // 100 payments, and 100 more at each click on the button under them
+async function loadFundingPaid(more = false) {
   const box = $("#btab-funding");
   if (!info.trading) { box.innerHTML = `<div class="empty">${t("Sola lettura.")}</div>`; return; }
-  const all = await api("/funding_history").catch((e) => { box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return null; });
-  if (!all) return;
+  const page = await api("/funding_history" + (more ? `?cursor=${encodeURIComponent(fundPaid.next)}` : ""))
+    .catch((e) => { if (more) toast(e.message, true); else box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return null; });
+  if (!page) return;
+  fundPaid = { rows: more ? [...fundPaid.rows, ...page.rows] : page.rows, next: page.next };
+  const all = fundPaid.rows, older = page.next ? `<button type="button" class="ghost btab-more" data-fund-more>${t("Carica i 100 precedenti")}</button>` : "";
   // a market that hasn't paid or received a cent in all is left out
   const moved = {};
   for (const r of all) moved[r.symbol] = (moved[r.symbol] || 0) + Math.abs(r.change);
   const rows = all.filter((r) => moved[r.symbol] >= 0.01);
-  if (all.length && !rows.length) { box.innerHTML = `<div class="empty">${t("Meno di un centesimo di funding finora.")}</div>`; return; }
+  if (all.length && !rows.length) { box.innerHTML = `<div class="empty">${t("Meno di un centesimo di funding finora.")}</div>${older}`; return; }
   if (!rows.length) { box.innerHTML = `<div class="empty">${t("Nessun pagamento di funding: arriva ogni ora sulle posizioni aperte.")}</div>`; return; }
   const time = (ts) => new Date(ts).toLocaleString(LOCALE, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   const per = {};
@@ -4623,7 +4627,7 @@ async function loadFundingPaid() {
       return `<tr><td>${time(r.ts)}${r.hours > 1 ? ` <span class="fills">× ${r.hours}h</span>` : ""}</td><td class="mk">${gotoBtn(r.symbol)}</td>
         <td class="${r.side === "long" ? "up" : "down"}">${r.side === "long" ? "Long" : "Short"}</td><td class="r">${m ? fsize(r.size, m) : r.size}</td>
         <td class="r">${fpctf(r.rate)}</td><td class="r ${cls(r.change)}">${fsigned(r.change)}</td></tr>`;
-    }).join("")}</tbody></table>`;
+    }).join("")}</tbody></table>${older}`;
 }
 
 // a market's name in the bottom tables: a click brings up its chart, the one already showing it if any
@@ -6940,6 +6944,13 @@ function wireTrail() {
   $("#btab-positions").addEventListener("click", (e) => {
     const b = e.target.closest("[data-trail]");
     if (b) { e.stopPropagation(); if (autoBlocked()) return openAutoPitch(b, "trail"); openTrailPop(+b.dataset.trail, b); }
+  });
+  $("#btab-funding").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-fund-more]");
+    if (!b) return;
+    b.disabled = true;
+    await loadFundingPaid(true);
+    b.disabled = false; // still there only if the request failed
   });
   $("#trailPopClose").onclick = $("#trailPopCancel").onclick = closeTrailPop;
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeTrailPop(); });
