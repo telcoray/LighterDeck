@@ -804,3 +804,4 @@ Object.assign(DICTS.ko, { "Less than a cent of funding so far.": "지금까지 �
 Object.assign(DICTS.ko, { "Load the previous 100": "이전 100건 불러오기" });
 Object.assign(DICTS.ko, { "Since opened": "포지션을 연 이후" });
 Object.assign(DICTS.ko, { "Hide all open positions": "열린 포지션 숨기기", "Show all open positions": "열린 포지션 보기" });
+Object.assign(DICTS.ko, { "Position PnL": "포지션 손익" });

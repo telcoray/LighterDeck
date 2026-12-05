@@ -990,8 +990,16 @@ class Panel {
     const add = (o) => { const l = this.series.createPriceLine({ lineWidth: 1, lineStyle: 0, ...o, title: lineTitle(o.title) }); this.lines.push(l); return l; };
     const pos = shown().find((p) => p.market_id === m.id);
     const s = pos && stops[m.id];
-    this.posPrice = pos && chartEls.position ? pos.entry : null;
-    if (pos && chartEls.position) add({ price: pos.entry, color: cssVar("--blue"), lineStyle: 2, title: `${pos.size > 0 ? "LONG" : "SHORT"} ${fsize(pos.size, m)}` });
+    this.posPrice = pos && (chartEls.position || chartEls.pnl) ? pos.entry : null;
+    const side = pos && `${pos.size > 0 ? "LONG" : "SHORT"} ${fsize(pos.size, m)}`;
+    if (pos && chartEls.pnl) {
+      // the position's PnL on its entry line, in its colour, always written (it is the point of the line)
+      const margin = pos.leverage ? (Math.abs(pos.size) * pos.entry) / pos.leverage : 0;
+      const pnl = `PnL ${fsigned(pos.upnl)}${margin ? ` (${fpct((pos.upnl / margin) * 100)})` : ""}`;
+      const l = this.series.createPriceLine({ price: pos.entry, color: pos.upnl >= 0 ? C.green : C.red, lineWidth: 1, lineStyle: 2,
+        title: chartEls.position && chartEls.labels ? `${side} · ${pnl}` : pnl });
+      this.lines.push(l);
+    } else if (pos && chartEls.position) add({ price: pos.entry, color: cssVar("--blue"), lineStyle: 2, title: side });
     if (pos && pos.liq && chartEls.liq) add({ price: pos.liq, color: C.red, lineStyle: 1, title: "LIQ" });
     if (chartEls.orders) {
       const tick = 10 ** -decimals(m);
@@ -1347,10 +1355,10 @@ function savePanels() { store("panels", panelCfg); }
 // chart doesn't move. "Text on graph lines" in Elements brings it back.
 const lineTitle = (title) => (chartEls.labels ? title || "" : "");
 const CHART_ELEMENTS = [
-  ["labels", "Testo sulle linee del grafico"], ["orders", "Linee ordini"], ["stop", "Stop gestito"], ["position", "Linea posizione"],
+  ["labels", "Testo sulle linee del grafico"], ["orders", "Linee ordini"], ["stop", "Stop gestito"], ["position", "Linea posizione"], ["pnl", "PnL della posizione"],
   ["liq", "Prezzo di liquidazione"], ["mark", "Linea prezzo mark"], ["events", "Eventi macro"], ["fills", "I tuoi fill"], ["alerts", "Alert di prezzo"], ["zscore", "Z-score degli spread"], ["evbox", "Breakout degli event trade"], ["preview", "Anteprima ticket"],
 ];
-let chartEls = { labels: false, orders: false, stop: false, position: false, liq: true, mark: false, events: true, fills: true, alerts: true, zscore: true, evbox: true, preview: false, ...load("chartEls", {}) };
+let chartEls = { labels: false, orders: false, stop: false, position: false, pnl: true, liq: true, mark: false, events: true, fills: true, alerts: true, zscore: true, evbox: true, preview: false, ...load("chartEls", {}) };
 let openOrders = {}; // market id -> open orders on Lighter, shared by the chart lines and the Orders tab
 const fade = (c) => (/^#[0-9a-f]{6}$/i.test(c) ? c + "b0" : c); // hex colour at ~70% for provisional lines
 // a trigger order that isn't reduce-only opens a position: it is no SL or TP

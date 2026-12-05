@@ -804,3 +804,4 @@ Object.assign(DICTS.zh, { "Less than a cent of funding so far.": "目前资金�
 Object.assign(DICTS.zh, { "Load the previous 100": "加载之前的 100 条" });
 Object.assign(DICTS.zh, { "Since opened": "自开仓以来" });
 Object.assign(DICTS.zh, { "Hide all open positions": "隐藏持仓", "Show all open positions": "显示持仓" });
+Object.assign(DICTS.zh, { "Position PnL": "持仓盈亏" });
