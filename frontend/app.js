@@ -1468,7 +1468,9 @@ const orderKind = (o) => (workingOf(o) ? workingOf(o).kind.toUpperCase() : /twap
 
 function renderChartEls() {
   $("#elMenu").innerHTML = `<div class="caps muted">${t("Elementi del grafico")}</div>` +
-    CHART_ELEMENTS.map(([k, name]) => `<button data-el="${k}" class="${chartEls[k] ? "on" : ""}"><span>${t(name)}</span><i>✓</i></button>`).join("") +
+    // in alphabetical order in the page's language
+    CHART_ELEMENTS.map(([k, name]) => [k, t(name)]).sort((x, y) => x[1].localeCompare(y[1], LOCALE))
+      .map(([k, name]) => `<button data-el="${k}" class="${chartEls[k] ? "on" : ""}"><span>${name}</span><i>✓</i></button>`).join("") +
     (info.trading ? "" : `<p class="hint">${t("Ordini e stop gestito compaiono con un'API key collegata.")}</p>`);
 }
 
