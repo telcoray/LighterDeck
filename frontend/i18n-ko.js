@@ -805,3 +805,4 @@ Object.assign(DICTS.ko, { "Load the previous 100": "이전 100건 불러오기" 
 Object.assign(DICTS.ko, { "Since opened": "포지션을 연 이후" });
 Object.assign(DICTS.ko, { "Hide all open positions": "열린 포지션 숨기기", "Show all open positions": "열린 포지션 보기" });
 Object.assign(DICTS.ko, { "Position PnL": "포지션 손익" });
+Object.assign(DICTS.ko, { "Position on the chart": "차트 위 포지션", "Close the whole position": "포지션 전체 청산", "Drag it to the price, or click": "가격으로 끌거나 클릭하세요" });

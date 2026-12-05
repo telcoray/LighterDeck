@@ -836,7 +836,6 @@ const EN = {
   "Linea posizione": "Position line",
   "Prezzo di liquidazione": "Liquidation price",
   "Linea prezzo mark": "Mark price line",
-  "PnL della posizione": "Position PnL",
   "Regole che lavorano sulle tue posizioni al posto tuo: spostano lo stop, chiudono a scaglioni, entrano su un evento, inseguono il prezzo. Le imposti dal ticket e dal calendario; qui le vedi tutte e le gestisci.": "Rules that work on your positions for you: they move the stop, close in steps, enter on an event, chase the price. You set them from the ticket and the calendar; here you see them all and manage them.",
   "Le tue automazioni": "Your automations",
   "Cosa puoi automatizzare": "What you can automate",
@@ -1193,6 +1192,9 @@ const EN = {
   "compare dopo il primo ordine market con la chiave in questo browser": "shows after your first market order with the key in this browser",
   "Nascondi tutte le posizioni aperte": "Hide all open positions",
   "Mostra tutte le posizioni aperte": "Show all open positions",
+  "Posizione sul grafico": "Position on the chart",
+  "Chiudi tutta la posizione": "Close the whole position",
+  "Trascina sul prezzo, o clicca": "Drag it to the price, or click",
 };
 
 // the text in the current language, or undefined when the dictionaries don't have it

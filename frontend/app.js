@@ -281,6 +281,14 @@ class BreakoutPrimitive {
   }
 }
 
+// keeps the position's tag (Panel.placeTag) at its price: LightweightCharts calls updateAllViews on every repaint,
+// scroll, zoom and price-scale change included
+class TagPrimitive {
+  constructor(panel) { this.panel = panel; }
+  updateAllViews() { this.panel.placeTag(); }
+  paneViews() { return []; }
+}
+
 class Panel {
   constructor(idx) {
     this.idx = idx;
@@ -344,6 +352,11 @@ class Panel {
     this.boxes = [];
     this.breakout = new BreakoutPrimitive(this);
     this.series.attachPrimitive(this.breakout);
+    this.tag = document.createElement("div");
+    this.tag.className = "pos-tag hidden";
+    this.el.append(this.tag);
+    this.series.attachPrimitive(new TagPrimitive(this));
+    this.wireTag();
     this.wireDrag();
     this.wirePriceZoom();
     this.wireOrderMenu();
@@ -623,6 +636,76 @@ class Panel {
     this.viewFor = view;
     ts.applyOptions({ rightOffset: gap });
     if (atEdge) ts.scrollToPosition(gap, false);
+  }
+
+  // ---------- the open position's tag, on its entry line at the left: close, side, size and PnL, and TP / SL handles
+  // (as TradingView shows a trade). A handle is dragged to a price, or clicked, to open the TP / SL window there.
+  renderTag(pos, m) {
+    this.tagPos = pos || null;
+    if (!pos) { this.tag.classList.add("hidden"); return; }
+    const st = positionStops(pos), s = stops[pos.market_id];
+    const margin = pos.leverage ? (Math.abs(pos.size) * pos.entry) / pos.leverage : 0;
+    const long = pos.size > 0, grip = '<i class="pt-grip"></i>';
+    const tab = (k) => `<button type="button" class="pt-tab ${k}" data-psl="${pos.market_id}:${k}" title="${t("Trascina sul prezzo, o clicca")}">${grip}${k.toUpperCase()}</button>`;
+    const html = `<button type="button" class="pt-x" data-ck="close:${pos.market_id}" title="${t("Chiudi tutta la posizione")}" aria-label="${t("Chiudi tutta la posizione")}">×</button>`
+      + `<span class="pt-side ${long ? "long" : "short"}">${long ? "Long" : "Short"}</span>`
+      + `<span class="pt-box"><b>${fsize(pos.size, m)}</b><span class="${cls(pos.upnl)}">${fsigned(pos.upnl)}${margin ? ` · ${fpct((pos.upnl / margin) * 100)}` : ""}</span></span>`
+      + (st.tp ? "" : tab("tp")) + (st.sl || (s && s.stop) ? "" : tab("sl"));
+    if (this.tag.dataset.html !== html && !this.tagDrag) { this.tag.dataset.html = html; this.tag.innerHTML = html; markConfirm(); }
+    this.tag.classList.remove("hidden");
+    this.placeTag();
+  }
+  placeTag() {
+    if (!this.tagPos || this.tagDrag) return;
+    const y = this.series.priceToCoordinate(this.tagPos.entry), h = this.el.clientHeight;
+    const off = y === null || y < 10 || y > h - 40; // off the visible prices: out of the way
+    this.tag.classList.toggle("off", off);
+    if (!off) this.tag.style.top = y + "px";
+  }
+  wireTag() {
+    const tagEl = this.tag;
+    tagEl.addEventListener("pointerdown", (e) => {
+      e.stopPropagation(); // not a drag of the chart under it
+      const x = e.target.closest(".pt-x");
+      if (x) {
+        const mid = this.tagPos && this.tagPos.market_id;
+        if (!mid || !askConfirm(`close:${mid}`, t("Chiudi tutto"))) return;
+        api(`/close?market_id=${mid}&fraction=1`, { method: "POST" })
+          .then(() => toast(t("Chiusura {f}%: ordine accettato", { f: 100 }), "ok")).catch((err) => toast(err.message, true));
+        return;
+      }
+      const b = e.target.closest(".pt-tab");
+      if (!b || e.button !== 0) return;
+      e.preventDefault();
+      const k = b.classList.contains("tp") ? "tp" : "sl", y0 = e.clientY, top = this.el.getBoundingClientRect().top;
+      let moved = false, price = null, line = null;
+      this.tagDrag = true;
+      b.setPointerCapture(e.pointerId);
+      const move = (ev) => {
+        if (!moved && Math.abs(ev.clientY - y0) < 4) return;
+        moved = true;
+        price = this.series.coordinateToPrice(ev.clientY - top);
+        if (price === null) return;
+        b.style.transform = `translateY(${ev.clientY - y0}px)`;
+        const o = { price, color: k === "tp" ? C.green : C.red, lineWidth: 1, lineStyle: 2, title: k.toUpperCase() };
+        if (line) line.applyOptions(o); else line = this.series.createPriceLine(o);
+      };
+      const up = () => {
+        b.removeEventListener("pointermove", move);
+        b.removeEventListener("pointerup", up);
+        b.removeEventListener("pointercancel", up);
+        this.tagDrag = false;
+        if (line) this.series.removePriceLine(line);
+        // the window opens next to where the handle was let go, with the price it was dragged to
+        openSltpPop(b);
+        b.style.transform = "";
+        if (moved && price) { $("#sltpPrice").value = +price.toFixed(decimals(this.market)); sltpFromPrice(); }
+        this.placeTag();
+      };
+      b.addEventListener("pointermove", move);
+      b.addEventListener("pointerup", up);
+      b.addEventListener("pointercancel", up);
+    });
   }
 
   // A line's label (LONG 0.5, SL, TP, LIMIT…) is drawn at the right edge, over the latest candles. When one
@@ -985,6 +1068,7 @@ class Panel {
     this.stopLine = this.markLine = null;
     this.trailPrices = []; // the managed stop's own lines (stop, "trailing from here", BE), for the right-click menu
     const m = this.market;
+    if (this.pair || !m) this.renderTag(null);
     if (this.pair) return this.drawPairLines();
     if (!m) return;
     const add = (o) => { const l = this.series.createPriceLine({ lineWidth: 1, lineStyle: 0, ...o, title: lineTitle(o.title) }); this.lines.push(l); return l; };
@@ -992,13 +1076,10 @@ class Panel {
     const s = pos && stops[m.id];
     this.posPrice = pos && (chartEls.position || chartEls.pnl) ? pos.entry : null;
     const side = pos && `${pos.size > 0 ? "LONG" : "SHORT"} ${fsize(pos.size, m)}`;
+    this.renderTag(chartEls.pnl ? pos : null, m);
     if (pos && chartEls.pnl) {
-      // the position's PnL on its entry line, in its colour, always written (it is the point of the line)
-      const margin = pos.leverage ? (Math.abs(pos.size) * pos.entry) / pos.leverage : 0;
-      const pnl = `PnL ${fsigned(pos.upnl)}${margin ? ` (${fpct((pos.upnl / margin) * 100)})` : ""}`;
-      const l = this.series.createPriceLine({ price: pos.entry, color: pos.upnl >= 0 ? C.green : C.red, lineWidth: 1, lineStyle: 2,
-        title: chartEls.position && chartEls.labels ? `${side} · ${pnl}` : pnl });
-      this.lines.push(l);
+      // the entry line in the PnL's colour; the tag on its left says the rest
+      this.lines.push(this.series.createPriceLine({ price: pos.entry, color: pos.upnl >= 0 ? C.green : C.red, lineWidth: 1, lineStyle: 2, title: "" }));
     } else if (pos && chartEls.position) add({ price: pos.entry, color: cssVar("--blue"), lineStyle: 2, title: side });
     if (pos && pos.liq && chartEls.liq) add({ price: pos.liq, color: C.red, lineStyle: 1, title: "LIQ" });
     if (chartEls.orders) {
@@ -1355,7 +1436,7 @@ function savePanels() { store("panels", panelCfg); }
 // chart doesn't move. "Text on graph lines" in Elements brings it back.
 const lineTitle = (title) => (chartEls.labels ? title || "" : "");
 const CHART_ELEMENTS = [
-  ["labels", "Testo sulle linee del grafico"], ["orders", "Linee ordini"], ["stop", "Stop gestito"], ["position", "Linea posizione"], ["pnl", "PnL della posizione"],
+  ["labels", "Testo sulle linee del grafico"], ["orders", "Linee ordini"], ["stop", "Stop gestito"], ["position", "Linea posizione"], ["pnl", "Posizione sul grafico"],
   ["liq", "Prezzo di liquidazione"], ["mark", "Linea prezzo mark"], ["events", "Eventi macro"], ["fills", "I tuoi fill"], ["alerts", "Alert di prezzo"], ["zscore", "Z-score degli spread"], ["evbox", "Breakout degli event trade"], ["preview", "Anteprima ticket"],
 ];
 let chartEls = { labels: false, orders: false, stop: false, position: false, pnl: true, liq: true, mark: false, events: true, fills: true, alerts: true, zscore: true, evbox: true, preview: false, ...load("chartEls", {}) };

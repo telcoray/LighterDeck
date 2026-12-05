@@ -1930,3 +1930,19 @@ body.pos-hidden :is(#accPos, #accUsed, #accLev, #accRoom, #accUpnl, #tkPosition,
 body.pos-hidden :is(#accMgBar, #accMgTick, #accMgLegend) { visibility: hidden; }
 .pos-veil { padding: 10px 14px 12px; color: var(--muted); }
 #eyeBtn[data-off="true"] { color: var(--amber); }
+
+/* the open position's tag on the chart, at its entry price (Panel.renderTag) */
+.pos-tag { position: absolute; left: 10px; z-index: 4; display: flex; align-items: center; gap: 4px; transform: translateY(-50%); font-family: var(--mono); font-size: 11px; pointer-events: none; }
+.pos-tag.hidden, .pos-tag.off { display: none; }
+.pos-tag > * { pointer-events: auto; }
+.pos-tag .pt-x { width: 20px; height: 20px; display: grid; place-items: center; border: 1px solid var(--line-3); border-radius: 50%; background: var(--bg); color: var(--text-2); font-size: 13px; line-height: 1; }
+.pos-tag .pt-x:hover { color: var(--red); border-color: var(--red); }
+.pos-tag .pt-x.confirming { width: auto; padding: 0 8px; border-radius: 10px; color: var(--red); border-color: var(--red); font-family: var(--ui); font-size: 10.5px; }
+.pos-tag .pt-side { height: 20px; display: inline-flex; align-items: center; padding: 0 9px; border-radius: 10px; font-family: var(--ui); font-weight: 600; color: var(--green-ink); }
+.pos-tag .pt-side.long { background: var(--green); } .pos-tag .pt-side.short { background: var(--red); color: #fff; }
+.pos-tag .pt-box { height: 22px; display: inline-flex; align-items: center; gap: 8px; padding: 0 9px; border: 1px solid var(--line-3); border-radius: 5px; background: var(--bg); color: var(--text); }
+.pos-tag .pt-box .up { color: var(--green); } .pos-tag .pt-box .down { color: var(--red); }
+.pos-tag .pt-tab { position: absolute; left: 50px; display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 7px 0 4px; border: 1px solid var(--line-3); border-radius: 4px; background: var(--bg); color: var(--text-2); font-size: 10px; cursor: ns-resize; touch-action: none; }
+.pos-tag .pt-tab.tp { bottom: calc(100% + 5px); } .pos-tag .pt-tab.sl { top: calc(100% + 5px); }
+.pos-tag .pt-tab.tp:hover { color: var(--green); border-color: var(--green); } .pos-tag .pt-tab.sl:hover { color: var(--red); border-color: var(--red); }
+.pos-tag .pt-grip { width: 5px; height: 9px; background: radial-gradient(currentColor 1px, transparent 1.2px) 0 0 / 3px 3px; opacity: .7; }
