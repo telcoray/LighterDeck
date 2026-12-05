@@ -1195,6 +1195,7 @@ const EN = {
   "Posizione sul grafico": "Position on the chart",
   "Chiudi tutta la posizione": "Close the whole position",
   "Trascina sul prezzo, o clicca": "Drag it to the price, or click",
+  "{kind} a {price}: si attiverebbe subito, il prezzo è già oltre.": "{kind} at {price}: it would trigger at once, the price is already past it.",
 };
 
 // the text in the current language, or undefined when the dictionaries don't have it

@@ -695,17 +695,35 @@ class Panel {
         b.removeEventListener("pointerup", up);
         b.removeEventListener("pointercancel", up);
         this.tagDrag = false;
-        if (line) this.series.removePriceLine(line);
-        // the window opens next to where the handle was let go, with the price it was dragged to
-        openSltpPop(b);
         b.style.transform = "";
-        if (moved && price) { $("#sltpPrice").value = +price.toFixed(decimals(this.market)); sltpFromPrice(); }
         this.placeTag();
+        // dragged: the TP / SL goes there at once; clicked: the window, to choose with presets
+        if (!moved || !price) { if (line) this.series.removePriceLine(line); return openSltpPop(b); }
+        this.dropSltp(k, price).finally(() => line && this.series.removePriceLine(line));
       };
       b.addEventListener("pointermove", move);
       b.addEventListener("pointerup", up);
       b.addEventListener("pointercancel", up);
     });
+  }
+
+  // a TP / SL handle let go at a price: the order is placed there for the whole position, at market or limit as
+  // last chosen in the TP / SL window; one that would trigger at once is refused
+  async dropSltp(k, raw) {
+    const p = this.tagPos, m = p && byId[p.market_id];
+    if (!p || !m) return;
+    const price = +raw.toFixed(decimals(m)), long = p.size > 0;
+    const mark = prices[p.market_id] ? prices[p.market_id].mark : p.entry;
+    if (k === "tp" ? (long ? price <= mark : price >= mark) : (long ? price >= mark : price <= mark))
+      return toast(t("{kind} a {price}: si attiverebbe subito, il prezzo è già oltre.", { kind: k.toUpperCase(), price: fp(price, m) }), true);
+    const lim = sltpExecPref[k] === "limit";
+    try {
+      await api("/position_sltp", { method: "POST", body: JSON.stringify({ market_id: p.market_id, kind: k, price, order_index: null, limit_price: lim ? price : null, replace: false }) });
+      toast(t("{kind} a {price}", { kind: k.toUpperCase(), price: fp(price, m) }));
+      await fetchOpenOrders(true).catch(() => {});
+      renderPositions();
+      this.drawLines();
+    } catch (err) { toast(err.message, true); }
   }
 
   // A line's label (LONG 0.5, SL, TP, LIMIT…) is drawn at the right edge, over the latest candles. When one
