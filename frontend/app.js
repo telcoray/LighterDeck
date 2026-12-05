@@ -6456,8 +6456,11 @@ function wire() {
     if (b) { fundView.days = +b.dataset.d; loadFundingHistory(); }
   };
   document.addEventListener("click", () => fundView.open && toggleFunding(false));
+  // a dot on Elements until it is first opened: a first visit finds it
+  $("#elBtn").classList.toggle("new", !load("elSeen", false));
   $("#elBtn").onclick = (e) => {
     e.stopPropagation();
+    if ($("#elBtn").classList.contains("new")) { $("#elBtn").classList.remove("new"); store("elSeen", true); }
     const menu = $("#elMenu");
     menu.classList.toggle("hidden");
     if (!menu.classList.contains("hidden")) { renderChartEls(); fitInView(menu); }
