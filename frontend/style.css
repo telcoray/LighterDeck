@@ -1947,7 +1947,6 @@ body.pos-hidden :is(#accMgBar, #accMgTick, #accMgLegend) { visibility: hidden; }
 .pos-tag .pt-tab.tp:hover { color: var(--green); border-color: var(--green); } .pos-tag .pt-tab.sl:hover { color: var(--red); border-color: var(--red); }
 .pos-tag .pt-grip { width: 5px; height: 9px; background: radial-gradient(currentColor 1px, transparent 1.2px) 0 0 / 3px 3px; opacity: .7; }
 
-/* Elements reads as a button in every theme: a border and the theme's brighter text; a dot until first opened */
-#elBtn { position: relative; border: 1px solid var(--line-3); color: var(--text-2); }
-#elBtn:hover, #elBtn.active { color: var(--text); }
+/* a dot on Elements until it is first opened */
+#elBtn { position: relative; }
 #elBtn.new::after { content: ""; position: absolute; top: -3px; right: -3px; width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 2px var(--bg); }
