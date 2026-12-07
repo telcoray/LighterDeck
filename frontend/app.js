@@ -790,7 +790,7 @@ class Panel {
   // mean and ±2 standard deviations of the last Z_LEN closes, at every bar
   drawZ() {
     this.clearZ();
-    if (!this.pair || !chartEls.zscore) return;
+    if (!this.pair || !chartEls.zscore || !this.adv()) return; // Advanced only, with its z-score pane
     const d = this.pairDec || 6, muted = cssVar("--muted");
     const line = (style, title) => this.chart.addSeries(LightweightCharts.LineSeries, { color: muted, lineWidth: 1, lineStyle: style, title, priceLineVisible: false,
       lastValueVisible: false, crosshairMarkerVisible: false, priceFormat: { type: "price", precision: d, minMove: 1 / 10 ** d } });
@@ -1622,7 +1622,7 @@ function setChartMode(mode) {
   store("chartMode", chartMode);
   drawTool = null;
   renderChartMode();
-  panels.forEach((p) => { p.drawings.cancel(true); p.drawIndicators(); p.renderLegend(); });
+  panels.forEach((p) => { p.drawings.cancel(true); p.drawZ(); p.drawIndicators(); p.renderLegend(); });
 }
 
 function renderChartMode() {
@@ -1695,6 +1695,7 @@ function wireIndMenu() {
     savePanels();
     p.drawings.cancel(true);
     p.drawings.update();
+    p.drawZ();
     p.drawIndicators();
     p.renderLegend();
   });
