@@ -469,8 +469,11 @@ class Panel {
       `<span>L<em class="${c}">${fp(b.low, m)}</em></span><span>C<em class="${c}">${fp(b.close, m)}</em></span>` +
       `<em class="${c}">${ch >= 0 ? "+" : ""}${fp(ch, m).replace("—", "0")} (${fpct(pct)})</em>` +
       (pair && this.z !== undefined && this.z !== null ? `<span class="zval" title="${t("Distanza dalla media delle ultime {n} candele, in deviazioni standard", { n: Z_LEN })}">z <b class="${Math.abs(this.z) >= 2 ? "hot" : ""}">${this.z >= 0 ? "+" : "−"}${Math.abs(this.z).toFixed(2)}</b></span>` : "") +
-      (pair && chartsAdvanced() ? this.pairStatsHtml() : "");
+      "";
   }
+
+  // Advanced on this chart: on for the page, and this chart ticked in the Indicators menu
+  adv() { return chartsAdvanced() && this.cfg.adv !== false; }
 
   // hedge ratio, correlation and half-life of the spread on this timeframe, next to z (Advanced)
   pairStatsHtml() {
@@ -478,9 +481,9 @@ class Panel {
     if (!st) return "";
     const [a, b] = this.pair, weak = Math.abs(st.rho) < PAIR_MIN_RHO;
     const hl = st.hl === null ? "∞" : rulerSpan(Math.round(st.hl * (TF_SECS[this.cfg.tf] || 60)));
-    return `<span class="zval" title="${t("Hedge ratio: quanto si muove {a} per l'1% di {b}, sulle ultime {n} candele. Per restare neutrale, ogni dollaro su {a} va contro {beta} dollari su {b}", { a: esc(a.symbol), b: esc(b.symbol), n: st.n, beta: st.beta.toFixed(2) })}">β <b>${st.beta.toFixed(2)}</b></span>` +
-      `<span class="zval" title="${t("Correlazione dei rendimenti, da −1 a 1: sotto 0,3 l'hedge ratio dice poco")}">ρ <b class="${weak ? "hot" : ""}">${st.rho.toFixed(2)}</b></span>` +
-      `<span class="zval" title="${t("Emivita: quanto ci mette il rapporto a tornare a metà strada verso la sua media; ∞ se non ci torna")}">${t("Emivita")} <b>${hl}</b></span>`;
+    return `<span class="pst" title="${t("Hedge ratio: quanto si muove {a} per l'1% di {b}, sulle ultime {n} candele. Per restare neutrale, ogni dollaro su {a} va contro {beta} dollari su {b}", { a: esc(a.symbol), b: esc(b.symbol), n: st.n, beta: st.beta.toFixed(2) })}">β <em>${st.beta.toFixed(2)}</em></span>` +
+      `<span class="pst" title="${t("Correlazione dei rendimenti, da −1 a 1: sotto 0,3 l'hedge ratio dice poco")}">ρ <em class="${weak ? "hot" : ""}">${st.rho.toFixed(2)}</em></span>` +
+      `<span class="pst" title="${t("Emivita: quanto ci mette il rapporto a tornare a metà strada verso la sua media; ∞ se non ci torna")}">${t("Emivita")} <em>${hl}</em></span>`;
   }
 
   // ---------- spread chart: candles of A / B, z-score bands ----------
@@ -906,7 +909,7 @@ class Panel {
   drawIndicators() {
     this.clearIndicators();
     const list = this.indList();
-    if (!chartsAdvanced() || !list.length || !this.data.size) { this.renderIndLegend(); return; }
+    if (!this.adv() || !list.length || !this.data.size) { this.renderIndLegend(); return; }
     const dec = this.pair ? this.pairDec || 6 : decimals(this.market);
     const fmt = (d) => ({ type: "price", precision: d, minMove: 1 / 10 ** d });
     let pane = 0;
@@ -969,10 +972,12 @@ class Panel {
     const box = $(".ind-leg", this.el);
     if (!box) return;
     const b = this.hover || this.last;
-    if (!this.inds || !this.inds.length || !b) { if (box.innerHTML) box.innerHTML = ""; return; }
+    // a spread's hedge ratio, correlation and half-life lead the line (Advanced), then the indicators
+    const stats = this.pair && this.adv() ? this.pairStatsHtml() : "";
+    if (!b || (!stats && !(this.inds && this.inds.length))) { if (box.innerHTML) box.innerHTML = ""; return; }
     const m = this.market || { price_decimals: this.pairDec || 6 };
     const v = (x, k) => { const n = x.at && x.at[k] ? x.at[k].get(b.time) : undefined; return n === undefined ? "—" : x.c.type === "rsi" ? n.toFixed(1) : x.c.type === "zs" ? n.toFixed(2) : fp(n, m); };
-    const html = this.inds.map((x) => {
+    const html = stats + (this.inds || []).map((x) => {
       const ks = x.c.type === "bb" ? [1, 0, 2] : x.c.type === "macd" ? [0, 1] : [0];
       return `<span><i style="background:${indColor(x.c)}"></i>${esc(indLabel(x.c))} <em>${ks.map((k) => v(x, k)).join(" ")}</em></span>`;
     }).join("");
@@ -1657,7 +1662,10 @@ function renderIndMenu() {
   }).join("");
   const full = indicators.length >= IND_MAX;
   const add = Object.entries(IND_TYPES).map(([k, ty]) => `<button data-add="${k}" ${full ? "disabled" : ""}><span>${esc(ty.name)}</span><small>${t(ty.overlay ? "sulle candele" : "pannello")}</small></button>`).join("");
-  $("#indMenu").innerHTML = `<div class="caps muted">${t("Indicatori")}</div>`
+  // which of the charts on screen are Advanced (indicators, drawings, a spread's z-score and stats)
+  const ticks = panels.length > 1 || panels.some((p) => p.cfg.adv === false) ? `<div class="caps muted">${t("Grafici avanzati")}</div><div class="ind-charts">` + panels.map((p, i) =>
+    `<label title="${t("Indicatori e disegni su questo grafico")}"><input type="checkbox" data-adv="${i}" ${p.cfg.adv !== false ? "checked" : ""}><b>${i + 1}</b> ${esc(p.cfg.symbol)}</label>`).join("") + `</div>` : "";
+  $("#indMenu").innerHTML = ticks + `<div class="caps muted">${t("Indicatori")}</div>`
     + (rows || `<p class="hint">${t("Nessun indicatore: aggiungine uno qui sotto. Valgono per tutti i grafici.")}</p>`)
     + `<div class="caps muted ind-add-h">${t("Aggiungi")}</div><div class="ind-add">${add}</div>`
     + (full ? `<p class="hint">${t("Al massimo {n} indicatori", { n: IND_MAX })}</p>` : "");
@@ -1678,6 +1686,18 @@ function wireIndMenu() {
     if (add) addIndicator(add.dataset.add);
     if (del) { indicators.splice(+del.dataset.del, 1); saveIndicators(); renderIndMenu(); }
   };
+  menu.addEventListener("change", (e) => {
+    const box = e.target.closest("input[data-adv]");
+    if (!box) return;
+    const p = panels[+box.dataset.adv];
+    if (!p) return;
+    if (box.checked) delete p.cfg.adv; else p.cfg.adv = false;
+    savePanels();
+    p.drawings.cancel(true);
+    p.drawings.update();
+    p.drawIndicators();
+    p.renderLegend();
+  });
   // a value takes effect when the field is left or Enter is pressed, kept inside its range
   menu.onchange = (e) => {
     const input = e.target.closest("input[data-k]"), row = input && input.closest("[data-i]");

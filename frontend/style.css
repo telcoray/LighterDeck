@@ -1996,3 +1996,10 @@ body:not(.charts-adv) :is(#indBtn, #indMenu, #drawBar) { display: none !importan
 .pair-w button:hover:not(:disabled) { color: var(--text); }
 .pair-w button.on { background: var(--raised); color: var(--text); border-color: var(--line-3); }
 .pair-w button:disabled { opacity: .45; cursor: default; }
+/* a spread's β, ρ and half-life lead its indicator line; their titles explain them */
+.ind-leg .pst { pointer-events: auto; cursor: help; }
+.ind-leg .pst em.hot { color: var(--amber); }
+/* the Indicators menu: which charts on screen are Advanced */
+.ind-charts { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 4px 2px 10px; margin-bottom: 6px; border-bottom: 1px solid var(--line); }
+.ind-charts label { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-2); cursor: pointer; white-space: nowrap; }
+.ind-charts label b { color: var(--muted); font-weight: 500; font-family: var(--mono); font-size: 11px; }

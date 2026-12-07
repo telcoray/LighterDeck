@@ -93,7 +93,7 @@ class ChartDrawings {
   attached(param) { this.requestUpdate = param.requestUpdate; }
   detached() { this.requestUpdate = null; }
   updateAllViews() {}
-  paneViews() { return chartsAdvanced() ? [this.view] : []; }
+  paneViews() { return this.p.adv() ? [this.view] : []; }
   update() { if (this.requestUpdate) this.requestUpdate(); }
 
   get sym() { return this.p.cfg.symbol; }
@@ -109,7 +109,7 @@ class ChartDrawings {
     this.update();
   }
   removeSelected() {
-    if (!this.sel || !chartsAdvanced()) return false;
+    if (!this.sel || !this.p.adv()) return false;
     saveDrawings(this.sym, this.list().filter((d) => d.id !== this.sel));
     this.sel = null;
     renderDrawBar();
@@ -266,7 +266,7 @@ class ChartDrawings {
   }
 
   menuItems(x, y) {
-    if (!chartsAdvanced()) return [];
+    if (!this.p.adv()) return [];
     const h = this.hit(x, y);
     if (!h) return [];
     return [{ line: true, cls: "danger", label: t("Togli il disegno"), run: () => { this.sel = h.d.id; this.removeSelected(); } }];
@@ -289,7 +289,7 @@ class ChartDrawings {
     };
     // capture phase, ahead of the order lines' drag: a press that places or grabs a drawing never pans the chart
     box.addEventListener("mousedown", (e) => {
-      if (e.button !== 0 || !chartsAdvanced()) return;
+      if (e.button !== 0 || !this.p.adv()) return;
       const at = this.local(e);
       if (!at) return;
       const bars = this.bars();
@@ -323,7 +323,7 @@ class ChartDrawings {
     }, true);
     document.addEventListener("mousemove", (e) => {
       if (!this.draft && !this.drag) {
-        if (chartsAdvanced() && e.target.closest && e.target.closest(".chart") === box) {
+        if (this.p.adv() && e.target.closest && e.target.closest(".chart") === box) {
           const at = this.local(e), h = at && !drawTool ? this.hit(at.x, at.y) : null;
           box.classList.toggle("draw-cursor", !!drawTool && !!at);
           box.classList.toggle("draw-grab", !!h);
