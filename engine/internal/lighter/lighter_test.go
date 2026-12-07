@@ -17,12 +17,13 @@ import (
 // A fake Lighter on localhost: nothing leaves the test. It answers the reads with fixed data and keeps every
 // signed transaction sent to it.
 type fakeServer struct {
-	mu       sync.Mutex
-	txs      []map[string]any
-	types    []string
-	nonce    int64
-	badNonce int // sendTx calls refused for their nonce
-	auth     []string
+	mu         sync.Mutex
+	txs        []map[string]any
+	types      []string
+	nonce      int64
+	nonceCalls int
+	badNonce   int // sendTx calls refused for their nonce
+	auth       []string
 }
 
 func (f *fakeServer) handler() http.Handler {
@@ -40,6 +41,7 @@ func (f *fakeServer) handler() http.Handler {
 	mux.HandleFunc("/api/v1/nextNonce", func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
+		f.nonceCalls++
 		f.nonce++
 		_ = json.NewEncoder(w).Encode(map[string]any{"code": 200, "nonce": f.nonce})
 	})
@@ -238,7 +240,10 @@ func TestSignedOrders(t *testing.T) {
 			t.Errorf("tx %d signed for the account and key: %v", i, f.txs[i])
 		}
 	}
-	// the nonce is Lighter's next one each time
+	// the nonce is fetched once and incremented locally for each subsequent tx
+	if f.nonceCalls != 1 {
+		t.Errorf("expected 1 nextNonce call for 7 orders, got %d", f.nonceCalls)
+	}
 	for i, tx := range f.txs {
 		if num(tx["Nonce"]) != float64(i+1) {
 			t.Errorf("tx %d nonce %v", i, tx["Nonce"])
@@ -274,6 +279,59 @@ func TestRefusedNonceAskedAgainOnce(t *testing.T) {
 	f.badNonce = 2
 	if _, err := tr.StopOrder(context.Background(), 1, 0.01, 99500, "sl"); err == nil || !strings.Contains(err.Error(), "nonce") {
 		t.Fatalf("only once: %v", err)
+	}
+}
+
+func TestNonceCacheWarmAndReset(t *testing.T) {
+	f, tr := setup(t)
+	ctx := context.Background()
+	// WarmNonce fetches once; first two orders reuse the cache with zero extra nextNonce calls.
+	if err := tr.WarmNonce(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if f.nonceCalls != 1 {
+		t.Fatalf("warm fetched once: %d", f.nonceCalls)
+	}
+	if _, err := tr.StopOrder(ctx, 1, 0.01, 99500, "sl"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tr.StopOrder(ctx, 1, 0.01, 99400, "sl"); err != nil {
+		t.Fatal(err)
+	}
+	if f.nonceCalls != 1 || num(f.txs[0]["Nonce"]) != 1 || num(f.txs[1]["Nonce"]) != 2 {
+		t.Fatalf("cached nonces used without extra fetches: calls=%d txs=%v", f.nonceCalls, f.txs)
+	}
+	// If another caller advances the server nonce, the stale cached nonce fails once, refreshes, and succeeds.
+	f.mu.Lock()
+	f.nonce = 9
+	f.badNonce = 1
+	f.mu.Unlock()
+	if _, err := tr.StopOrder(ctx, 1, 0.01, 99300, "sl"); err != nil {
+		t.Fatalf("stale cached nonce should refresh and retry: %v", err)
+	}
+	if f.nonceCalls != 2 || num(f.txs[2]["Nonce"]) != 10 {
+		t.Fatalf("refreshed nonce = 10: calls=%d got=%v", f.nonceCalls, f.txs[2]["Nonce"])
+	}
+	// Next order continues from the refreshed cache (11) without fetching again.
+	if _, err := tr.StopOrder(ctx, 1, 0.01, 99200, "sl"); err != nil {
+		t.Fatal(err)
+	}
+	if f.nonceCalls != 2 || num(f.txs[3]["Nonce"]) != 11 {
+		t.Fatalf("continued from refreshed cache: calls=%d got=%v", f.nonceCalls, f.txs[3]["Nonce"])
+	}
+	// Rotating the key invalidates the cached nonce.
+	key, _, err := lgclient.GenerateAPIKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tr.SetKey(123456, 4, key); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tr.StopOrder(ctx, 1, 0.01, 99100, "sl"); err != nil {
+		t.Fatal(err)
+	}
+	if f.nonceCalls != 3 {
+		t.Fatalf("SetKey must invalidate cached nonce: calls=%d", f.nonceCalls)
 	}
 }
 

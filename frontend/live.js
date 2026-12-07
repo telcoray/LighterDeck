@@ -166,24 +166,38 @@ const Live = (() => {
     setTimeout(() => waiting.delete(coi), 20000); // not filled: nothing to count
   }
 
-  // one transaction at a time, each with the next nonce; after a failure the nonce is asked again
+  // pre-fetch the next nonce on connect/restore so the first order does not pay an extra round-trip
+  function warmNonce() {
+    if (!cred || nonce !== null || cooling()) return;
+    const c = cred;
+    queue = queue.then(async () => {
+      if (nonce !== null || !cred || cred.account_index !== c.account_index || cred.api_key_index !== c.api_key_index || cooling()) return;
+      nonce = (await get("nextNonce", { account_index: c.account_index, api_key_index: c.api_key_index })).nonce;
+    }).catch(() => {});
+  }
+
+  // one transaction at a time, each with the next nonce; a refused cached nonce is refreshed and retried once
   // market: the client index and symbol of a market order, timed until its fill
   function send(build, market = null) {
     const run = queue.then(async () => {
-      if (nonce === null) nonce = (await get("nextNonce", { account_index: cred.account_index, api_key_index: cred.api_key_index })).nonce;
-      try {
-        const tx = build(nonce);
-        if (market) timeFill(market.coi, market.sym);
-        const r = await fetch(`${net.url}/api/v1/sendTx`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-          body: new URLSearchParams({ tx_type: tx.txType, tx_info: tx.txInfo }) });
-        const body = await r.json().catch(() => ({}));
-        if (!r.ok || body.code !== 200) err(body.message || `sendTx: ${r.status}`);
-        nonce++;
-        changed = true;
-        return body;
-      } catch (e) {
-        nonce = null;
-        throw e;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const cached = nonce !== null;
+        if (!cached) nonce = (await get("nextNonce", { account_index: cred.account_index, api_key_index: cred.api_key_index })).nonce;
+        try {
+          const tx = build(nonce);
+          if (market) timeFill(market.coi, market.sym);
+          const r = await fetch(`${net.url}/api/v1/sendTx`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: new URLSearchParams({ tx_type: tx.txType, tx_info: tx.txInfo }) });
+          const body = await r.json().catch(() => ({}));
+          if (!r.ok || body.code !== 200) err(body.message || `sendTx: ${r.status}`);
+          nonce++;
+          changed = true;
+          return body;
+        } catch (e) {
+          nonce = null;
+          if (cached && attempt === 0 && /nonce/i.test(String((e && e.message) || e))) continue;
+          throw e;
+        }
       }
     });
     queue = run.catch(() => {});
@@ -193,19 +207,23 @@ const Live = (() => {
   // several transactions in one call, with consecutive nonces (lighter_api.basket_orders)
   function sendBatch(builds) {
     const run = queue.then(async () => {
-      if (nonce === null) nonce = (await get("nextNonce", { account_index: cred.account_index, api_key_index: cred.api_key_index })).nonce;
-      try {
-        const txs = builds.map((build, i) => build(nonce + i));
-        const r = await fetch(`${net.url}/api/v1/sendTxBatch`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-          body: new URLSearchParams({ tx_types: JSON.stringify(txs.map((x) => x.txType)), tx_infos: JSON.stringify(txs.map((x) => x.txInfo)) }) });
-        const body = await r.json().catch(() => ({}));
-        if (!r.ok || body.code !== 200) err(body.message || `sendTxBatch: ${r.status}`);
-        nonce += txs.length;
-        changed = true;
-        return body;
-      } catch (e) {
-        nonce = null;
-        throw e;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const cached = nonce !== null;
+        if (!cached) nonce = (await get("nextNonce", { account_index: cred.account_index, api_key_index: cred.api_key_index })).nonce;
+        try {
+          const txs = builds.map((build, i) => build(nonce + i));
+          const r = await fetch(`${net.url}/api/v1/sendTxBatch`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: new URLSearchParams({ tx_types: JSON.stringify(txs.map((x) => x.txType)), tx_infos: JSON.stringify(txs.map((x) => x.txInfo)) }) });
+          const body = await r.json().catch(() => ({}));
+          if (!r.ok || body.code !== 200) err(body.message || `sendTxBatch: ${r.status}`);
+          nonce += txs.length;
+          changed = true;
+          return body;
+        } catch (e) {
+          nonce = null;
+          if (cached && attempt === 0 && /nonce/i.test(String((e && e.message) || e))) continue;
+          throw e;
+        }
       }
     });
     queue = run.catch(() => {});
@@ -878,6 +896,7 @@ const Live = (() => {
     Live.on = true;
     if (fills) { const old = fills; fills = null; old.close(); } // another account's
     fillSocket();
+    warmNonce();
     await refresh().catch(() => {});
     clearInterval(timer);
     // every 2 s while the page is in view, every 15 s behind another tab: one IP, one request budget at Lighter

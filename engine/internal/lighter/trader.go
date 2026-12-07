@@ -48,9 +48,13 @@ type Trader struct {
 	mu       sync.RWMutex
 	account  int64
 	keyIndex uint8
+	keyGen   uint64
 	tx       *lgclient.TxClient
 
-	sendMu sync.Mutex // one transaction at a time on this key: nonce fetched, signed, sent
+	sendMu   sync.Mutex // one transaction at a time on this key: nonce, sign, send
+	nonceSet bool
+	nonce    int64
+	nonceGen uint64
 
 	authMu   sync.Mutex
 	token    string
@@ -76,6 +80,7 @@ func (t *Trader) Client() *Client { return t.c }
 func (t *Trader) SetKey(account int64, keyIndex int, privateKey string) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	t.keyGen++
 	t.authMu.Lock()
 	t.token = ""
 	t.authMu.Unlock()
@@ -487,25 +492,54 @@ func (t *Trader) checkLimits(notional float64) error {
 	return nil
 }
 
-// send signs one transaction with a fresh nonce from Lighter and sends it. The Python server signs the deck's
-// manual orders with the same key, so the two can ask for a nonce at the same moment: a refused nonce is asked
-// again once.
-func (t *Trader) send(ctx context.Context, what string, sign func(tx *lgclient.TxClient, ops *lgtypes.TransactOpts) (txtypes.TxInfo, error)) error {
+// WarmNonce pre-fetches the key's next nonce so the first order does not pay an extra round-trip.
+func (t *Trader) WarmNonce(ctx context.Context) error {
 	t.sendMu.Lock()
 	defer t.sendMu.Unlock()
 	t.mu.RLock()
-	tx, account, keyIndex := t.tx, t.account, t.keyIndex
+	tx, account, keyIndex, gen := t.tx, t.account, t.keyIndex, t.keyGen
 	t.mu.RUnlock()
 	if tx == nil {
 		return ErrNoKey
 	}
+	if t.nonceGen == gen && t.nonceSet {
+		return nil
+	}
+	n, err := t.c.NextNonce(ctx, account, keyIndex)
+	if err != nil {
+		return err
+	}
+	t.nonce, t.nonceSet, t.nonceGen = n, true, gen
+	return nil
+}
+
+// send signs one transaction with the cached next nonce (fetched once per key and incremented locally) and sends it.
+// Any send error invalidates the cached nonce; a refused nonce (e.g. when the Python server used the same key) is
+// refreshed from Lighter and retried once.
+func (t *Trader) send(ctx context.Context, what string, sign func(tx *lgclient.TxClient, ops *lgtypes.TransactOpts) (txtypes.TxInfo, error)) error {
+	t.sendMu.Lock()
+	defer t.sendMu.Unlock()
+	t.mu.RLock()
+	tx, account, keyIndex, gen := t.tx, t.account, t.keyIndex, t.keyGen
+	t.mu.RUnlock()
+	if tx == nil {
+		return ErrNoKey
+	}
+	if t.nonceGen != gen {
+		t.nonceSet = false
+		t.nonceGen = gen
+	}
 	var err error
 	for attempt := 0; attempt < 2; attempt++ {
-		var nonce int64
-		nonce, err = t.c.NextNonce(ctx, account, keyIndex)
-		if err != nil {
-			return fmt.Errorf("%s: %w", what, err)
+		if !t.nonceSet {
+			var n int64
+			n, err = t.c.NextNonce(ctx, account, keyIndex)
+			if err != nil {
+				return fmt.Errorf("%s: %w", what, err)
+			}
+			t.nonce, t.nonceSet = n, true
 		}
+		nonce := t.nonce
 		var info txtypes.TxInfo
 		info, err = sign(tx, &lgtypes.TransactOpts{Nonce: &nonce})
 		if err != nil {
@@ -521,9 +555,11 @@ func (t *Trader) send(ctx context.Context, what string, sign func(tx *lgclient.T
 		}
 		err = t.c.postForm(ctx, "/api/v1/sendTx", url.Values{"tx_type": {fmt.Sprint(info.GetTxType())}, "tx_info": {body}}, &resp)
 		if err == nil {
+			t.nonce++
 			slog.Info(what+" ok", "tx", resp.TxHash)
 			return nil
 		}
+		t.nonceSet = false
 		if !strings.Contains(strings.ToLower(err.Error()), "nonce") {
 			break
 		}

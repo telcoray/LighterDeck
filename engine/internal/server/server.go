@@ -231,6 +231,8 @@ func (h *Host) deckKey(w http.ResponseWriter, r *http.Request) {
 	}
 	if k.PrivateKey == "" {
 		s.eng.SetAccount(nil)
+	} else {
+		go warmNonce(s.trader)
 	}
 	s.eng.Refresh()
 	h.changed()
@@ -263,7 +265,14 @@ func (h *Host) userStart(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
+	go warmNonce(t)
 	reply(w, map[string]bool{"ok": true})
+}
+
+func warmNonce(t *lighter.Trader) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_ = t.WarmNonce(ctx)
 }
 
 func (h *Host) userStop(w http.ResponseWriter, r *http.Request) {
