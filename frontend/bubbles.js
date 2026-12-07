@@ -1,6 +1,7 @@
 "use strict";
 // Big trades and liquidations on the charts (Advanced): a circle at the trade's price on its bar, as big as its
 // dollars, green for a buy and red for a sell (the taker's side); a liquidation is an amber ring with a cross.
+// How much makes a trade big, the colours, the size and the amounts are set in the Indicators menu.
 // They come from Lighter's trade stream for each chart's market, on a websocket of their own (the book's follows
 // the selected market only), so they start when the page opens: the snapshot brings the last 50 trades and the
 // recent liquidations. One taker order filled against several makers is one circle.
@@ -10,12 +11,77 @@ const BUBBLE_MERGE_MS = 5000;     // fills of one order share a timestamp; they 
 const bubbleStore = new Map();    // market id -> [{ at (ms), price, usd, buy, liq }]
 const bubbleFeed = { ws: null, subs: new Set(), lastMsg: 0, recent: new Map() };
 
-// a big trade on this market: 1/20,000 of its 24h volume, from $5k to $250k; a liquidation from a quarter of that
-function bubbleMin(m) {
+// what is shown and how, from the Indicators menu: a minimum of 0 is automatic, a colour "" is the theme's
+const BUBBLE_DEF = { trades: true, liqs: true, min: 0, liqMin: 0, buy: "", sell: "", liq: "", size: 1, labels: true };
+let bubbleCfg = { ...BUBBLE_DEF, ...(() => { try { return JSON.parse(localStorage.getItem("ld.bubbleCfg")) || {}; } catch { return {}; } })() };
+const BUBBLE_SIZES = [[0.7, "S"], [1, "M"], [1.4, "L"]];
+
+// a big trade on this market, automatic: 1/20,000 of its 24h volume, from $5k to $250k
+function bubbleAuto(m) {
   const vol = (prices[m.id] && prices[m.id].volume) || m.volume_usd || 0;
   return Math.min(250000, Math.max(5000, vol / 20000));
 }
-const bubbleShown = (e, min) => e.usd >= (e.liq ? min / 4 : min);
+const bubbleMin = (m) => bubbleCfg.min || bubbleAuto(m);
+// a liquidation from a quarter of a big trade, or its own minimum
+const bubbleLiqMin = (min) => bubbleCfg.liqMin || min / 4;
+const bubbleShown = (e, min) => (e.liq ? bubbleCfg.liqs && e.usd >= bubbleLiqMin(min) : bubbleCfg.trades && e.usd >= min);
+// kept from half the minimum, so a lower one set later still finds the recent ones
+const bubbleKept = (e, min) => e.usd >= (e.liq ? Math.min(bubbleLiqMin(min), min / 4) : min) * 0.5;
+
+// "10k", "2.5m", "$50,000" -> dollars; empty or 0 -> automatic
+function bubbleUsd(v) {
+  const s = String(v || "").trim().toLowerCase().replace(/[$,\s]/g, "");
+  const n = parseFloat(s), k = /m$/.test(s) ? 1e6 : /k$/.test(s) ? 1e3 : 1;
+  return isFinite(n) && n > 0 ? Math.round(n * k) : 0;
+}
+const bubbleDefColors = () => ({ buy: C.green, sell: C.red, liq: cssVar("--amber") || "#e8b14a" });
+const bubbleColors = () => { const d = bubbleDefColors(); return { buy: bubbleCfg.buy || d.buy, sell: bubbleCfg.sell || d.sell, liq: bubbleCfg.liq || d.liq }; };
+const hex6 = (c) => (/^#[0-9a-f]{6}$/i.test(c) ? c : /^#[0-9a-f]{3}$/i.test(c) ? "#" + [...c.slice(1)].map((x) => x + x).join("") : "#888888");
+const bubbleAmt = (v) => fcompact(v).slice(1).replace(/(\.\d*?)0+(?=[KMB])/, "$1").replace(/\.(?=[KMB])/, ""); // without the $, which the field has in front
+
+function saveBubbleCfg() {
+  try { localStorage.setItem("ld.bubbleCfg", JSON.stringify(bubbleCfg)); } catch {}
+  for (const p of panels) if (p.bubbles) p.bubbles.update();
+}
+
+// the section in the Indicators menu; the automatic minimum shown is that of the first Advanced chart's market
+function bubbleMenuHtml() {
+  const c = bubbleCfg, col = bubbleColors(), p = panels.find((x) => x.market && !x.pair && x.adv()), m = p && p.market;
+  const auto = m ? bubbleAuto(m) : 0, tip = t("Minimo in dollari: vuoto è automatico");
+  const sw = (k, title) => `<label class="bub-sw" title="${t(title)}" style="background:${hex6(col[k])}"><input type="color" data-bc="${k}" value="${hex6(col[k])}" aria-label="${t(title)}"></label>`;
+  const min = (k, ph) => `<span class="bub-usd">$<input data-bmin="${k}" type="text" inputmode="decimal" value="${c[k] ? bubbleAmt(c[k]) : ""}" placeholder="${ph ? bubbleAmt(ph) : "auto"}" title="${tip}" aria-label="${tip}"></span>`;
+  return `<div class="caps muted ind-add-h">${t("Trade grandi e liquidazioni")}</div>`
+    + (chartEls.bubbles ? "" : `<p class="hint">${t("Spenti in Elementi del grafico")}</p>`)
+    + `<div class="bub-cfg">`
+    + `<div class="ind-row"><label class="bub-on"><input type="checkbox" data-bon="trades" ${c.trades ? "checked" : ""}>${t("Trade grandi")}</label>${min("min", auto)}${sw("buy", "Colore degli acquisti")}${sw("sell", "Colore delle vendite")}</div>`
+    + `<div class="ind-row"><label class="bub-on"><input type="checkbox" data-bon="liqs" ${c.liqs ? "checked" : ""}>${t("Liquidazioni")}</label>${min("liqMin", (c.min || auto) / 4)}${sw("liq", "Colore delle liquidazioni")}<i class="bub-gap"></i></div>`
+    + `<div class="ind-row"><span class="ind-name">${t("Grandezza dei cerchi")}</span><div class="seg">${BUBBLE_SIZES.map(([v, l]) => `<button type="button" data-bsize="${v}" class="${c.size === v ? "active" : ""}">${l}</button>`).join("")}</div></div>`
+    + `<div class="ind-row"><label class="bub-on"><input type="checkbox" data-bon="labels" ${c.labels ? "checked" : ""}>${t("Importo accanto ai più grandi")}</label></div>`
+    + `<p class="hint">${m ? t("Vuoto è automatico: {v} su {sym}, 1/20.000 del volume di 24h", { sym: esc(m.symbol), v: fcompact(auto) }) : t("Vuoto è automatico: 1/20.000 del volume di 24h")}`
+    + ` <button type="button" class="bub-reset" data-breset>${t("Ripristina")}</button></p></div>`;
+}
+
+// clicks and changes in that section; true when the event was one of its
+function bubbleMenuEvent(e) {
+  const el = e.target;
+  if (e.type === "click") {
+    if (el.matches("input")) return !!el.closest(".bub-cfg"); // a checkbox or a field: its change does the work
+    const size = el.closest("[data-bsize]");
+    if (size) { bubbleCfg.size = +size.dataset.bsize; saveBubbleCfg(); renderIndMenu(); return true; }
+    if (el.closest("[data-breset]")) { bubbleCfg = { ...BUBBLE_DEF }; saveBubbleCfg(); renderIndMenu(); return true; }
+    return !!el.closest(".bub-cfg");
+  }
+  if (el.matches("[data-bon]")) { bubbleCfg[el.dataset.bon] = el.checked; saveBubbleCfg(); return true; }
+  if (el.matches("[data-bmin]")) { bubbleCfg[el.dataset.bmin] = bubbleUsd(el.value); saveBubbleCfg(); renderIndMenu(); return true; }
+  if (el.matches("[data-bc]")) {
+    const k = el.dataset.bc;
+    bubbleCfg[k] = el.value.toLowerCase() === hex6(bubbleDefColors()[k]).toLowerCase() ? "" : el.value;
+    el.parentElement.style.background = el.value;
+    saveBubbleCfg();
+    return true;
+  }
+  return false;
+}
 
 // the markets whose trades are wanted: every Advanced chart on a market (not a spread) with the element on
 function bubbleWanted() {
@@ -88,7 +154,7 @@ function bubbleTrades(msg) {
       e = { e: { at: +x.timestamp, price, usd, buy, liq }, t: now };
       recent.set(key, e);
     }
-    if (!e.in && bubbleShown(e.e, bubbleMin(m) * 0.5)) { list.push(e.e); e.in = true; }
+    if (!e.in && bubbleKept(e.e, bubbleMin(m))) { list.push(e.e); e.in = true; }
     added = true;
   }
   for (const [key, v] of recent) if (now - (v.t || v) > BUBBLE_MERGE_MS) recent.delete(key);
@@ -123,7 +189,7 @@ class ChartBubbles {
     if (!bars.length) return;
     const min = bubbleMin(m), first = bars[0].time, tf = this.p.cfg.tf;
     target.useMediaCoordinateSpace(({ context: c }) => {
-      const green = C.green, red = C.red, amber = cssVar("--amber") || "#e8b14a";
+      const col = bubbleColors(), k = bubbleCfg.size || 1;
       c.save();
       c.font = "10px JetBrains Mono, monospace";
       c.textBaseline = "middle";
@@ -133,22 +199,22 @@ class ChartBubbles {
         if (time < first) continue;
         const x = this.p.drawings.xOf(time, bars), y = this.p.series.priceToCoordinate(e.price);
         if (x === null || y === null) continue;
-        const r = Math.min(22, Math.max(4, 3 + 4 * Math.sqrt(e.usd / min)));
+        const r = k * Math.min(22, Math.max(4, 3 + 4 * Math.sqrt(e.usd / min)));
         if (e.liq) {
-          c.strokeStyle = amber;
+          c.strokeStyle = col.liq;
           c.lineWidth = 1.5;
-          c.fillStyle = amber + "22";
+          c.fillStyle = hex6(col.liq) + "22";
           c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); c.stroke();
           const d = r * 0.45;
           c.beginPath(); c.moveTo(x - d, y - d); c.lineTo(x + d, y + d); c.moveTo(x + d, y - d); c.lineTo(x - d, y + d); c.stroke();
         } else {
-          const col = e.buy ? green : red;
-          c.fillStyle = col + "40";
-          c.strokeStyle = col;
+          const cc = e.buy ? col.buy : col.sell;
+          c.fillStyle = hex6(cc) + "40";
+          c.strokeStyle = cc;
           c.lineWidth = 1;
           c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); c.stroke();
         }
-        if (e.usd >= min * 5) { c.fillStyle = cssVar("--text-2") || "#c6c6c7"; c.fillText(fcompact(e.usd), x + r + 3, y); }
+        if (bubbleCfg.labels && e.usd >= min * 5) { c.fillStyle = cssVar("--text-2") || "#c6c6c7"; c.fillText(fcompact(e.usd), x + r + 3, y); }
         this.hits.push({ x, y, r, e });
       }
       c.restore();

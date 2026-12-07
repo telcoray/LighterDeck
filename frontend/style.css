@@ -2016,3 +2016,16 @@ body:not(.charts-adv) :is(#indBtn, #indMenu, #drawBar) { display: none !importan
 .bubble-tip { position: absolute; z-index: 4; pointer-events: none; padding: 5px 8px; border: 1px solid var(--line-2); border-radius: 6px; background: var(--surface); box-shadow: 0 6px 18px rgba(0,0,0,.35); font-size: 11.5px; line-height: 1.45; color: var(--text); white-space: nowrap; }
 .bubble-tip span { font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
 .bubble-tip b.liq { color: var(--amber); }
+/* big trades and liquidations, in the Indicators menu */
+.bub-cfg .ind-row { gap: 8px; }
+.bub-cfg .ind-row .seg { margin-left: auto; }
+.bub-on { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 7px; cursor: pointer; white-space: nowrap; }
+.ind-menu .bub-on input { width: 12px; height: 12px; margin: 0; padding: 0; border: 0; accent-color: var(--green); }
+.bub-usd { display: inline-flex; align-items: center; gap: 3px; font-family: var(--mono); font-size: 11px; color: var(--faint); }
+.ind-menu .bub-usd input { width: 58px; }
+.bub-sw, .bub-gap { flex: none; width: 16px; height: 16px; border-radius: 4px; }
+.bub-sw { position: relative; border: 1px solid var(--line-2); cursor: pointer; overflow: hidden; }
+.bub-sw input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.bub-cfg .hint { margin: 4px 8px 2px; }
+.ind-menu button.bub-reset { display: inline; width: auto; height: auto; padding: 0; color: var(--muted); font-size: inherit; text-decoration: underline; }
+.ind-menu button.bub-reset:hover { background: none; color: var(--text); }

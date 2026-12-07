@@ -1671,7 +1671,8 @@ function renderIndMenu() {
   $("#indMenu").innerHTML = ticks + `<div class="caps muted">${t("Indicatori")}</div>`
     + (rows || `<p class="hint">${t("Nessun indicatore: aggiungine uno qui sotto. Valgono per tutti i grafici.")}</p>`)
     + `<div class="caps muted ind-add-h">${t("Aggiungi")}</div><div class="ind-add">${add}</div>`
-    + (full ? `<p class="hint">${t("Al massimo {n} indicatori", { n: IND_MAX })}</p>` : "");
+    + (full ? `<p class="hint">${t("Al massimo {n} indicatori", { n: IND_MAX })}</p>` : "")
+    + bubbleMenuHtml(); // bubbles.js
 }
 
 function wireIndMenu() {
@@ -1686,11 +1687,14 @@ function wireIndMenu() {
   const menu = $("#indMenu");
   menu.onclick = (e) => {
     e.stopPropagation();
+    if (bubbleMenuEvent(e)) return;
     const add = e.target.closest("[data-add]"), del = e.target.closest("[data-del]");
     if (add) addIndicator(add.dataset.add);
     if (del) { indicators.splice(+del.dataset.del, 1); saveIndicators(); renderIndMenu(); }
   };
+  menu.addEventListener("input", (e) => { if (e.target.matches("[data-bc]")) bubbleMenuEvent(e); }); // a colour as it is picked
   menu.addEventListener("change", (e) => {
+    if (bubbleMenuEvent(e)) return;
     const box = e.target.closest("input[data-adv]");
     if (!box) return;
     const p = panels[+box.dataset.adv];
@@ -1715,7 +1719,7 @@ function wireIndMenu() {
     saveIndicators();
     renderIndMenu();
   };
-  menu.onkeydown = (e) => { if (e.key === "Enter" && e.target.matches("input[data-k]")) e.target.blur(); };
+  menu.onkeydown = (e) => { if (e.key === "Enter" && e.target.matches("input[data-k], input[data-bmin]")) e.target.blur(); };
 }
 
 // ---------- timeframe toolbar + "More" menu ----------
