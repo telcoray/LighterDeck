@@ -814,19 +814,22 @@ async def place_order(o: OrderReq):
 class PairReq(BaseModel):
     long_id: int
     short_id: int
-    size_usd: float                   # total value, half on each leg
+    size_usd: float                   # total value
+    long_share: float = 0.5           # the long leg's part of it (a hedge ratio), the short leg gets the rest
     slippage_bps: float | None = None
 
 
 @app.post("/api/pair_order")
 async def pair_order(r: PairReq):
-    """Buy one market and sell the other for the same dollar value, each with a market order. Both legs are
+    """Buy one market and sell the other (half the value each, or split by a hedge ratio), each with a market order. Both legs are
     planned and checked first (margin for the two together too); if the second one fails, the first stays
     open and the answer says so, so the UI can offer to close it."""
     if r.long_id == r.short_id:
         raise HTTPException(400, L("Scegli due mercati diversi", "Pick two different markets"))
-    legs = [OrderReq(market_id=mid, side=side, kind="market", size=r.size_usd / 2, unit="usd", slippage_bps=r.slippage_bps)
-            for mid, side in ((r.long_id, "buy"), (r.short_id, "sell"))]
+    if not 0.1 <= r.long_share <= 0.9:
+        raise HTTPException(400, L("Pesi delle gambe fuori misura", "Leg weights out of range"))
+    legs = [OrderReq(market_id=mid, side=side, kind="market", size=r.size_usd * share, unit="usd", slippage_bps=r.slippage_bps)
+            for mid, side, share in ((r.long_id, "buy", r.long_share), (r.short_id, "sell", 1 - r.long_share))]
     try:
         plans = [await plan_order(o) for o in legs]
     except (Blocked, ValueError) as e:

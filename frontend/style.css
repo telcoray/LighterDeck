@@ -1990,3 +1990,9 @@ body:not(.charts-adv) :is(#indBtn, #indMenu, #drawBar) { display: none !importan
 .chart.draw-cursor, .chart.draw-cursor * { cursor: crosshair !important; }
 .chart.draw-grab, .chart.draw-grab * { cursor: move !important; }
 @media (hover: none) { .draw-bar { display: none !important; } }
+/* the pair ticket's weights: 50/50 or by the spread's hedge ratio */
+.pair-w { display: flex; justify-content: flex-end; gap: 1px; }
+.pair-w button { padding: 1px 8px; border: 1px solid var(--line-2); border-radius: 3px; color: var(--muted); font: inherit; font-size: 11px; }
+.pair-w button:hover:not(:disabled) { color: var(--text); }
+.pair-w button.on { background: var(--raised); color: var(--text); border-color: var(--line-3); }
+.pair-w button:disabled { opacity: .45; cursor: default; }

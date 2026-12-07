@@ -14,9 +14,14 @@ const IND_TYPES = {
   atr: { name: "ATR", params: [["len", 14, 1, 200]] },
 };
 const IND_MAX = 8;
+// on a spread chart only, in Advanced, not from the menu: how far the ratio is from its mean, in standard deviations
+const SPREAD_TYPES = {
+  zs: { name: "Z-score", params: [["len", 50, 5, 500]], levels: [2, 0, -2] },
+};
+const indType = (type) => IND_TYPES[type] || SPREAD_TYPES[type];
 
 function indLabel(c) {
-  const ty = IND_TYPES[c.type];
+  const ty = indType(c.type);
   const ps = ty.params.map(([k]) => c[k]).filter((v) => v !== undefined);
   return ps.length ? `${ty.name} ${ps.join(" ")}` : ty.name;
 }
@@ -129,10 +134,45 @@ function indCalc(c, bars) {
       const hist = macd.map((x, i) => (x === null || signal[i] === null ? null : x - signal[i]));
       return { lines: [indPoints(bars, macd), indPoints(bars, signal)], hist: indPoints(bars, hist) };
     }
+    case "zs": {
+      const mid = indSma(close, c.len), out = [];
+      for (let i = 0; i < bars.length; i++) {
+        if (mid[i] === null) { out.push(null); continue; }
+        let v = 0;
+        for (let j = i - c.len + 1; j <= i; j++) v += (close[j] - mid[i]) ** 2;
+        const sd = Math.sqrt(v / c.len);
+        out.push(sd ? (close[i] - mid[i]) / sd : 0);
+      }
+      return { lines: [indPoints(bars, out)] };
+    }
     case "atr": {
       const tr = bars.map((b, i) => (i ? Math.max(b.high - b.low, Math.abs(b.high - close[i - 1]), Math.abs(b.low - close[i - 1])) : b.high - b.low));
       return { lines: [indPoints(bars, indWilder(tr, c.len))] };
     }
   }
   return { lines: [] };
+}
+
+// A spread's two markets over their last n common bars (closes, oldest first):
+// - beta: how much the first moves for 1% of the second (log returns, least squares), the hedge ratio: long $1 of
+//   the first against $beta of the second leaves a position that the second's moves alone don't move
+// - rho: the correlation of their returns; under ~0.3 a hedge ratio means little
+// - half-life: bars the log ratio takes to come halfway back to its mean (Δs = λ·s + c, half-life = −ln 2 / ln(1+λ));
+//   null when it doesn't come back (λ ≥ 0)
+function pairStats(ca, cb, n = 200) {
+  const other = new Map(cb.map((c) => [c.time, c.close]));
+  const rows = ca.filter((c) => c.close > 0 && other.get(c.time) > 0).slice(-(n + 1)).map((c) => [Math.log(c.close), Math.log(other.get(c.time))]);
+  if (rows.length < 31) return null;
+  const fit = (x, y) => {
+    const mx = x.reduce((s, v) => s + v, 0) / x.length, my = y.reduce((s, v) => s + v, 0) / y.length;
+    let sxy = 0, sxx = 0, syy = 0;
+    for (let i = 0; i < x.length; i++) { sxy += (x[i] - mx) * (y[i] - my); sxx += (x[i] - mx) ** 2; syy += (y[i] - my) ** 2; }
+    return { slope: sxx ? sxy / sxx : 0, r: sxx && syy ? sxy / Math.sqrt(sxx * syy) : 0 };
+  };
+  const ra = [], rb = [];
+  for (let i = 1; i < rows.length; i++) { ra.push(rows[i][0] - rows[i - 1][0]); rb.push(rows[i][1] - rows[i - 1][1]); }
+  const ret = fit(rb, ra);
+  const spread = rows.map(([a, b]) => a - b), lam = fit(spread.slice(0, -1), spread.slice(1).map((v, i) => v - spread[i])).slope;
+  const hl = lam < 0 && lam > -1 ? -Math.LN2 / Math.log(1 + lam) : null;
+  return { beta: ret.slope, rho: ret.r, hl, n: ra.length };
 }

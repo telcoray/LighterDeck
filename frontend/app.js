@@ -253,6 +253,7 @@ const pairOf = (sym) => {
 };
 const ratioDecimals = (r) => Math.min(6, Math.max(2, Math.ceil(4 - Math.log10(r))));
 const Z_LEN = 50; // z-score: mean and standard deviation of the last 50 closes
+const PAIR_MIN_RHO = 0.3; // under this correlation a spread's hedge ratio isn't offered
 function zStats(closes) {
   const mean = closes.reduce((s, v) => s + v, 0) / closes.length;
   const sd = Math.sqrt(closes.reduce((s, v) => s + (v - mean) ** 2, 0) / closes.length);
@@ -467,7 +468,19 @@ class Panel {
       `<span>O<em class="${c}">${fp(b.open, m)}</em></span><span>H<em class="${c}">${fp(b.high, m)}</em></span>` +
       `<span>L<em class="${c}">${fp(b.low, m)}</em></span><span>C<em class="${c}">${fp(b.close, m)}</em></span>` +
       `<em class="${c}">${ch >= 0 ? "+" : ""}${fp(ch, m).replace("—", "0")} (${fpct(pct)})</em>` +
-      (pair && this.z !== undefined && this.z !== null ? `<span class="zval" title="${t("Distanza dalla media delle ultime {n} candele, in deviazioni standard", { n: Z_LEN })}">z <b class="${Math.abs(this.z) >= 2 ? "hot" : ""}">${this.z >= 0 ? "+" : "−"}${Math.abs(this.z).toFixed(2)}</b></span>` : "");
+      (pair && this.z !== undefined && this.z !== null ? `<span class="zval" title="${t("Distanza dalla media delle ultime {n} candele, in deviazioni standard", { n: Z_LEN })}">z <b class="${Math.abs(this.z) >= 2 ? "hot" : ""}">${this.z >= 0 ? "+" : "−"}${Math.abs(this.z).toFixed(2)}</b></span>` : "") +
+      (pair && chartsAdvanced() ? this.pairStatsHtml() : "");
+  }
+
+  // hedge ratio, correlation and half-life of the spread on this timeframe, next to z (Advanced)
+  pairStatsHtml() {
+    const st = this.pairStats;
+    if (!st) return "";
+    const [a, b] = this.pair, weak = Math.abs(st.rho) < PAIR_MIN_RHO;
+    const hl = st.hl === null ? "∞" : rulerSpan(Math.round(st.hl * (TF_SECS[this.cfg.tf] || 60)));
+    return `<span class="zval" title="${t("Hedge ratio: quanto si muove {a} per l'1% di {b}, sulle ultime {n} candele. Per restare neutrale, ogni dollaro su {a} va contro {beta} dollari su {b}", { a: esc(a.symbol), b: esc(b.symbol), n: st.n, beta: st.beta.toFixed(2) })}">β <b>${st.beta.toFixed(2)}</b></span>` +
+      `<span class="zval" title="${t("Correlazione dei rendimenti, da −1 a 1: sotto 0,3 l'hedge ratio dice poco")}">ρ <b class="${weak ? "hot" : ""}">${st.rho.toFixed(2)}</b></span>` +
+      `<span class="zval" title="${t("Emivita: quanto ci mette il rapporto a tornare a metà strada verso la sua media; ∞ se non ci torna")}">${t("Emivita")} <b>${hl}</b></span>`;
   }
 
   // ---------- spread chart: candles of A / B, z-score bands ----------
@@ -496,6 +509,8 @@ class Panel {
     this.loadingAt = 0;
     if (!ca || !cb) { this.retryLoad(token); return; }
     const candles = ratioCandles(ca, cb);
+    this.pairStats = pairStats(ca, cb);
+    if (this.idx === activeIdx) updateTicketSummary(); // the ticket's β weight comes from here
     const d = (this.pairDec = candles.length ? ratioDecimals(candles[candles.length - 1].close) : 6);
     this.series.applyOptions({ priceFormat: { type: "price", precision: d, minMove: 1 / 10 ** d } });
     this.data = new Map(candles.map((c) => [c.time, c]));
@@ -883,16 +898,22 @@ class Panel {
     for (let i = panes.length - 1; i > 0; i--) if (!panes[i].getSeries().length) this.chart.removePane(i);
   }
 
+  // the user's indicators, after a spread's own z-score pane
+  indList() {
+    return (this.pair && chartEls.zscore ? [{ type: "zs", len: Z_LEN, hex: cssVar("--blue") }] : []).concat(indicators);
+  }
+
   drawIndicators() {
     this.clearIndicators();
-    if (!chartsAdvanced() || !indicators.length || !this.data.size) { this.renderIndLegend(); return; }
+    const list = this.indList();
+    if (!chartsAdvanced() || !list.length || !this.data.size) { this.renderIndLegend(); return; }
     const dec = this.pair ? this.pairDec || 6 : decimals(this.market);
     const fmt = (d) => ({ type: "price", precision: d, minMove: 1 / 10 ** d });
     let pane = 0;
-    for (const c of indicators) {
-      const ty = IND_TYPES[c.type];
+    for (const c of list) {
+      const ty = indType(c.type);
       if (!ty) continue;
-      const at = ty.overlay ? 0 : ++pane, color = indColor(c), d = c.type === "rsi" ? 1 : dec;
+      const at = ty.overlay ? 0 : ++pane, color = indColor(c), d = c.type === "rsi" ? 1 : c.type === "zs" ? 2 : dec;
       const line = (o = {}) => this.chart.addSeries(LightweightCharts.LineSeries, { color, lineWidth: 1, priceLineVisible: false,
         lastValueVisible: !ty.overlay, crosshairMarkerVisible: false, priceFormat: fmt(d),
         // the candles alone set the price scale (as for the order lines): an average far off doesn't squeeze them
@@ -950,7 +971,7 @@ class Panel {
     const b = this.hover || this.last;
     if (!this.inds || !this.inds.length || !b) { if (box.innerHTML) box.innerHTML = ""; return; }
     const m = this.market || { price_decimals: this.pairDec || 6 };
-    const v = (x, k) => { const n = x.at && x.at[k] ? x.at[k].get(b.time) : undefined; return n === undefined ? "—" : x.c.type === "rsi" ? n.toFixed(1) : fp(n, m); };
+    const v = (x, k) => { const n = x.at && x.at[k] ? x.at[k].get(b.time) : undefined; return n === undefined ? "—" : x.c.type === "rsi" ? n.toFixed(1) : x.c.type === "zs" ? n.toFixed(2) : fp(n, m); };
     const html = this.inds.map((x) => {
       const ks = x.c.type === "bb" ? [1, 0, 2] : x.c.type === "macd" ? [0, 1] : [0];
       return `<span><i style="background:${indColor(x.c)}"></i>${esc(indLabel(x.c))} <em>${ks.map((k) => v(x, k)).join(" ")}</em></span>`;
@@ -1578,7 +1599,7 @@ function toggleChartEl(k) {
   store("chartEls", chartEls);
   renderChartEls();
   panels.forEach((p) => { p.drawLines(); p.drawMarkers(); p.drawBreakouts(); });
-  if (k === "zscore") panels.forEach((p) => { p.drawZ(); p.renderLegend(); });
+  if (k === "zscore") panels.forEach((p) => { p.drawZ(); p.drawIndicators(); p.renderLegend(); });
   if (k === "preview" || k === "labels") updateTicketSummary(); // the ticket's lines are drawn from there
   if (k === "orders" && chartEls.orders) fetchOpenOrders().catch(() => {});
   if (k === "fills") panels.forEach((p) => p.loadFills(true));
@@ -1608,7 +1629,7 @@ function renderChartMode() {
 
 // ---------- Indicators menu: the same indicators on every chart ----------
 const IND_COLORS = () => [cssVar("--amber"), cssVar("--blue"), "#b48cff", "#3cc8e0", "#ff7eb6", "#e0c341", "#8fd16a", "#ff9a57"];
-const indColor = (c) => { const p = IND_COLORS(); return p[(c.color || 0) % p.length]; };
+const indColor = (c) => { if (c.hex) return c.hex; const p = IND_COLORS(); return p[(c.color || 0) % p.length]; };
 const IND_PARAM_NAMES = { len: "Periodo", k: "Deviazioni standard", fast: "Media veloce", slow: "Media lenta", signal: "Segnale" };
 
 function saveIndicators() {
@@ -2992,8 +3013,35 @@ function renderPairTicket([a, b]) {
 }
 
 function pairBody() {
-  const [l, s] = pairLegs();
-  return { long_id: l.id, short_id: s.id, size_usd: +$("#tkSize").value, slippage_bps: +$("#tkSlip").value || 50 };
+  const [l, s] = pairLegs(), sh = pairShares();
+  return { long_id: l.id, short_id: s.id, size_usd: +$("#tkSize").value, long_share: +sh[l.id].toFixed(4), slippage_bps: +$("#tkSlip").value || 50 };
+}
+
+// How the pair's value splits between the legs: half each, or by the hedge ratio, $1 of the spread's first
+// market against $β of the second, so a move of the second alone barely moves the pair. β comes from the spread's
+// chart (its timeframe, last 200 candles) and is offered only with a correlation worth hedging on.
+let pairWeight = load("pairWeight", "equal") === "beta" ? "beta" : "equal";
+const PAIR_BETA_MIN = 0.25, PAIR_BETA_MAX = 4;
+function pairHedge() {
+  const [a, b] = activePair();
+  const p = [panels[activeIdx], ...panels].find((x) => x && x.pair && x.pair[0].id === a.id && x.pair[1].id === b.id && x.pairStats);
+  const st = p && p.pairStats;
+  if (!st || !(st.beta > 0) || Math.abs(st.rho) < PAIR_MIN_RHO) return null;
+  return { ...st, beta: Math.min(PAIR_BETA_MAX, Math.max(PAIR_BETA_MIN, st.beta)), tf: p.cfg.tf };
+}
+function pairShares() {
+  const [a, b] = activePair(), hedge = pairWeight === "beta" ? pairHedge() : null;
+  const sa = hedge ? 1 / (1 + hedge.beta) : 0.5;
+  return { [a.id]: sa, [b.id]: 1 - sa, hedge };
+}
+function pairWeightRow(sh) {
+  const [a, b] = activePair(), h = pairHedge();
+  const why = h ? t("Hedge ratio dal grafico {tf}: ogni dollaro su {a} contro {beta} dollari su {b}", { tf: tfLabel(h.tf), a: esc(a.symbol), b: esc(b.symbol), beta: h.beta.toFixed(2) })
+    : t("Serve il grafico dello spread aperto, con una correlazione di almeno {r}", { r: PAIR_MIN_RHO });
+  const on = sh.hedge ? "beta" : "equal";
+  return `<dt title="${t("Come si divide il valore fra le due gambe")}">${t("Pesi")}</dt><dd class="pair-w">` +
+    `<button type="button" data-pw="equal" class="${on === "equal" ? "on" : ""}" title="${t("Lo stesso valore su ogni gamba")}">50/50</button>` +
+    `<button type="button" data-pw="beta" class="${on === "beta" ? "on" : ""}" ${h ? "" : "disabled"} title="${why}">β ${h ? h.beta.toFixed(2) : "—"}</button></dd>`;
 }
 
 // The pair opens both legs at one leverage: the spread's first market's (BRENTOIL in BRENTOIL/WTI, as its own
@@ -3007,11 +3055,12 @@ function pairLeverage() {
     held: !!(account && account.positions.some((p) => p.market_id === b.id)) };
 }
 
-// the pair's largest total value: half on each leg, each leg's margin at the pair's leverage plus its taker fee,
+// the pair's largest total value: split as the weights say, each leg's margin at the pair's leverage plus its taker fee,
 // out of what is available (an opposite position the legs would reduce isn't counted: it can only open more)
 function pairMaxUsd(pl = pairLeverage()) {
   if (!account || !(account.available > 0)) return 0;
-  const [a, b] = activePair(), per = (1 / pl.lev + 1 / pl.to + (feeRates(a).taker || 0) + (feeRates(b).taker || 0)) / 2;
+  const [a, b] = activePair(), sh = pairShares();
+  const per = sh[a.id] * (1 / pl.lev + (feeRates(a).taker || 0)) + sh[b.id] * (1 / pl.to + (feeRates(b).taker || 0));
   return account.available / per;
 }
 
@@ -3033,12 +3082,12 @@ function syncPairSlider(size, pl) {
 
 // each leg's size, value, margin and fees from the book; the server preview checks both legs
 function updatePairSummary() {
-  const size = +$("#tkSize").value, pl = pairLeverage();
+  const size = +$("#tkSize").value, pl = pairLeverage(), sh = pairShares();
   syncPairSlider(size, pl);
   const legs = pairLegs().map((m, i) => {
     const p = prices[m.id] || {}, ref = (i === 0 ? p.ask : p.bid) || p.mark;
     const lev = m.id === pl.first.id ? pl.lev : pl.to;
-    const usd = size > 0 ? size / 2 : 0, qty = ref && usd ? usd / ref : 0;
+    const usd = size > 0 ? size * sh[m.id] : 0, qty = ref && usd ? usd / ref : 0;
     return { m, ref, lev, usd, qty, fee: usd * feeRates(m).taker, margin: usd / lev };
   });
   const levRow = pl.to < pl.lev
@@ -3048,7 +3097,7 @@ function updatePairSummary() {
   const levNote = pl.change && pl.held ? `<dd class="pair-lev-note">${t("La posizione {sym} già aperta passa da {from}x a {to}x", { sym: esc(pl.second.symbol), from: pl.from, to: pl.to })}</dd>` : "";
   const row = (x, i) => `<dt><span class="${i === 0 ? "up" : "down"}">${i === 0 ? "Long" : "Short"}</span> ${esc(x.m.symbol)}</dt><dd>${x.qty ? `${x.qty.toFixed(x.m.size_decimals)} · ${fusd(x.usd)}` : "—"}</dd>`;
   const tot = (k) => legs.reduce((s, x) => s + x[k], 0);
-  $("#tkPairSum").innerHTML = legs.map(row).join("") +
+  $("#tkPairSum").innerHTML = pairWeightRow(sh) + legs.map(row).join("") +
     `<dt title="${t("La leva di {sym}, come nel suo ticket: la coppia apre le due gambe con la stessa", { sym: esc(pl.first.symbol) })}">${t("Leva")}</dt><dd>${levRow}</dd>${levNote}
      <dt>${t("Margine richiesto")}</dt><dd>${size > 0 ? fusd(tot("margin")) : "—"}</dd>
      <dt>${t("Commissioni stimate")}</dt><dd>${size > 0 ? fusd(tot("fee")) : "—"}</dd>
@@ -3065,7 +3114,7 @@ async function previewPair() {
   if (key === previewPair.key && Date.now() - previewPair.at < 5000) return;
   previewPair.key = key;
   previewPair.at = Date.now();
-  const leg = (id, side) => api("/preview?live=true", { method: "POST", body: JSON.stringify({ market_id: id, side, kind: "market", size: b.size_usd / 2, unit: "usd", slippage_bps: b.slippage_bps }) })
+  const leg = (id, side) => api("/preview?live=true", { method: "POST", body: JSON.stringify({ market_id: id, side, kind: "market", size: b.size_usd * (side === "buy" ? b.long_share : 1 - b.long_share), unit: "usd", slippage_bps: b.slippage_bps }) })
     .catch((e) => ({ ok: false, error: e.message }));
   const rs = await Promise.all([leg(b.long_id, "buy"), leg(b.short_id, "sell")]);
   if (key !== previewPair.key) return;
@@ -3085,7 +3134,8 @@ async function executePair(byMouse) {
     $("#tkMsg").className = "ticket-msg hidden";
   }
   const pl = pairLeverage();
-  if (!askConfirm("order", `${t("Conferma")} Long ${l.symbol} / Short ${s.symbol} · ${fusd(b.size_usd)} · ${pl.lev}x`)) return;
+  const split = b.long_share === 0.5 ? "" : ` · ${fusd(b.size_usd * b.long_share)} / ${fusd(b.size_usd * (1 - b.long_share))}`;
+  if (!askConfirm("order", `${t("Conferma")} Long ${l.symbol} / Short ${s.symbol} · ${fusd(b.size_usd)}${split} · ${pl.lev}x`)) return;
   const btn = $("#tkExec");
   btn.disabled = true;
   try {
@@ -6643,6 +6693,13 @@ function wire() {
   document.addEventListener("click", () => { toggleTfMenu(false); $("#elMenu").classList.add("hidden"); $("#indMenu").classList.add("hidden"); });
   wireIndMenu();
   wireDrawBar();
+  $("#tkPairSum").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-pw]");
+    if (!b || b.disabled) return;
+    pairWeight = b.dataset.pw;
+    store("pairWeight", pairWeight);
+    updateTicketSummary();
+  });
   $("#chartMode").onclick = (e) => { const b = e.target.closest("[data-cm]"); if (b) setChartMode(b.dataset.cm); };
   renderChartMode();
   $("#stFundBtn").onclick = (e) => { e.stopPropagation(); toggleFunding(); };

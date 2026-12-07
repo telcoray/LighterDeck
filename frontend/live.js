@@ -565,12 +565,14 @@ const Live = (() => {
     changed = true;
   }
 
-  // both legs of a spread, the same dollar value on each, as market orders signed here; the second failing
+  // both legs of a spread, half the value each or split by a hedge ratio, as market orders signed here; the second failing
   // leaves the first open and says so, so the ticket can offer to close it
   async function pairOrder(r) {
     if (r.long_id === r.short_id) err(t("Scegli due mercati diversi"));
-    const legs = [[r.long_id, "buy"], [r.short_id, "sell"]].map(([market_id, side]) =>
-      ({ market_id, side, kind: "market", size: r.size_usd / 2, unit: "usd", slippage_bps: r.slippage_bps }));
+    const share = r.long_share === undefined ? 0.5 : +r.long_share;
+    if (!(share >= 0.1 && share <= 0.9)) err(t("Pesi delle gambe fuori misura"));
+    const legs = [[r.long_id, "buy", share], [r.short_id, "sell", 1 - share]].map(([market_id, side, part]) =>
+      ({ market_id, side, kind: "market", size: r.size_usd * part, unit: "usd", slippage_bps: r.slippage_bps }));
     const plans = legs.map((o) => plan(o, true));
     const lev = (id) => (acc && acc.settings && acc.settings[id] && acc.settings[id].leverage) || mkt(id).default_leverage || 1;
     const need = plans.reduce((s, p, i) => s + p.notional / lev(legs[i].market_id), 0);

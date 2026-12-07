@@ -467,11 +467,13 @@ const Paper = (() => {
     return { ok: true, legs: out };
   }
 
-  // both legs of a spread: the same dollar value bought on one market and sold on the other
+  // both legs of a spread: bought on one market and sold on the other, half the value each or split by a hedge ratio
   function pairOrder(r) {
     if (r.long_id === r.short_id) err(t("Scegli due mercati diversi"));
-    const legs = [[r.long_id, "buy"], [r.short_id, "sell"]].map(([market_id, side]) =>
-      ({ market_id, side, kind: "market", size: r.size_usd / 2, unit: "usd", slippage_bps: r.slippage_bps }));
+    const share = r.long_share === undefined ? 0.5 : +r.long_share;
+    if (!(share >= 0.1 && share <= 0.9)) err(t("Pesi delle gambe fuori misura"));
+    const legs = [[r.long_id, "buy", share], [r.short_id, "sell", 1 - share]].map(([market_id, side, part]) =>
+      ({ market_id, side, kind: "market", size: r.size_usd * part, unit: "usd", slippage_bps: r.slippage_bps }));
     const plans = legs.map((o) => plan(o));
     const need = plans.reduce((s, p, i) => s + p.notional / lev(legs[i].market_id), 0), have = account().available;
     if (need > have + 1e-9) err(t("Margine insufficiente per le due gambe: servono {need}, disponibili {have}", { need: fusd(need), have: fusd(have) }));
