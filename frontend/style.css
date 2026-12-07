@@ -2007,7 +2007,7 @@ body:not(.charts-adv) :is(#indBtn, #indMenu, #drawBar) { display: none !importan
 /* the charts' layout: the current one and a caret, the four in a menu under it */
 .layouts .layout-btn { display: inline-flex; gap: 6px; padding: 0 8px; color: var(--text-2); }
 .layout-btn .layout-ico { display: grid; place-items: center; }
-.layouts .layout-btn svg.caret { width: 8px; height: 8px; stroke-width: 1.4; }
+.layouts .layout-btn svg.caret { width: 14px; height: 14px; } /* as More's caret */
 .layout-menu { width: 180px; }
 .layouts .layout-menu button { display: flex; justify-content: flex-start; gap: 9px; }
 .layout-menu button svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.2; }
