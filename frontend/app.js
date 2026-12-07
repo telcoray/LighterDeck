@@ -1675,6 +1675,7 @@ function wireIndMenu() {
   $("#indBtn").onclick = (e) => {
     e.stopPropagation();
     $("#elMenu").classList.add("hidden");
+    $("#layoutMenu").classList.add("hidden");
     const menu = $("#indMenu");
     menu.classList.toggle("hidden");
     if (!menu.classList.contains("hidden")) { renderIndMenu(); fitInView(menu); }
@@ -1841,7 +1842,10 @@ function buildCharts() {
     panels.push(p);
     p.load();
   }
-  $$("#layouts button").forEach((b) => b.classList.toggle("active", b.dataset.layout === layout));
+  // the layout menu: the current one ticked, and its icon on the button
+  $$("#layoutMenu [data-layout]").forEach((b) => { b.classList.toggle("on", b.dataset.layout === layout); b.setAttribute("aria-checked", b.dataset.layout === layout); });
+  const cur = $(`#layoutMenu [data-layout="${layout}"]`);
+  if (cur) $("#layoutBtn .layout-ico").innerHTML = cur.querySelector("svg").outerHTML;
   applyKeyHints();
   setActive(activeIdx);
 }
@@ -6711,7 +6715,7 @@ function wire() {
     }
   };
   $("#tfReset").onclick = (e) => { e.stopPropagation(); shownTfs = [...DEFAULT_TFS]; store("tfs", shownTfs); renderTfs(); };
-  document.addEventListener("click", () => { toggleTfMenu(false); $("#elMenu").classList.add("hidden"); $("#indMenu").classList.add("hidden"); });
+  document.addEventListener("click", () => { toggleTfMenu(false); $("#elMenu").classList.add("hidden"); $("#indMenu").classList.add("hidden"); $("#layoutMenu").classList.add("hidden"); });
   wireIndMenu();
   wireDrawBar();
   $("#tkPairSum").addEventListener("click", (e) => {
@@ -6738,11 +6742,26 @@ function wire() {
     if ($("#elBtn").classList.contains("new")) { $("#elBtn").classList.remove("new"); store("elSeen", true); }
     const menu = $("#elMenu");
     $("#indMenu").classList.add("hidden");
+    $("#layoutMenu").classList.add("hidden");
     menu.classList.toggle("hidden");
     if (!menu.classList.contains("hidden")) { renderChartEls(); fitInView(menu); }
   };
   $("#elMenu").onclick = (e) => { e.stopPropagation(); const b = e.target.closest("[data-el]"); if (b) toggleChartEl(b.dataset.el); };
-  $$("#layouts button").forEach((b) => (b.onclick = () => { layout = b.dataset.layout; store("layout", layout); buildCharts(); }));
+  $("#layoutBtn").onclick = (e) => {
+    e.stopPropagation();
+    $("#elMenu").classList.add("hidden");
+    $("#indMenu").classList.add("hidden");
+    const menu = $("#layoutMenu"), open = menu.classList.toggle("hidden") === false;
+    $("#layoutBtn").setAttribute("aria-expanded", open);
+    if (open) fitInView(menu);
+  };
+  $("#layoutMenu").onclick = (e) => {
+    e.stopPropagation();
+    const b = e.target.closest("[data-layout]");
+    $("#layoutMenu").classList.add("hidden");
+    $("#layoutBtn").setAttribute("aria-expanded", false);
+    if (b && b.dataset.layout !== layout) { layout = b.dataset.layout; store("layout", layout); buildCharts(); }
+  };
   $("#obToggle").onclick = () => toggleBook(!showBook);
   $("#tapeToggle").onclick = () => toggleTape(!showTape);
   $("#mktSelect").onclick = (e) => {
