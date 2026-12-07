@@ -305,6 +305,7 @@ body.reordering { cursor: grabbing; user-select: none; }
 .layouts svg, .tool svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.2; }
 .layouts button { display: grid; place-items: center; }
 .sep { width: 1px; height: 16px; background: var(--line-2); margin: 0 4px; }
+.toolbar .sep { margin: 0; } /* the toolbar's own gap is room enough on each side */
 .tool { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border-radius: 4px; color: var(--muted); font-size: 11px; }
 .tool:hover, .tool.active { color: var(--text); background: var(--raised); }
 .live { display: inline-flex; align-items: center; gap: 7px; color: var(--green); font-size: 11px; }
@@ -2004,9 +2005,9 @@ body:not(.charts-adv) :is(#indBtn, #indMenu, #drawBar) { display: none !importan
 .ind-charts label { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-2); cursor: pointer; white-space: nowrap; }
 .ind-charts label b { color: var(--muted); font-weight: 500; font-family: var(--mono); font-size: 11px; }
 /* the charts' layout: the current one and a caret, the four in a menu under it */
-.layouts .layout-btn { display: inline-flex; gap: 3px; padding: 0 5px 0 7px; color: var(--text-2); }
+.layouts .layout-btn { display: inline-flex; gap: 6px; padding: 0 8px; color: var(--text-2); }
 .layout-btn .layout-ico { display: grid; place-items: center; }
-.layout-btn svg.caret { width: 10px; height: 10px; stroke-width: 1.4; color: var(--muted); }
+.layouts .layout-btn svg.caret { width: 8px; height: 8px; stroke-width: 1.4; }
 .layout-menu { width: 180px; }
 .layouts .layout-menu button { display: flex; justify-content: flex-start; gap: 9px; }
 .layout-menu button svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.2; }
