@@ -5,6 +5,7 @@
 #   sudo bash /opt/lighterdeck-public/deploy/update.sh
 #
 # Nothing on the server is touched until everything is downloaded and the new engine has started once, without keys.
+# Then deploy/discord.py posts what changed to Discord, if /etc/lighterdeck/discord-webhook holds a webhook URL.
 # APP and SERVICES choose another folder or other services.
 set -euo pipefail
 
@@ -19,16 +20,16 @@ engine_hash() {
   (cd "$1" && find . -path ./bin -prune -o -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)
 }
 
-fetch() { # branch, folder
+fetch() { # branch or commit, folder
   mkdir -p "$2"
-  curl -fsSL "https://codeload.github.com/$REPO/tar.gz/refs/heads/$1" | tar -xz --strip-components=1 --no-same-owner -C "$2"
+  curl -fsSL "https://codeload.github.com/$REPO/tar.gz/$1" | tar -xz --strip-components=1 --no-same-owner -C "$2"
 }
 
 new_engine() { # the fingerprint wanted: downloads that build, tries it, puts it in place
   local want="$1" i out data
   for i in $(seq 1 40); do # GitHub takes a couple of minutes to build it after a push
     rm -rf "$TMP/engine"
-    if fetch engine-bin "$TMP/engine" 2>/dev/null && [ "$(cat "$TMP/engine/engine.sha")" = "$want" ]; then break; fi
+    if fetch refs/heads/engine-bin "$TMP/engine" 2>/dev/null && [ "$(cat "$TMP/engine/engine.sha")" = "$want" ]; then break; fi
     if [ "$i" = 40 ]; then
       echo "GitHub hasn't built the engine for this version: see https://github.com/$REPO/actions. Nothing was changed." >&2
       exit 1
@@ -53,10 +54,12 @@ main() {
   if [ "${1:-}" = --engine-hash ]; then engine_hash "$2"; return; fi
   TMP=$(mktemp -d)
   trap 'rm -rf "$TMP"' EXIT
-  local want have=none s port up failed=0
+  local want have=none s port up failed=0 sha
 
   echo "Downloading LighterDeck..."
-  fetch main "$TMP/src"
+  # main's latest commit, by its id: what is installed and what Discord is told are the same
+  sha=$(curl -fsSL -H "Accept: application/vnd.github.sha" "https://api.github.com/repos/$REPO/commits/main")
+  fetch "$sha" "$TMP/src"
   want=$(bash "$TMP/src/deploy/update.sh" --engine-hash "$TMP/src/engine")
   if [ -f "$APP/engine/bin/ldengine" ] && [ -f "$APP/engine/bin/engine.sha" ]; then have=$(cat "$APP/engine/bin/engine.sha"); fi
   if [ "$want" != "$have" ]; then new_engine "$want"; else echo "The engine hasn't changed."; fi
@@ -86,6 +89,7 @@ main() {
       failed=1
     fi
   done
+  if [ "$failed" = 0 ]; then python3 "$APP/deploy/discord.py" --repo "$REPO" --app "$APP" --sha "$sha" || true; fi
   return $failed
 }
 
