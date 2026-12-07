@@ -7,15 +7,26 @@ import lighter_api, main
 from fastapi.testclient import TestClient
 
 SENT = []
+class BatchResp:
+    def __init__(self, code=200, message=None, tx_hash=None):
+        self.code, self.message, self.tx_hash = code, message, tx_hash or []
 class Signer:
     async def create_order(self, **kw):
         SENT.append(kw); return None, "ok", None
+    def sign_create_order(self, **kw):
+        SENT.append(kw); return 14, str(kw), "h", None
+    async def send_tx_batch(self, types, infos):
+        return BatchResp(200, None, ["h"] * len(types))
     async def close(self): pass
 
 m = lighter_api.Market({"market_id": 1, "symbol": "BTC", "size_decimals": 5, "price_decimals": 1, "min_base_amount": "0.0002", "min_quote_amount": "10", "last_trade_price": "76000"})
 m.max_leverage = 50
 main.api.markets = {1: m}
 main.api.signer = Signer()
+async def fake_nonce(path, params=None, headers=None):
+    assert path == "/api/v1/nextNonce", path
+    return {"nonce": 100}
+main.api._get = fake_nonce
 main.feed.mark = lambda mid: 76000.0
 main.feed.stats = {1: {"mark": 76000.0, "bid": 75990.0, "ask": 76010.0}}
 main.feed.updated_at = time.time()
@@ -64,15 +75,12 @@ check("scale: more at the lower prices", sizes == sorted(sizes, reverse=True) an
 r = order(kind="scale", scale_from=70000, scale_to=80000, scale_count=3); check("scale crossing the market refused", r.status_code == 400 and not SENT and "80000" in r.text, r.text)
 r = order(size=30, kind="scale", scale_from=70000, scale_to=74000, scale_count=5); check("scale under the minimum refused", r.status_code == 400 and not SENT, r.text)
 r = order(kind="scale", scale_from=70000, scale_to=74000, scale_count=25); check("scale over 20 orders refused", r.status_code == 400, r.text)
-# a failure half way says how far it got
+# a rejected scale batch reports the error
 class Fail(Signer):
-    n = 0
-    async def create_order(self, **kw):
-        Fail.n += 1
-        if Fail.n == 3: return None, None, "boom"
-        return None, "ok", None
+    async def send_tx_batch(self, types, infos):
+        return BatchResp(400, "boom")
 main.api.signer = Fail()
-r = order(kind="scale", scale_from=70000, scale_to=74000, scale_count=5); check("scale failing half way reports it", r.status_code == 400 and "2" in r.text and "5" in r.text, r.text)
+r = order(kind="scale", scale_from=70000, scale_to=74000, scale_count=5); check("scale batch failure reports error", r.status_code == 400 and "boom" in r.text, r.text)
 main.api.signer = Signer()
 # chase and iceberg: start a rule on the engine, nothing goes out from the request itself
 main.engine.armed = False

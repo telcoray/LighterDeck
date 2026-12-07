@@ -774,12 +774,10 @@ async def place_order(o: OrderReq):
             engine.start_working("iceberg", o.market_id, plan["side"], plan["size"], reduce_only=o.reduce_only, price=m.round_price(o.price),
                                  slice_pct=o.ice_slice, post_only=o.post_only)
         elif o.kind == "scale":
-            for i, x in enumerate(plan["scale_levels"]):
-                try:
-                    await api.limit_order(o.market_id, x["qty"] * plan["side"], x["price"], reduce_only=o.reduce_only, post_only=o.post_only)
-                except Exception as e:
-                    raise RuntimeError(L(f"Scale: {i} ordini su {len(plan['scale_levels'])} inviati, poi: {e}",
-                                         f"Scale: {i} of {len(plan['scale_levels'])} orders sent, then: {e}"))
+            await api.limit_orders_batch(
+                o.market_id, [(x["qty"] * plan["side"], x["price"]) for x in plan["scale_levels"]],
+                reduce_only=o.reduce_only, post_only=o.post_only,
+            )
         elif o.reduce_only:
             if o.kind == "limit":
                 await api.limit_order(o.market_id, signed, o.price, reduce_only=True, post_only=o.post_only)
@@ -841,18 +839,13 @@ async def pair_order(r: PairReq):
         if need > acc["available"]:
             raise HTTPException(400, L(f"Margine insufficiente per le due gambe: servono {need:,.2f} USD, disponibili {acc['available']:,.2f}",
                                        f"Not enough margin for both legs: {need:,.2f} USD needed, {acc['available']:,.2f} available"))
-    done = []
-    for o, plan in zip(legs, plans):
-        m = api.markets[o.market_id]
-        try:
-            await api.entry(o.market_id, plan["size"] * plan["side"], "market", plan["worst"], None, None,
-                            slippage_pct=plan["slippage_bps"] / 100)
-        except Exception as e:
-            engine.note(f"pair order: {m.symbol} leg failed: {e}", "error")
-            if not done:
-                raise HTTPException(400, str(e))
-            return {"ok": False, "error": str(e), "filled": done, "failed": {"market_id": o.market_id, "symbol": m.symbol}}
-        done.append({"market_id": o.market_id, "symbol": m.symbol, "side": o.side, "size": plan["size"], "price": plan["ref"]})
+    try:
+        await api.basket_orders([(o.market_id, plan["size"] * plan["side"], plan["worst"]) for o, plan in zip(legs, plans)])
+    except Exception as e:
+        engine.note(f"pair order failed: {e}", "error")
+        raise HTTPException(400, str(e))
+    done = [{"market_id": o.market_id, "symbol": api.markets[o.market_id].symbol, "side": o.side, "size": plan["size"], "price": plan["ref"]}
+            for o, plan in zip(legs, plans)]
     engine.note(f"manual pair: long {done[0]['size']} {done[0]['symbol']} / short {done[1]['size']} {done[1]['symbol']}", "warning")
     _add_pair(r.long_id, r.short_id, done[0]["size"], done[1]["size"], done[0]["price"], done[1]["price"])
     return {"ok": True, "legs": done}
@@ -1075,27 +1068,31 @@ async def close_pair(pair_id: str, fraction: float = 1.0):
     if not p:
         raise HTTPException(400, L("Coppia non trovata", "Pair not found"))
     f = min(max(fraction, 0.0), 1.0)
-    errors = []
+    to_close = []
+    slip = config.MAX_SLIPPAGE_PCT / 100
     for key, mid, sign in (("long", p["long_id"], 1), ("short", p["short_id"], -1)):
         m = api.markets[mid]
         size = round(p[f"{key}_qty"] * f, m.size_decimals)
         if size <= 0:
             continue
         try:
-            try:
-                ref = risk.quote(mid, -sign)
-            except Blocked:
-                ref = feed.mark(mid)
-            await api.market_order(mid, -sign * size, ref, reduce_only=True)
-            p[f"{key}_qty"] = round(p[f"{key}_qty"] - size, m.size_decimals)
+            ref = risk.quote(mid, -sign)
+        except Blocked:
+            ref = feed.mark(mid)
+        signed = -sign * size
+        worst = m.round_price(ref * (1 - slip if signed < 0 else 1 + slip))
+        to_close.append((key, m, size, (mid, signed, worst)))
+    if to_close:
+        try:
+            await api.basket_orders([x[3] for x in to_close], reduce_only=True)
         except Exception as e:
-            errors.append(f"{m.symbol}: {e}")
+            engine.note(f"manual close {int(f * 100)}% of pair {api.markets[p['long_id']].symbol}/{api.markets[p['short_id']].symbol} failed: {e}", "error")
+            raise HTTPException(400, str(e))
+        for key, m, size, _ in to_close:
+            p[f"{key}_qty"] = round(p[f"{key}_qty"] - size, m.size_decimals)
     keep = [x for x in pairs if x["id"] != pair_id] + ([p] if p["long_qty"] > 0 and p["short_qty"] > 0 and f < 0.999 else [])
     _save_pairs(keep)
-    engine.note(f"manual close {int(f * 100)}% of pair {api.markets[p['long_id']].symbol}/{api.markets[p['short_id']].symbol}"
-                + (f" ({'; '.join(errors)})" if errors else ""), "warning" if not errors else "error")
-    if errors:
-        raise HTTPException(400, "; ".join(errors))
+    engine.note(f"manual close {int(f * 100)}% of pair {api.markets[p['long_id']].symbol}/{api.markets[p['short_id']].symbol}", "warning")
     return {"ok": True}
 
 

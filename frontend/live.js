@@ -538,11 +538,10 @@ const Live = (() => {
       note(`twap ${o.side} ${pl.size} ${m.symbol} over ${o.twap_minutes}m`, "warning");
       return { ok: true, size: pl.size, armed: auto.armed };
     }
-    if (o.kind === "scale") { // several limits, each its own transaction
-      for (const [i, x] of pl.scale_levels.entries()) {
-        try { await limitOrder(m, x.qty * pl.side, x.price, !!o.reduce_only, !!o.post_only); }
-        catch (e) { err(t("Scale: {i} ordini su {n} inviati, poi: {err}", { i, n: pl.scale_levels.length, err: e.message })); }
-      }
+    if (o.kind === "scale") { // several limits in one batch
+      const base = coi(), tif = o.post_only ? POST_ONLY : GTT, isAsk = pl.side < 0 ? 1 : 0, reduce = o.reduce_only ? 1 : 0;
+      await sendBatch(pl.scale_levels.map((x, i) => (n) => sign("SignCreateOrder", m.id, base + i,
+        sizeInt(m, x.qty), priceInt(m, roundPrice(m, x.price)), isAsk, LIMIT, tif, reduce, 0, -1, 0, 0, 0, 0, 0, 0, n)));
       note(`scale ${o.side} ${pl.size} ${m.symbol}, ${pl.scale_levels.length} orders`, "warning");
       return { ok: true, size: pl.size, armed: auto.armed };
     }
@@ -642,18 +641,13 @@ const Live = (() => {
     const lev = (id) => (acc && acc.settings && acc.settings[id] && acc.settings[id].leverage) || mkt(id).default_leverage || 1;
     const need = plans.reduce((s, p, i) => s + p.notional / lev(legs[i].market_id), 0);
     if (acc && need > acc.available) err(t("Margine insufficiente per le due gambe: servono {need}, disponibili {have}", { need: need.toFixed(2), have: acc.available.toFixed(2) }));
-    const done = [];
-    for (const [i, o] of legs.entries()) {
-      const m = mkt(o.market_id), pl = plans[i];
-      try {
-        await marketOrder(m, pl.size * pl.side, pl.ref, false, pl.slippage_bps / 10000);
-      } catch (e) {
-        note(`pair order: ${m.symbol} leg failed: ${e.message}`, "error");
-        if (!done.length) throw e;
-        return { ok: false, error: e.message, filled: done, failed: { market_id: m.id, symbol: m.symbol } };
-      }
-      done.push({ market_id: m.id, symbol: m.symbol, side: o.side, size: pl.size, price: pl.ref });
-    }
+    const base = coi();
+    await sendBatch(legs.map((o, i) => {
+      const m = mkt(o.market_id), pl = plans[i], signed = pl.size * pl.side;
+      return (n) => sign("SignCreateOrder", m.id, base + i, sizeInt(m, signed), priceInt(m, roundPrice(m, pl.worst)),
+        signed < 0 ? 1 : 0, MARKET, IOC, 0, 0, 0, 0, 0, 0, 0, 0, 0, n);
+    }));
+    const done = legs.map((o, i) => ({ market_id: o.market_id, symbol: mkt(o.market_id).symbol, side: o.side, size: plans[i].size, price: plans[i].ref }));
     note(`pair: long ${done[0].size} ${done[0].symbol} / short ${done[1].size} ${done[1].symbol}`, "warning");
     addPair(r.long_id, r.short_id, done[0].size, done[1].size, done[0].price, done[1].price);
     return { ok: true, legs: done };
@@ -691,23 +685,28 @@ const Live = (() => {
     return req.then((r) => { auto = { ...auto, pairs: r.pairs }; }).catch(() => {});
   }
 
-  // a share of a pair: that share of each leg's own quantity, reduce-only, so the rest of a bigger position stays
+  // a share of a pair: that share of each leg's own quantity, reduce-only, sent together in one batch
   async function closePair(id, fraction) {
     const list = livePairs(), p = list.find((x) => x.id === id) || err(t("Coppia non trovata"));
-    const f = Math.min(Math.max(fraction, 0), 1), errors = [];
+    const f = Math.min(Math.max(fraction, 0), 1);
+    const toClose = [];
     for (const [key, mid, side] of [["long", p.long_id, 1], ["short", p.short_id, -1]]) {
       const m = mkt(mid), size = +(p[`${key}_qty`] * f).toFixed(m.size_decimals);
       if (!(size > 0)) continue;
-      try {
-        await marketOrder(m, -side * size, quote(mid, -side), true);
-        p[`${key}_qty`] = +(p[`${key}_qty`] - size).toFixed(m.size_decimals);
-      } catch (e) { errors.push(`${m.symbol}: ${e.message}`); }
+      const signed = -side * size, ref = quote(mid, -side), isAsk = signed < 0;
+      const worst = roundPrice(m, ref * (isAsk ? 1 - SLIP : 1 + SLIP));
+      toClose.push({ key, m, size, signed, isAsk, worst });
+    }
+    if (toClose.length) {
+      const base = coi();
+      await sendBatch(toClose.map((x, i) => (n) => sign("SignCreateOrder", x.m.id, base + i,
+        sizeInt(x.m, x.signed), priceInt(x.m, x.worst), x.isAsk ? 1 : 0, MARKET, IOC, 1, 0, 0, 0, 0, 0, 0, 0, 0, n)));
+      for (const x of toClose) p[`${x.key}_qty`] = +(p[`${x.key}_qty`] - x.size).toFixed(x.m.size_decimals);
     }
     const left = list.filter((x) => x.id !== id || (f < 0.999 && x.long_qty > 0 && x.short_qty > 0));
     savePairs(left);
     await syncWatched(id, left.find((x) => x.id === id));
-    note(`close ${Math.round(f * 100)}% of pair ${pairSym(p)}` + (errors.length ? ` (${errors.join("; ")})` : ""), errors.length ? "error" : "warning");
-    if (errors.length) err(errors.join("; "));
+    note(`close ${Math.round(f * 100)}% of pair ${pairSym(p)}`, "warning");
     return { ok: true };
   }
 
