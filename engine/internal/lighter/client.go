@@ -288,7 +288,8 @@ func (c *Client) StartTxWS(ctx context.Context) {
 // /api/v1/sendTx when the WebSocket is not connected.
 func (c *Client) SendTx(ctx context.Context, txType uint8, txInfo string) (string, error) {
 	if c.txWS != nil {
-		rep, err := c.txWS.send(ctx, "jsonapi/sendtx", map[string]any{"tx_type": txType, "tx_info": txInfo})
+		// Lighter's WS jsonapi/sendtx expects tx_info as a JSON object (REST /api/v1/sendTx takes a form string).
+		rep, err := c.txWS.send(ctx, "jsonapi/sendtx", map[string]any{"tx_type": txType, "tx_info": json.RawMessage(txInfo)})
 		if err == nil {
 			return rep.txHash, nil
 		}

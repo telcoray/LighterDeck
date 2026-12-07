@@ -18,14 +18,15 @@ import (
 // A fake Lighter on localhost: nothing leaves the test. It answers the reads with fixed data and keeps every
 // signed transaction sent to it.
 type fakeServer struct {
-	mu         sync.Mutex
-	txs        []map[string]any
-	wsTxs      []map[string]any
-	types      []string
-	nonce      int64
-	nonceCalls int
-	badNonce   int // sendTx calls refused for their nonce
-	auth       []string
+	mu          sync.Mutex
+	txs         []map[string]any
+	wsTxs       []map[string]any
+	types       []string
+	nonce       int64
+	nonceCalls  int
+	badNonce    int  // sendTx calls refused for their nonce
+	dropWSReply bool // accept tx on WS, advance server nonce, close socket without replying
+	auth        []string
 }
 
 func (f *fakeServer) handler() http.Handler {
@@ -100,24 +101,38 @@ func (f *fakeServer) handler() http.Handler {
 			var req struct {
 				Type string `json:"type"`
 				Data struct {
-					ID     string `json:"id"`
-					TxType int    `json:"tx_type"`
-					TxInfo string `json:"tx_info"`
+					ID     string          `json:"id"`
+					TxType int             `json:"tx_type"`
+					TxInfo json.RawMessage `json:"tx_info"`
 				} `json:"data"`
 			}
 			if json.Unmarshal(raw, &req) != nil || req.Type != "jsonapi/sendtx" {
 				continue
 			}
+			// Mirror Lighter's real WS validation: tx_info must be a JSON object, not a quoted string.
+			if len(req.Data.TxInfo) == 0 || req.Data.TxInfo[0] != '{' {
+				b, _ := json.Marshal(map[string]any{"id": req.Data.ID, "error": map[string]any{"code": 21501, "message": "invalid tx info"}})
+				_ = conn.Write(r.Context(), websocket.MessageText, b)
+				continue
+			}
 			f.mu.Lock()
 			bad := f.badNonce > 0
+			drop := f.dropWSReply
 			if bad {
 				f.badNonce--
 			} else {
 				var tx map[string]any
-				_ = json.Unmarshal([]byte(req.Data.TxInfo), &tx)
+				_ = json.Unmarshal(req.Data.TxInfo, &tx)
 				f.wsTxs = append(f.wsTxs, tx)
+				if drop {
+					f.dropWSReply = false
+					// Next /api/v1/nextNonce will return f.nonce+1 (> tx nonce), simulating server acceptance.
+				}
 			}
 			f.mu.Unlock()
+			if drop {
+				return // close WS without replying
+			}
 			var resp any
 			if bad {
 				resp = map[string]any{"id": req.Data.ID, "error": map[string]any{"code": 21104, "message": "invalid nonce"}}
@@ -426,6 +441,32 @@ func TestWSSendTxAndFallback(t *testing.T) {
 	f.mu.Unlock()
 	if wsN != 2 || restN != 1 {
 		t.Fatalf("expected REST fallback, got ws=%d rest=%d", wsN, restN)
+	}
+}
+
+func TestWSDropAfterAcceptConfirmedViaNonce(t *testing.T) {
+	f, tr := setup(t)
+	wsCtx, cancelWS := context.WithCancel(context.Background())
+	defer cancelWS()
+	tr.c.StartTxWS(wsCtx)
+	for i := 0; i < 200 && !tr.c.txWS.connected(); i++ {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !tr.c.txWS.connected() {
+		t.Fatal("tx websocket did not connect")
+	}
+	// Server receives the tx (nonce 1) and closes the WS without replying; nextNonce returns 2 (> 1).
+	f.mu.Lock()
+	f.dropWSReply = true
+	f.mu.Unlock()
+	if _, err := tr.StopOrder(context.Background(), 1, 0.01, 99500, "sl"); err != nil {
+		t.Fatalf("tx accepted before ws drop must be confirmed via nonce, got err: %v", err)
+	}
+	f.mu.Lock()
+	wsN, restN := len(f.wsTxs), len(f.txs)
+	f.mu.Unlock()
+	if wsN != 1 || restN != 0 {
+		t.Fatalf("expected 1 WS tx and 0 duplicate REST txs, got ws=%d rest=%d", wsN, restN)
 	}
 }
 

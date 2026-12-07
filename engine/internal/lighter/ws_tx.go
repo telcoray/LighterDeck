@@ -14,7 +14,10 @@ import (
 	"github.com/coder/websocket"
 )
 
-var errWSNotConnected = errors.New("tx websocket not connected")
+var (
+	errWSNotConnected = errors.New("tx websocket not connected")
+	errWSAmbiguous    = errors.New("ws/sendtx: outcome unknown")
+)
 
 type wsTxReply struct {
 	txHash   string
@@ -92,7 +95,7 @@ func (s *txSocket) dialAndServe(ctx context.Context, wsURL string) error {
 		s.mu.Unlock()
 		_ = conn.CloseNow()
 		for _, ch := range pending {
-			ch <- wsTxReply{err: errors.New("tx websocket closed before reply")}
+			ch <- wsTxReply{err: fmt.Errorf("%w: tx websocket closed before reply", errWSAmbiguous)}
 		}
 	}()
 
@@ -255,7 +258,7 @@ func (s *txSocket) send(ctx context.Context, msgType string, data map[string]any
 		s.mu.Lock()
 		delete(s.pending, id)
 		s.mu.Unlock()
-		return wsTxReply{}, errors.New("ws/sendtx: timeout waiting for reply")
+		return wsTxReply{}, fmt.Errorf("%w: timeout waiting for reply", errWSAmbiguous)
 	}
 }
 

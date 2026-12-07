@@ -557,6 +557,18 @@ func (t *Trader) send(ctx context.Context, what string, sign func(tx *lgclient.T
 			slog.Info(what+" ok", "tx", txHash)
 			return nil
 		}
+		if errors.Is(err, errWSAmbiguous) {
+			// The frame left the wire before the WS closed or timed out: check Lighter's nonce so an already-accepted
+			// transaction is not reported as failed and duplicated by an automation.
+			if next, nerr := t.c.NextNonce(ctx, account, keyIndex); nerr == nil {
+				t.nonce, t.nonceSet = next, true
+				if next > nonce {
+					slog.Warn(what+" accepted (confirmed via nonce after ws drop)", "nonce", nonce, "next", next)
+					return nil
+				}
+				break
+			}
+		}
 		t.nonceSet = false
 		if !strings.Contains(strings.ToLower(err.Error()), "nonce") {
 			break

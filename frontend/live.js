@@ -145,14 +145,21 @@ const Live = (() => {
     for (const [id, p] of txPending) {
       clearTimeout(p.timer);
       txPending.delete(id);
-      p.reject(new Error(reason));
+      const e = new Error(reason);
+      e.ambiguous = true;
+      p.reject(e);
     }
   }
   function wsSendTx(type, data) {
     if (!fills || fills.readyState !== 1) return null;
     const id = String(++txSeq);
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => { txPending.delete(id); reject(new Error("ws sendTx timeout")); }, 10000);
+      const timer = setTimeout(() => {
+        txPending.delete(id);
+        const e = new Error("ws sendTx timeout");
+        e.ambiguous = true;
+        reject(e);
+      }, 10000);
       txPending.set(id, { resolve, reject, timer });
       try {
         fills.send(JSON.stringify({ type, data: { id, ...data } }));
@@ -234,10 +241,12 @@ const Live = (() => {
       for (let attempt = 0; attempt < 2; attempt++) {
         const cached = nonce !== null;
         if (!cached) nonce = (await get("nextNonce", { account_index: cred.account_index, api_key_index: cred.api_key_index })).nonce;
+        const usedNonce = nonce;
         try {
-          const tx = build(nonce);
+          const tx = build(usedNonce);
           if (market) timeFill(market.coi, market.sym);
-          const ws = wsSendTx("jsonapi/sendtx", { tx_type: tx.txType, tx_info: tx.txInfo });
+          // Lighter's WS jsonapi/sendtx expects tx_info as a JSON object (REST /api/v1/sendTx takes a form string).
+          const ws = wsSendTx("jsonapi/sendtx", { tx_type: tx.txType, tx_info: JSON.parse(tx.txInfo) });
           let body = ws ? await ws : null;
           if (!body) {
             const r = await fetch(`${net.url}/api/v1/sendTx`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -245,11 +254,21 @@ const Live = (() => {
             body = await r.json().catch(() => ({}));
             if (!r.ok || body.code !== 200) err(body.message || `sendTx: ${r.status}`);
           }
-          nonce++;
+          nonce = usedNonce + 1;
           for (const k in orders) delete orders[k];
           changed = true;
           return body;
         } catch (e) {
+          if (e && e.ambiguous) {
+            const cur = await get("nextNonce", { account_index: cred.account_index, api_key_index: cred.api_key_index }).then((x) => x.nonce).catch(() => null);
+            nonce = cur;
+            if (cur !== null && cur > usedNonce) {
+              for (const k in orders) delete orders[k];
+              changed = true;
+              return { code: 200, tx_hash: null };
+            }
+            throw e;
+          }
           nonce = null;
           if (cached && attempt === 0 && /nonce/i.test(String((e && e.message) || e))) continue;
           throw e;
@@ -266,8 +285,9 @@ const Live = (() => {
       for (let attempt = 0; attempt < 2; attempt++) {
         const cached = nonce !== null;
         if (!cached) nonce = (await get("nextNonce", { account_index: cred.account_index, api_key_index: cred.api_key_index })).nonce;
+        const usedNonce = nonce;
         try {
-          const txs = builds.map((build, i) => build(nonce + i));
+          const txs = builds.map((build, i) => build(usedNonce + i));
           const txTypes = JSON.stringify(txs.map((x) => x.txType)), txInfos = JSON.stringify(txs.map((x) => x.txInfo));
           const ws = wsSendTx("jsonapi/sendtxbatch", { tx_types: txTypes, tx_infos: txInfos });
           let body = ws ? await ws : null;
@@ -277,11 +297,21 @@ const Live = (() => {
             body = await r.json().catch(() => ({}));
             if (!r.ok || body.code !== 200) err(body.message || `sendTxBatch: ${r.status}`);
           }
-          nonce += txs.length;
+          nonce = usedNonce + txs.length;
           for (const k in orders) delete orders[k];
           changed = true;
           return body;
         } catch (e) {
+          if (e && e.ambiguous) {
+            const cur = await get("nextNonce", { account_index: cred.account_index, api_key_index: cred.api_key_index }).then((x) => x.nonce).catch(() => null);
+            nonce = cur;
+            if (cur !== null && cur >= usedNonce + builds.length) {
+              for (const k in orders) delete orders[k];
+              changed = true;
+              return { code: 200, tx_hash: null };
+            }
+            throw e;
+          }
           nonce = null;
           if (cached && attempt === 0 && /nonce/i.test(String((e && e.message) || e))) continue;
           throw e;
