@@ -21,7 +21,7 @@ const Live = (() => {
 
   let cred = null;          // { account_index, api_key_index, key }
   let ready = null;         // the signer, once loaded
-  let acc = null, accAt = 0, timer = null;
+  let acc = null, accAt = 0, timer = null, refreshTimer = null;
   let nonce = null, queue = Promise.resolve();
   let auth = { token: null, until: 0 };
   let fees = null, feesAt = 0; // this account's own rates (its plan, not the market's listing)
@@ -163,6 +163,13 @@ const Live = (() => {
       }
     });
   }
+  function scheduleRefresh() {
+    if (refreshTimer || cooling()) return;
+    refreshTimer = setTimeout(() => {
+      refreshTimer = null;
+      if (Live.on && cred && !cooling()) refresh().catch(() => {});
+    }, 80);
+  }
   function fillSocket() {
     if (fills || !cred || !info.ws_url) return;
     const ws = (fills = new WebSocket(info.ws_url)), channel = `account_all_trades/${cred.account_index}`;
@@ -180,8 +187,12 @@ const Live = (() => {
         if (code != null && code !== 200) return p.reject(new Error(d.message || msg.message || `sendTx: ${code}`));
         return p.resolve({ code: 200, tx_hash: d.tx_hash ?? msg.tx_hash, ...d });
       }
-      if (msg.type !== "update/account_all_trades" || !waiting.size) return;
-      for (const x of Object.values(msg.trades || {}).flat()) {
+      if (msg.type !== "update/account_all_trades") return;
+      const list = Object.values(msg.trades || {}).flat();
+      if (!list.length) return;
+      for (const x of list) {
+        if (x.market_id != null) delete orders[x.market_id];
+        if (!waiting.size) continue;
         const w = waiting.get(+x.ask_client_id) || waiting.get(+x.bid_client_id);
         if (!w) continue;
         waiting.delete(w.coi); // its first fill
@@ -189,6 +200,8 @@ const Live = (() => {
         note(`${w.sym} filled in ${ms} ms`);
         try { localStorage.setItem(FILLS, JSON.stringify([ms, ...fillTimes()].slice(0, 20))); } catch {}
       }
+      changed = true;
+      scheduleRefresh();
     };
     ws.onclose = () => {
       if (fills !== ws) return;
@@ -233,6 +246,7 @@ const Live = (() => {
             if (!r.ok || body.code !== 200) err(body.message || `sendTx: ${r.status}`);
           }
           nonce++;
+          for (const k in orders) delete orders[k];
           changed = true;
           return body;
         } catch (e) {
@@ -264,6 +278,7 @@ const Live = (() => {
             if (!r.ok || body.code !== 200) err(body.message || `sendTxBatch: ${r.status}`);
           }
           nonce += txs.length;
+          for (const k in orders) delete orders[k];
           changed = true;
           return body;
         } catch (e) {
@@ -1009,6 +1024,8 @@ const Live = (() => {
     if (fills) { const old = fills; fills = null; old.close(); }
     clearTxPending("disconnected");
     clearInterval(timer);
+    clearTimeout(refreshTimer);
+    refreshTimer = null;
     clearInterval(autoTimer);
     auto = { on: false };
     cred = acc = null;

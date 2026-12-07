@@ -121,7 +121,8 @@ type Engine struct {
 
 	dmu     sync.Mutex // the markets woken by the book, and those this engine watches
 	dirty   map[int]bool
-	refresh bool // read the account at the next pass (a key just arrived)
+	fillHit map[int]bool // markets with a real-time fill from WS: bypass WorkingCheck wait
+	refresh bool         // read the account at the next pass (a key just arrived or a fill landed)
 	watch   map[int]bool
 	wake    chan struct{}
 	changed func() // called after anything the site shows has changed
@@ -132,7 +133,7 @@ type Engine struct {
 
 func New(api Lighter, prices Prices, book Book, rk Risk, dir, name string) (*Engine, error) {
 	e := &Engine{api: api, prices: prices, book: book, risk: rk, name: name, dir: dir, rules: map[string]*Rule{},
-		atr: map[int]atrHit{}, dirty: map[int]bool{}, watch: map[int]bool{}, wake: make(chan struct{}, 1),
+		atr: map[int]atrHit{}, dirty: map[int]bool{}, fillHit: map[int]bool{}, watch: map[int]bool{}, wake: make(chan struct{}, 1),
 		changed: func() {}, now: func() float64 { return float64(time.Now().UnixNano()) / 1e9 }, random: randFloat}
 	if err := e.load(); err != nil {
 		return nil, err
@@ -394,8 +395,8 @@ func (e *Engine) Run(ctx context.Context) {
 // worked orders when a second has gone by or their market moved.
 func (e *Engine) Pass(ctx context.Context, lastTick, lastWork *float64) {
 	e.dmu.Lock()
-	dirty, refresh := e.dirty, e.refresh
-	e.dirty, e.refresh = map[int]bool{}, false
+	dirty, fillHit, refresh := e.dirty, e.fillHit, e.refresh
+	e.dirty, e.fillHit, e.refresh = map[int]bool{}, map[int]bool{}, false
 	e.dmu.Unlock()
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -407,9 +408,16 @@ func (e *Engine) Pass(ctx context.Context, lastTick, lastWork *float64) {
 		e.react(ctx, dirty, now)
 	}
 	worked := e.workedMarkets()
-	hit := false
+	hit := len(fillHit) > 0
 	for id := range dirty {
 		hit = hit || worked[id]
+	}
+	if len(fillHit) > 0 {
+		for _, r := range e.rules {
+			if workingKinds[r.Type] && r.Enabled && fillHit[r.MarketID] {
+				r.State.Checked = 0
+			}
+		}
 	}
 	if now-*lastWork >= 1 || hit {
 		*lastWork = now
@@ -441,6 +449,20 @@ func (e *Engine) onQuote(mid int) {
 // Refresh reads the account at the next pass, right away (the key just arrived or changed).
 func (e *Engine) Refresh() {
 	e.dmu.Lock()
+	e.refresh = true
+	e.dmu.Unlock()
+	select {
+	case e.wake <- struct{}{}:
+	default:
+	}
+}
+
+// OnFill wakes the engine immediately when Lighter's trade WebSocket reports a fill on mid:
+// refreshes account state (for stops/exits) and forces working orders (chase/iceberg) on mid to reconcile now.
+func (e *Engine) OnFill(mid int) {
+	e.dmu.Lock()
+	e.dirty[mid] = true
+	e.fillHit[mid] = true
 	e.refresh = true
 	e.dmu.Unlock()
 	select {

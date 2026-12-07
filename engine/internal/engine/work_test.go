@@ -269,3 +269,23 @@ func TestMarketOrderForSite(t *testing.T) {
 		t.Fatal("an unknown market went through")
 	}
 }
+
+func TestIcebergOnFillWakesImmediately(t *testing.T) {
+	r := newRig(t, false)
+	r.start(t, "iceberg", 1, 1.0, "price", 95.0, "slice_pct", 25)
+	var lastTick, lastWork float64
+	r.eng.Pass(ctx, &lastTick, &lastWork) // places slice 1
+	check(t, "first slice placed", len(r.api.sent) == 1, r.api.sent)
+	// Slice 1 fills immediately (clock has NOT advanced WorkingCheck = 3s yet).
+	r.api.end(1, "filled", r.api.sent[0].Size)
+	r.later(0.05)
+	// Without OnFill, Pass would not check the working order yet.
+	r.eng.Pass(ctx, &lastTick, &lastWork)
+	check(t, "without fill event, still waiting", len(r.api.sent) == 1, r.api.sent)
+	// With OnFill from WS, Pass reconciles immediately and the next pass places slice 2.
+	r.eng.OnFill(1)
+	r.eng.Pass(ctx, &lastTick, &lastWork)
+	r.eng.OnFill(1)
+	r.eng.Pass(ctx, &lastTick, &lastWork)
+	check(t, "OnFill reconciles and places next slice without waiting WorkingCheck", len(r.api.sent) == 2, r.api.sent)
+}

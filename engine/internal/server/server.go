@@ -24,9 +24,10 @@ import (
 )
 
 type slot struct {
-	eng    *engine.Engine
-	trader *lighter.Trader
-	cancel context.CancelFunc
+	eng        *engine.Engine
+	trader     *lighter.Trader
+	cancel     context.CancelFunc
+	tradeWatch int
 }
 
 // Host runs the engines: the deck's own ("deck") and one per visitor (their account number).
@@ -34,6 +35,7 @@ type Host struct {
 	Client  *lighter.Client
 	Prices  *feed.Prices
 	Book    *feed.Book
+	Trades  *feed.AccountTrades
 	DataDir string
 	Token   string
 
@@ -46,9 +48,25 @@ type Host struct {
 	bump    chan struct{} // closed and replaced at every change
 }
 
-func NewHost(ctx context.Context, c *lighter.Client, prices *feed.Prices, book *feed.Book, dataDir, token string) *Host {
-	return &Host{Client: c, Prices: prices, Book: book, DataDir: dataDir, Token: token, ctx: ctx,
+func NewHost(ctx context.Context, c *lighter.Client, prices *feed.Prices, book *feed.Book, trades *feed.AccountTrades, dataDir, token string) *Host {
+	return &Host{Client: c, Prices: prices, Book: book, Trades: trades, DataDir: dataDir, Token: token, ctx: ctx,
 		engines: map[string]*slot{}, bump: make(chan struct{})}
+}
+
+func (h *Host) watchTrades(s *slot, account int64) {
+	if h.Trades == nil || s == nil {
+		return
+	}
+	h.mu.Lock()
+	old := s.tradeWatch
+	s.tradeWatch = 0
+	if account > 0 {
+		s.tradeWatch = h.Trades.Watch(account, s.eng.OnFill)
+	}
+	h.mu.Unlock()
+	if old != 0 {
+		h.Trades.Unwatch(old)
+	}
 }
 
 func (h *Host) changed() {
@@ -81,6 +99,9 @@ func (h *Host) start(key string, trader *lighter.Trader, dir string) (*slot, err
 	s := &slot{eng: eng, trader: trader, cancel: cancel}
 	h.mu.Lock()
 	if old := h.engines[key]; old != nil {
+		if old.tradeWatch != 0 && h.Trades != nil {
+			h.Trades.Unwatch(old.tradeWatch)
+		}
 		old.cancel()
 	}
 	h.engines[key] = s
@@ -231,7 +252,9 @@ func (h *Host) deckKey(w http.ResponseWriter, r *http.Request) {
 	}
 	if k.PrivateKey == "" {
 		s.eng.SetAccount(nil)
+		h.watchTrades(s, 0)
 	} else {
+		h.watchTrades(s, k.AccountIndex)
 		go warmNonce(s.trader)
 	}
 	s.eng.Refresh()
@@ -261,10 +284,12 @@ func (h *Host) userStart(w http.ResponseWriter, r *http.Request) {
 		fail(w, &engine.ValueError{Msg: err.Error()})
 		return
 	}
-	if _, err := h.start(fmt.Sprint(account), t, req.Dir); err != nil {
+	s, err := h.start(fmt.Sprint(account), t, req.Dir)
+	if err != nil {
 		fail(w, err)
 		return
 	}
+	h.watchTrades(s, account)
 	go warmNonce(t)
 	reply(w, map[string]bool{"ok": true})
 }
@@ -284,6 +309,7 @@ func (h *Host) userStop(w http.ResponseWriter, r *http.Request) {
 	}
 	h.mu.Unlock()
 	if s != nil && key != "deck" {
+		h.watchTrades(s, 0)
 		s.cancel()
 		_ = s.trader.SetKey(0, 0, "")
 	}

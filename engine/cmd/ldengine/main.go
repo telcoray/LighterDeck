@@ -86,10 +86,12 @@ func main() {
 
 	prices := feed.NewPrices(client.Multipliers)
 	book := feed.NewBook(client.Multipliers)
+	trades := feed.NewAccountTrades()
 	go prices.Run(ctx, client.WSURL())
 	go book.Run(ctx, client.WSURL())
+	go trades.Run(ctx, client.WSURL())
 
-	host := server.NewHost(ctx, client, prices, book, dataDir, token)
+	host := server.NewHost(ctx, client, prices, book, trades, dataDir, token)
 	if err := host.StartDeck(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
