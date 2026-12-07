@@ -1971,3 +1971,22 @@ body.pos-hidden :is(#accMgBar, #accMgTick, #accMgLegend) { visibility: hidden; }
 .ind-menu .ind-add button { gap: 6px; }
 .ind-menu .ind-add button small { font-size: 10px; color: var(--faint); white-space: nowrap; }
 .ind-menu .ind-add button:disabled { opacity: .4; pointer-events: none; }
+
+/* Simple / Advanced charts: the switch in the chart toolbar, as Cross / Isolated in the ticket */
+.chart-mode { display: flex; flex: none; height: 24px; padding: 1px; gap: 1px; border: 1px solid var(--line-2); border-radius: 4px; }
+.chart-mode button { padding: 0 9px; border-radius: 3px; color: var(--muted); font-size: 11px; }
+.chart-mode button:hover { color: var(--text); }
+.chart-mode button.active { background: var(--raised); color: var(--text); }
+body:not(.charts-adv) :is(#indBtn, #indMenu, #drawBar) { display: none !important; }
+/* the drawing tools, down the charts' left side (Advanced only; a mouse is needed to draw) */
+.draw-bar { flex: none; width: 36px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; border-right: 1px solid var(--line); background: var(--bg); }
+.draw-bar button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 5px; color: var(--muted); }
+.draw-bar button svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
+.draw-bar button:hover { background: var(--raised); color: var(--text); }
+.draw-bar button.active { background: var(--raised); color: var(--blue); }
+.draw-bar button:disabled { opacity: .35; pointer-events: none; }
+.draw-bar button.armed { color: var(--red); background: var(--raised); }
+.draw-bar .db-sep { width: 18px; height: 1px; margin: 4px 0; background: var(--line); }
+.chart.draw-cursor, .chart.draw-cursor * { cursor: crosshair !important; }
+.chart.draw-grab, .chart.draw-grab * { cursor: move !important; }
+@media (hover: none) { .draw-bar { display: none !important; } }

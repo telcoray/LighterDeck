@@ -360,6 +360,7 @@ class Panel {
     this.tag.className = "pos-tag hidden";
     this.el.append(this.tag);
     this.series.attachPrimitive(new TagPrimitive(this));
+    this.drawings = new ChartDrawings(this); // before the line drag: a press on a drawing is the drawing's
     this.wireTag();
     this.wireDrag();
     this.wirePriceZoom();
@@ -412,6 +413,7 @@ class Panel {
       this.series.setData([]);
       this.vol.setData([]);
       this.clearIndicators();
+      this.drawings.cancel(true);
     }
     this.loadingAt = Date.now();
     const candles = await this.fetchCandles(m);
@@ -483,6 +485,7 @@ class Panel {
       this.eventBars = new Map();
       this.markers.setMarkers([]);
       this.clearIndicators();
+      this.drawings.cancel(true);
       $(".chart-ctx", this.el).innerHTML = "";
       $(".chart-ctx", this.el).dataset.html = "";
       this.drawBreakouts();
@@ -882,7 +885,7 @@ class Panel {
 
   drawIndicators() {
     this.clearIndicators();
-    if (!indicators.length || !this.data.size) { this.renderIndLegend(); return; }
+    if (!chartsAdvanced() || !indicators.length || !this.data.size) { this.renderIndLegend(); return; }
     const dec = this.pair ? this.pairDec || 6 : decimals(this.market);
     const fmt = (d) => ({ type: "price", precision: d, minMove: 1 / 10 ** d });
     let pane = 0;
@@ -1399,11 +1402,12 @@ class Panel {
       const y = e.clientY - box.getBoundingClientRect().top;
       const raw = this.series.coordinateToPrice(y);
       const m = this.market;
-      if (raw !== null && raw > 0 && this.pair) return this.openPairMenu(e, raw, y);
+      if (raw !== null && raw > 0 && this.pair) return this.openPairMenu(e, raw, y, e.clientX - box.getBoundingClientRect().left);
       if (raw === null || raw <= 0 || !m) return;
       setActive(this.idx);
       this.menuPrice = +raw.toFixed(decimals(m));
-      const items = [...this.lineMenuItems(m, y), ...this.orderMenuItems(m, this.menuPrice)];
+      const x = e.clientX - box.getBoundingClientRect().left;
+      const items = [...this.drawings.menuItems(x, y), ...this.lineMenuItems(m, y), ...this.orderMenuItems(m, this.menuPrice)];
       if (!items.length) return;
       menu.innerHTML = `<div class="cm-price">${fp(this.menuPrice, m)}</div>` + items.map((it, i) =>
         `<button data-cm="${i}" class="${it.cls || ""}${it.line && !(items[i + 1] || {}).line ? " line-last" : ""}">${esc(it.label)}${it.note ? `<small>${esc(it.note)}</small>` : ""}</button>`).join("");
@@ -1451,10 +1455,10 @@ class Panel {
     box.addEventListener("dblclick", (e) => { if (onScale(e)) { this.yZoom = 1; refit(); } }, true);
   }
 
-  openPairMenu(e, raw, y) {
+  openPairMenu(e, raw, y, x) {
     setActive(this.idx);
     const d = this.pairDec || 6, price = +raw.toFixed(d);
-    const items = this.pairMenuItems(price, y);
+    const items = [...this.drawings.menuItems(x, y), ...this.pairMenuItems(price, y)];
     if (!items.length) return;
     const menu = $(".chart-menu", this.el);
     menu.innerHTML = `<div class="cm-price">${fp(price, { price_decimals: d })}</div>` + items.map((it, i) =>
@@ -1580,8 +1584,29 @@ function toggleChartEl(k) {
   if (k === "fills") panels.forEach((p) => p.loadFills(true));
 }
 
-// ---------- Indicators menu: the same indicators on every chart ----------
+// ---------- Simple / Advanced charts ----------
+// Simple: candles, your orders and positions, nothing else. Advanced: indicators and the drawing tools too.
+// Switching back to Simple keeps both: they come back with Advanced.
 let indicators = (load("indicators", []) || []).filter((c) => c && IND_TYPES[c.type]);
+let chartMode = load("chartMode", indicators.length ? "advanced" : "simple") === "advanced" ? "advanced" : "simple";
+function chartsAdvanced() { return chartMode === "advanced"; }
+
+function setChartMode(mode) {
+  chartMode = mode === "advanced" ? "advanced" : "simple";
+  store("chartMode", chartMode);
+  drawTool = null;
+  renderChartMode();
+  panels.forEach((p) => { p.drawings.cancel(true); p.drawIndicators(); p.renderLegend(); });
+}
+
+function renderChartMode() {
+  document.body.classList.toggle("charts-adv", chartsAdvanced());
+  $$("#chartMode button").forEach((b) => { const on = b.dataset.cm === chartMode; b.classList.toggle("active", on); b.setAttribute("aria-checked", on); });
+  if (!chartsAdvanced()) $("#indMenu").classList.add("hidden");
+  renderDrawBar();
+}
+
+// ---------- Indicators menu: the same indicators on every chart ----------
 const IND_COLORS = () => [cssVar("--amber"), cssVar("--blue"), "#b48cff", "#3cc8e0", "#ff7eb6", "#e0c341", "#8fd16a", "#ff9a57"];
 const indColor = (c) => { const p = IND_COLORS(); return p[(c.color || 0) % p.length]; };
 const IND_PARAM_NAMES = { len: "Periodo", k: "Deviazioni standard", fast: "Media veloce", slow: "Media lenta", signal: "Segnale" };
@@ -1791,6 +1816,7 @@ function setActive(i) {
   renderTicket();
   renderTicker();
   renderTitle();
+  renderDrawBar();
   if (curView === "trade" && activeMarket()) syncUrl(false); // /trade/<market> follows the selected chart
   loadBook();
   renderEcon(); // the calendar follows the selected market
@@ -6616,6 +6642,9 @@ function wire() {
   $("#tfReset").onclick = (e) => { e.stopPropagation(); shownTfs = [...DEFAULT_TFS]; store("tfs", shownTfs); renderTfs(); };
   document.addEventListener("click", () => { toggleTfMenu(false); $("#elMenu").classList.add("hidden"); $("#indMenu").classList.add("hidden"); });
   wireIndMenu();
+  wireDrawBar();
+  $("#chartMode").onclick = (e) => { const b = e.target.closest("[data-cm]"); if (b) setChartMode(b.dataset.cm); };
+  renderChartMode();
   $("#stFundBtn").onclick = (e) => { e.stopPropagation(); toggleFunding(); };
   $("#fundClose").onclick = () => toggleFunding(false);
   $("#fundPop").onclick = (e) => {
