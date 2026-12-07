@@ -139,7 +139,30 @@ const Live = (() => {
   // of the account's trades (public, nothing to sign, no requests), where each trade carries the order's client index.
   const FILLS = "ld.fillMs";
   const waiting = new Map(); // client order index -> { t0, sym }
-  let fills = null;
+  const txPending = new Map(); // ws sendtx request id -> { resolve, reject, timer }
+  let fills = null, txSeq = 0;
+  function clearTxPending(reason) {
+    for (const [id, p] of txPending) {
+      clearTimeout(p.timer);
+      txPending.delete(id);
+      p.reject(new Error(reason));
+    }
+  }
+  function wsSendTx(type, data) {
+    if (!fills || fills.readyState !== 1) return null;
+    const id = String(++txSeq);
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { txPending.delete(id); reject(new Error("ws sendTx timeout")); }, 10000);
+      txPending.set(id, { resolve, reject, timer });
+      try {
+        fills.send(JSON.stringify({ type, data: { id, ...data } }));
+      } catch (e) {
+        clearTimeout(timer);
+        txPending.delete(id);
+        resolve(null); // socket just closed before write: let caller fall back to REST
+      }
+    });
+  }
   function fillSocket() {
     if (fills || !cred || !info.ws_url) return;
     const ws = (fills = new WebSocket(info.ws_url)), channel = `account_all_trades/${cred.account_index}`;
@@ -147,6 +170,16 @@ const Live = (() => {
     ws.onmessage = (ev) => {
       const at = performance.now(), msg = JSON.parse(ev.data);
       if (msg.type === "ping") return ws.send(JSON.stringify({ type: "pong" }));
+      if (msg.id != null && txPending.has(String(msg.id))) {
+        const id = String(msg.id), p = txPending.get(id);
+        txPending.delete(id);
+        clearTimeout(p.timer);
+        if (msg.error) return p.reject(new Error(msg.error.message || `sendTx: ${msg.error.code || "error"}`));
+        const d = msg.data && typeof msg.data === "object" ? msg.data : msg;
+        const code = d.code ?? msg.code;
+        if (code != null && code !== 200) return p.reject(new Error(d.message || msg.message || `sendTx: ${code}`));
+        return p.resolve({ code: 200, tx_hash: d.tx_hash ?? msg.tx_hash, ...d });
+      }
       if (msg.type !== "update/account_all_trades" || !waiting.size) return;
       for (const x of Object.values(msg.trades || {}).flat()) {
         const w = waiting.get(+x.ask_client_id) || waiting.get(+x.bid_client_id);
@@ -157,7 +190,12 @@ const Live = (() => {
         try { localStorage.setItem(FILLS, JSON.stringify([ms, ...fillTimes()].slice(0, 20))); } catch {}
       }
     };
-    ws.onclose = () => { if (fills !== ws) return; fills = null; if (Live.on) setTimeout(fillSocket, 5000); };
+    ws.onclose = () => {
+      if (fills !== ws) return;
+      fills = null;
+      clearTxPending("WebSocket closed before tx reply");
+      if (Live.on) setTimeout(fillSocket, 5000);
+    };
   }
   function fillTimes() { try { return JSON.parse(localStorage.getItem(FILLS)) || []; } catch { return []; } }
   function timeFill(coi, sym) { // only while the stream is there to tell
@@ -186,10 +224,14 @@ const Live = (() => {
         try {
           const tx = build(nonce);
           if (market) timeFill(market.coi, market.sym);
-          const r = await fetch(`${net.url}/api/v1/sendTx`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-            body: new URLSearchParams({ tx_type: tx.txType, tx_info: tx.txInfo }) });
-          const body = await r.json().catch(() => ({}));
-          if (!r.ok || body.code !== 200) err(body.message || `sendTx: ${r.status}`);
+          const ws = wsSendTx("jsonapi/sendtx", { tx_type: tx.txType, tx_info: tx.txInfo });
+          let body = ws ? await ws : null;
+          if (!body) {
+            const r = await fetch(`${net.url}/api/v1/sendTx`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+              body: new URLSearchParams({ tx_type: tx.txType, tx_info: tx.txInfo }) });
+            body = await r.json().catch(() => ({}));
+            if (!r.ok || body.code !== 200) err(body.message || `sendTx: ${r.status}`);
+          }
           nonce++;
           changed = true;
           return body;
@@ -212,10 +254,15 @@ const Live = (() => {
         if (!cached) nonce = (await get("nextNonce", { account_index: cred.account_index, api_key_index: cred.api_key_index })).nonce;
         try {
           const txs = builds.map((build, i) => build(nonce + i));
-          const r = await fetch(`${net.url}/api/v1/sendTxBatch`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-            body: new URLSearchParams({ tx_types: JSON.stringify(txs.map((x) => x.txType)), tx_infos: JSON.stringify(txs.map((x) => x.txInfo)) }) });
-          const body = await r.json().catch(() => ({}));
-          if (!r.ok || body.code !== 200) err(body.message || `sendTxBatch: ${r.status}`);
+          const txTypes = JSON.stringify(txs.map((x) => x.txType)), txInfos = JSON.stringify(txs.map((x) => x.txInfo));
+          const ws = wsSendTx("jsonapi/sendtxbatch", { tx_types: txTypes, tx_infos: txInfos });
+          let body = ws ? await ws : null;
+          if (!body) {
+            const r = await fetch(`${net.url}/api/v1/sendTxBatch`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+              body: new URLSearchParams({ tx_types: txTypes, tx_infos: txInfos }) });
+            body = await r.json().catch(() => ({}));
+            if (!r.ok || body.code !== 200) err(body.message || `sendTxBatch: ${r.status}`);
+          }
           nonce += txs.length;
           changed = true;
           return body;
@@ -961,6 +1008,7 @@ const Live = (() => {
   function disconnect() {
     Live.on = false;
     if (fills) { const old = fills; fills = null; old.close(); }
+    clearTxPending("disconnected");
     clearInterval(timer);
     clearInterval(autoTimer);
     auto = { on: false };

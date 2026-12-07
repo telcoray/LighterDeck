@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/coder/websocket"
 	lgclient "github.com/elliottech/lighter-go/client"
 )
 
@@ -19,6 +20,7 @@ import (
 type fakeServer struct {
 	mu         sync.Mutex
 	txs        []map[string]any
+	wsTxs      []map[string]any
 	types      []string
 	nonce      int64
 	nonceCalls int
@@ -83,6 +85,48 @@ func (f *fakeServer) handler() http.Handler {
 	mux.HandleFunc("/api/v1/accountInactiveOrders", func(w http.ResponseWriter, r *http.Request) {
 		write(w, `{"code":200,"orders":[{"order_index":5,"client_order_index":43,"market_index":1,"is_ask":false,"type":"limit",
 			"price":"100.0","filled_base_amount":"0.00500","remaining_base_amount":"0","reduce_only":false,"status":"canceled-post-only"}]}`)
+	})
+	mux.HandleFunc("/stream", func(w http.ResponseWriter, r *http.Request) {
+		conn, err := websocket.Accept(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer conn.CloseNow()
+		for {
+			_, raw, err := conn.Read(r.Context())
+			if err != nil {
+				return
+			}
+			var req struct {
+				Type string `json:"type"`
+				Data struct {
+					ID     string `json:"id"`
+					TxType int    `json:"tx_type"`
+					TxInfo string `json:"tx_info"`
+				} `json:"data"`
+			}
+			if json.Unmarshal(raw, &req) != nil || req.Type != "jsonapi/sendtx" {
+				continue
+			}
+			f.mu.Lock()
+			bad := f.badNonce > 0
+			if bad {
+				f.badNonce--
+			} else {
+				var tx map[string]any
+				_ = json.Unmarshal([]byte(req.Data.TxInfo), &tx)
+				f.wsTxs = append(f.wsTxs, tx)
+			}
+			f.mu.Unlock()
+			var resp any
+			if bad {
+				resp = map[string]any{"id": req.Data.ID, "error": map[string]any{"code": 21104, "message": "invalid nonce"}}
+			} else {
+				resp = map[string]any{"id": req.Data.ID, "code": 200, "tx_hash": "0xws"}
+			}
+			b, _ := json.Marshal(resp)
+			_ = conn.Write(r.Context(), websocket.MessageText, b)
+		}
 	})
 	return mux
 }
@@ -332,6 +376,56 @@ func TestNonceCacheWarmAndReset(t *testing.T) {
 	}
 	if f.nonceCalls != 3 {
 		t.Fatalf("SetKey must invalidate cached nonce: calls=%d", f.nonceCalls)
+	}
+}
+
+func TestWSSendTxAndFallback(t *testing.T) {
+	f, tr := setup(t)
+	wsCtx, cancelWS := context.WithCancel(context.Background())
+	defer cancelWS()
+	tr.c.StartTxWS(wsCtx)
+	for i := 0; i < 200 && !tr.c.txWS.connected(); i++ {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !tr.c.txWS.connected() {
+		t.Fatal("tx websocket did not connect")
+	}
+	// Normal send goes through WS jsonapi/sendtx, not REST.
+	if _, err := tr.StopOrder(context.Background(), 1, 0.01, 99500, "sl"); err != nil {
+		t.Fatalf("ws send failed: %v", err)
+	}
+	f.mu.Lock()
+	wsN, restN := len(f.wsTxs), len(f.txs)
+	f.mu.Unlock()
+	if wsN != 1 || restN != 0 {
+		t.Fatalf("expected 1 WS tx and 0 REST txs, got ws=%d rest=%d", wsN, restN)
+	}
+	// WS invalid nonce error triggers refresh + single retry over WS.
+	f.mu.Lock()
+	f.badNonce = 1
+	f.mu.Unlock()
+	if _, err := tr.StopOrder(context.Background(), 1, 0.01, 99400, "sl"); err != nil {
+		t.Fatalf("ws nonce retry failed: %v", err)
+	}
+	f.mu.Lock()
+	wsN, restN = len(f.wsTxs), len(f.txs)
+	f.mu.Unlock()
+	if wsN != 2 || restN != 0 {
+		t.Fatalf("expected 2 WS txs after retry, got ws=%d rest=%d", wsN, restN)
+	}
+	// Once WS closes, orders transparently fall back to REST.
+	cancelWS()
+	for i := 0; i < 200 && tr.c.txWS.connected(); i++ {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if _, err := tr.StopOrder(context.Background(), 1, 0.01, 99300, "sl"); err != nil {
+		t.Fatalf("rest fallback failed: %v", err)
+	}
+	f.mu.Lock()
+	wsN, restN = len(f.wsTxs), len(f.txs)
+	f.mu.Unlock()
+	if wsN != 2 || restN != 1 {
+		t.Fatalf("expected REST fallback, got ws=%d rest=%d", wsN, restN)
 	}
 }
 

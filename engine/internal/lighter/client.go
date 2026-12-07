@@ -6,6 +6,7 @@ package lighter
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -35,6 +36,8 @@ type Client struct {
 
 	candleMu sync.Mutex
 	candles  map[string]candleHit
+
+	txWS *txSocket
 }
 
 type candleHit struct {
@@ -48,7 +51,7 @@ func NewClient(cfg Config) *Client {
 	}
 	cfg.URL = strings.TrimRight(cfg.URL, "/")
 	return &Client{Cfg: cfg, http: &http.Client{Timeout: 15 * time.Second}, chainID: ChainID(cfg.URL),
-		markets: map[int]*Market{}, candles: map[string]candleHit{}}
+		markets: map[int]*Market{}, candles: map[string]candleHit{}, txWS: newTxSocket()}
 }
 
 // ChainID of a Lighter URL, as the Python SDK picks it.
@@ -274,6 +277,57 @@ func (c *Client) Candles(ctx context.Context, marketID int, tf string, count int
 	c.candles[key] = candleHit{time.Now(), bars}
 	c.candleMu.Unlock()
 	return bars, nil
+}
+
+// StartTxWS opens and maintains a persistent WebSocket for jsonapi/sendtx submissions.
+func (c *Client) StartTxWS(ctx context.Context) {
+	c.txWS.start(ctx, c.WSURL())
+}
+
+// SendTx submits a signed transaction over the open tx WebSocket (jsonapi/sendtx), falling back to REST
+// /api/v1/sendTx when the WebSocket is not connected.
+func (c *Client) SendTx(ctx context.Context, txType uint8, txInfo string) (string, error) {
+	if c.txWS != nil {
+		rep, err := c.txWS.send(ctx, "jsonapi/sendtx", map[string]any{"tx_type": txType, "tx_info": txInfo})
+		if err == nil {
+			return rep.txHash, nil
+		}
+		if !errors.Is(err, errWSNotConnected) {
+			return "", err
+		}
+	}
+	var resp struct {
+		TxHash string `json:"tx_hash"`
+	}
+	err := c.postForm(ctx, "/api/v1/sendTx", url.Values{"tx_type": {fmt.Sprint(txType)}, "tx_info": {txInfo}}, &resp)
+	return resp.TxHash, err
+}
+
+// SendTxBatch submits signed transactions over jsonapi/sendtxbatch, falling back to REST /api/v1/sendTxBatch
+// when the WebSocket is not connected.
+func (c *Client) SendTxBatch(ctx context.Context, txTypes []uint8, txInfos []string) ([]string, error) {
+	typesB, err := json.Marshal(txTypes)
+	if err != nil {
+		return nil, err
+	}
+	infosB, err := json.Marshal(txInfos)
+	if err != nil {
+		return nil, err
+	}
+	if c.txWS != nil {
+		rep, err := c.txWS.send(ctx, "jsonapi/sendtxbatch", map[string]any{"tx_types": string(typesB), "tx_infos": string(infosB)})
+		if err == nil {
+			return rep.txHashes, nil
+		}
+		if !errors.Is(err, errWSNotConnected) {
+			return nil, err
+		}
+	}
+	var resp struct {
+		TxHash []string `json:"tx_hash"`
+	}
+	err = c.postForm(ctx, "/api/v1/sendTxBatch", url.Values{"tx_types": {string(typesB)}, "tx_infos": {string(infosB)}}, &resp)
+	return resp.TxHash, err
 }
 
 // NextNonce asks Lighter for the key's next nonce.

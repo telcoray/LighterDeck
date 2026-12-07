@@ -550,13 +550,11 @@ func (t *Trader) send(ctx context.Context, what string, sign func(tx *lgclient.T
 		if err != nil {
 			return fmt.Errorf("%s: %w", what, err)
 		}
-		var resp struct {
-			TxHash string `json:"tx_hash"`
-		}
-		err = t.c.postForm(ctx, "/api/v1/sendTx", url.Values{"tx_type": {fmt.Sprint(info.GetTxType())}, "tx_info": {body}}, &resp)
+		var txHash string
+		txHash, err = t.c.SendTx(ctx, info.GetTxType(), body)
 		if err == nil {
 			t.nonce++
-			slog.Info(what+" ok", "tx", resp.TxHash)
+			slog.Info(what+" ok", "tx", txHash)
 			return nil
 		}
 		t.nonceSet = false
