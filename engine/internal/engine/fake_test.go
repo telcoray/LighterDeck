@@ -30,6 +30,7 @@ type fakeLighter struct {
 	lookups int
 	fail    int  // limit orders that fail before reaching Lighter
 	failMod bool // stop modifies fail
+	rateMod bool // stop modifies hit Lighter's rate limit
 	signer  bool
 	candles []lighter.Candle
 }
@@ -113,6 +114,9 @@ func (f *fakeLighter) ModifyStop(_ context.Context, _ int, oi int64, _, trigger 
 	defer f.mu.Unlock()
 	if f.failMod {
 		return errors.New("order not found")
+	}
+	if f.rateMod {
+		return errors.New("/api/v1/sendTx: 429 Too Many Requests")
 	}
 	f.stopMod = append(f.stopMod, stopMove{oi, trigger})
 	return nil

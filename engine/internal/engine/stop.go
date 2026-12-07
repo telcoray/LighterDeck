@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"strings"
 
 	"github.com/telcoray/lighterdeck/engine/internal/lighter"
 )
@@ -53,7 +54,44 @@ func (e *Engine) trailDistance(ctx context.Context, r *Rule, best, leverage floa
 	return 0, nil
 }
 
+// trailEvery: how often one managed stop may move, so that together they stay within the account's budget
+// (lock held)
+func (e *Engine) trailEvery() float64 {
+	n := 0
+	for _, x := range e.rules {
+		if x.Enabled && x.Type == "managed_stop" && x.State.Stop != nil {
+			n++
+		}
+	}
+	return math.Max(FastModifyEvery, TrailSlotSec*float64(max(n, 1)))
+}
+
+// rateLimited: Lighter refused for too many requests (HTTP 429, or 405 as its docs say it may answer)
+func rateLimited(err error) bool {
+	s := strings.ToLower(err.Error())
+	return strings.Contains(s, ": 429") || strings.Contains(s, ": 405") || strings.Contains(s, "too many") || strings.Contains(s, "rate limit")
+}
+
+// mayMove: a stop already on Lighter may be moved now: its turn has come and Lighter isn't holding us back
+func (e *Engine) mayMove(st *State) bool {
+	now := e.now()
+	return now >= e.rateUntil && now-st.Sent >= e.trailEvery()
+}
+
 func (e *Engine) managedStop(ctx context.Context, r *Rule) (bool, error) {
+	ch, err := e.managedStopOnce(ctx, r)
+	if err != nil && rateLimited(err) {
+		first := e.now() >= e.rateUntil
+		e.rateUntil = e.now() + RateLimitPause
+		if first {
+			e.note(fmt.Sprintf("%s: Lighter's limit on transactions reached; stops stay where they are for %.0f s", e.describe(r), RateLimitPause), "warning", r)
+		}
+		return true, nil
+	}
+	return ch, err
+}
+
+func (e *Engine) managedStopOnce(ctx context.Context, r *Rule) (bool, error) {
 	st, mid := &r.State, r.MarketID
 	pos := e.position(mid)
 	mark, ok := e.price(mid)
@@ -137,15 +175,20 @@ func (e *Engine) managedStop(ctx context.Context, r *Rule) (bool, error) {
 	if !(sizeChanged || moved || dueCheck) {
 		return false, nil
 	}
+	if !sizeChanged && st.Stop != nil && e.now() < e.rateUntil {
+		return false, nil // held back by Lighter: not even the look-up, which costs requests too
+	}
 
 	if moved && !sizeChanged && !dueCheck && st.Oi != 0 && st.Stop != nil {
-		// the order is known and was checked lately: move it straight away, at most once a second
-		if e.now()-st.Sent < FastModifyEvery {
+		// the order is known and was checked lately: move it straight away, when its turn comes
+		if !e.mayMove(st) {
 			return false, nil
 		}
 		oi := st.Oi
 		if err := e.io(func() error { return e.api.ModifyStop(ctx, mid, oi, posSize, desired) }); err != nil {
-			st.Oi = 0 // gone or changed on Lighter: the next pass looks it up
+			if !rateLimited(err) {
+				st.Oi = 0 // gone or changed on Lighter: the next pass looks it up
+			}
 			return false, err
 		}
 		st.Sent = e.now()
@@ -171,6 +214,9 @@ func (e *Engine) managedStop(ctx context.Context, r *Rule) (bool, error) {
 
 	if order != nil && !sizeChanged {
 		st.Oi = order.OrderIndex
+		if moved && !e.mayMove(st) {
+			return true, nil // checked and found; the move waits for its turn
+		}
 		if moved {
 			oi := order.OrderIndex
 			if err := e.io(func() error { return e.api.ModifyStop(ctx, mid, oi, posSize, desired) }); err != nil {

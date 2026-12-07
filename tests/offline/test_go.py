@@ -60,7 +60,10 @@ class FakeLighter:
 
     async def send_tx(self, r):
         form = await r.post()
-        tx = json.loads(form["tx_info"])
+        return web.json_response(self.accept(json.loads(form["tx_info"])))
+
+    # a signed transaction, from REST or the websocket (where tx_info is an object, as Lighter wants it there)
+    def accept(self, tx):
         self.txs.append((time.perf_counter(), tx))
         if "ClientOrderIndex" in tx:  # a new order rests on the book
             self.orders[tx["ClientOrderIndex"]] = {
@@ -68,7 +71,7 @@ class FakeLighter:
                 "is_ask": bool(tx["IsAsk"]), "type": "stop-loss" if tx["Type"] == 2 else "limit", "price": str(tx["Price"] / 10),
                 "trigger_price": str(tx["TriggerPrice"] / 10), "remaining_base_amount": str(tx["BaseAmount"] / 1e5),
                 "reduce_only": bool(tx["ReduceOnly"]), "status": "open"}
-        return web.json_response({"code": 200, "tx_hash": "0x%x" % len(self.txs)})
+        return {"code": 200, "tx_hash": "0x%x" % len(self.txs)}
 
     async def stream(self, r):
         ws = web.WebSocketResponse(heartbeat=None)
@@ -79,7 +82,10 @@ class FakeLighter:
                 if msg.type != WSMsgType.TEXT:
                     continue
                 m = json.loads(msg.data)
-                if m.get("type") == "subscribe" and m["channel"] == "market_stats/all":
+                if m.get("type") == "jsonapi/sendtx":
+                    d = m["data"]
+                    await ws.send_json({"id": d["id"], **self.accept(d["tx_info"])})
+                elif m.get("type") == "subscribe" and m["channel"] == "market_stats/all":
                     await ws.send_json({"type": "subscribed/market_stats", "channel": "market_stats:all", "market_stats": {"1": self.stats()}})
                     asyncio.ensure_future(self.stats_loop(ws))
                 elif m.get("type") == "subscribe" and m["channel"] == "order_book/1":

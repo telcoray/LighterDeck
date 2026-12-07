@@ -40,7 +40,12 @@ const (
 	FastIdle        = 250 * time.Millisecond // waits this long for a price before looking at the clock-driven rules
 	FastMaxSpread   = 0.003                  // the book's mid stands in for the mark only under a 0.3% spread
 	FastModifyEvery = 1.0                    // a stop or a chased order moves at most once a second
-	maxLogs         = 300
+	// Lighter lets a Standard account send 40 transactions a minute, the user's own orders included. The managed
+	// stops share 30 of them: each moves at most every 2 s x the stops there are (2 s for one, 6 s for three), and
+	// after Lighter's rate limit none moves for a minute. Placing a missing stop is never held back.
+	TrailSlotSec   = 2.0
+	RateLimitPause = 60.0
+	maxLogs        = 300
 )
 
 var workingKinds = map[string]bool{"chase": true, "iceberg": true}
@@ -129,6 +134,8 @@ type Engine struct {
 
 	now    func() float64
 	random func() float64 // in [0, 1)
+
+	rateUntil float64 // Lighter said too many transactions: stops don't move before this (lock held)
 }
 
 func New(api Lighter, prices Prices, book Book, rk Risk, dir, name string) (*Engine, error) {

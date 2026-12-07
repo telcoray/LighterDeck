@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -64,10 +65,13 @@ func TestManagedStopFromTheBook(t *testing.T) {
 	check(t, "next moves go straight, no look-up", r.api.stopMod[len(r.api.stopMod)-1] == stopMove{501, 101.5} && r.api.lookups == 1, r.api.stopMod, r.api.lookups)
 	r.quote(102.9, 103.1)
 	r.eng.React(ctx, 1)
-	check(t, "not twice within a second", len(r.api.stopMod) == 2, r.api.stopMod)
+	check(t, "not twice within its turn", len(r.api.stopMod) == 2, r.api.stopMod)
 	r.later(1.1)
 	r.eng.React(ctx, 1)
-	check(t, "moves again after a second, to the best so far", r.api.stopMod[len(r.api.stopMod)-1] == stopMove{501, 102}, r.api.stopMod)
+	check(t, "one stop: not again after a second", len(r.api.stopMod) == 2, r.api.stopMod)
+	r.later(1)
+	r.eng.React(ctx, 1)
+	check(t, "moves again after 2 s, to the best so far", r.api.stopMod[len(r.api.stopMod)-1] == stopMove{501, 102}, r.api.stopMod)
 	r.setSent(id, 0)
 	r.api.failMod = true
 	r.quote(104.9, 105.1)
@@ -285,4 +289,58 @@ func TestNoAccountNoAction(t *testing.T) {
 	r.eng.React(ctx, 1)
 	r.eng.Tick(ctx) // the key is there now, but the account still isn't read: Tick reads it first
 	check(t, "the stop stays", r.eng.Rule(id) != nil && len(r.api.placed) == 1, r.eng.Rule(id), r.api.placed)
+}
+
+// The stops share the account's transactions: each moves every 2 s x the stops on Lighter.
+func TestTrailTurnGrowsWithTheStops(t *testing.T) {
+	r := newRig(t, true)
+	check(t, "no stop yet: 2 s", r.eng.trailEvery() == 2, r.eng.trailEvery())
+	a := r.addStop(t, "trail_pct", 1.0)
+	b := r.addStop(t, "trail_pct", 2.0)
+	c := r.addStop(t, "trail_pct", 3.0)
+	for _, id := range []string{a, b, c} {
+		r.eng.Edit(id, func(x *Rule) { x.State.Stop = f64(99) })
+	}
+	check(t, "three on Lighter: 6 s each, 30 a minute together", r.eng.trailEvery() == 6, r.eng.trailEvery())
+	r.eng.Edit(c, func(x *Rule) { x.Enabled = false })
+	check(t, "a paused one doesn't count", r.eng.trailEvery() == 4, r.eng.trailEvery())
+}
+
+// Lighter's rate limit: the stop stays where it is for a minute, without look-ups, then moves on.
+func TestRateLimitHoldsTheStops(t *testing.T) {
+	r := newRig(t, true)
+	r.withPosition(1)
+	id := r.addStop(t, "trail_pct", 1.0)
+	r.quote(100.9, 101.1)
+	r.eng.React(ctx, 1)
+	r.setSent(id, 0)
+	r.quote(101.9, 102.1)
+	r.eng.React(ctx, 1)
+	check(t, "placed, then moved once", len(r.api.placed) == 1 && len(r.api.stopMod) == 1, r.api.placed, r.api.stopMod)
+	lookups := r.api.lookups
+	r.later(3)
+	r.api.rateMod = true
+	r.quote(102.9, 103.1)
+	r.eng.React(ctx, 1)
+	st := r.eng.Rule(id).State
+	check(t, "the refused move keeps the order index and the old stop", st.Oi == 501 && *st.Stop == 101, st)
+	check(t, "one warning in the log", countLogs(r, "limit on transactions") == 1, r.eng.Snapshot().Logs)
+	r.api.rateMod = false
+	r.later(30)
+	r.quote(103.9, 104.1)
+	r.eng.React(ctx, 1)
+	check(t, "within the minute: no move and no look-up", len(r.api.stopMod) == 1 && r.api.lookups == lookups, r.api.stopMod, r.api.lookups)
+	r.later(31)
+	r.eng.React(ctx, 1)
+	check(t, "after it: moves to the best so far", r.api.stopMod[len(r.api.stopMod)-1] == stopMove{501, 103}, r.api.stopMod)
+}
+
+func countLogs(r *rig, part string) int {
+	n := 0
+	for _, l := range r.eng.Snapshot().Logs {
+		if strings.Contains(l.Msg, part) {
+			n++
+		}
+	}
+	return n
 }
