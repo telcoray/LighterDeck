@@ -1196,6 +1196,8 @@ const EN = {
   "Chiudi tutta la posizione": "Close the whole position",
   "Trascina sul prezzo, o clicca": "Drag it to the price, or click",
   "{kind} a {price}: si attiverebbe subito, il prezzo è già oltre.": "{kind} at {price}: it would trigger at once, the price is already past it.",
+  "Il tuo funding": "Your funding",
+  "Quanto la tua posizione riceve (+) o paga (−) all'ora con il funding di adesso": "What your position receives (+) or pays (−) an hour at the current funding",
 };
 
 // the text in the current language, or undefined when the dictionaries don't have it

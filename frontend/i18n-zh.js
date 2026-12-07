@@ -807,3 +807,4 @@ Object.assign(DICTS.zh, { "Hide all open positions": "隐藏持仓", "Show all o
 Object.assign(DICTS.zh, { "Position PnL": "持仓盈亏" });
 Object.assign(DICTS.zh, { "Position on the chart": "图表上的持仓", "Close the whole position": "全部平仓", "Drag it to the price, or click": "拖到价格上，或点击" });
 Object.assign(DICTS.zh, { "{kind} at {price}: it would trigger at once, the price is already past it.": "{kind} 于 {price}：会立即触发，价格已越过。" });
+Object.assign(DICTS.zh, { "Your funding": "你的资金费", "What your position receives (+) or pays (−) an hour at the current funding": "按当前资金费率，你的持仓每小时收取 (+) 或支付 (−) 的金额" });

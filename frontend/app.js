@@ -1689,9 +1689,15 @@ function renderMarketBar() {
   $("#stIdx").textContent = fp(p.index, m);
   const f = $("#stFund");
   f.textContent = p.funding.toFixed(4) + "%";
-  // plain while normal; once high (as its badge): red if your position pays it, green if it receives it, amber otherwise
-  const fpos = Math.abs(p.funding) >= BADGE_FUNDING && shown().find((x) => x.market_id === m.id);
-  f.className = Math.abs(p.funding) < BADGE_FUNDING ? "" : fpos ? (Math.sign(fpos.size) === Math.sign(p.funding) ? "down" : "up") : "warn";
+  // plain while normal, amber once high; then, with a position open, what it receives or pays an hour next to it
+  const high = Math.abs(p.funding) >= BADGE_FUNDING, fpos = high && shown().find((x) => x.market_id === m.id);
+  f.className = high ? "warn" : "";
+  $("#stFundPosBox").classList.toggle("hidden", !fpos);
+  if (fpos) {
+    const usd = -Math.sign(fpos.size) * Math.abs(fpos.size) * (p.mark || fpos.entry) * p.funding / 100;
+    $("#stFundPos").textContent = `${usd >= 0 ? "+" : "−"}${fusd(Math.abs(usd))}/h`;
+    $("#stFundPos").className = usd >= 0 ? "up" : "down";
+  }
   if (fundView.open && $("#fundPop").dataset.mid !== String(m.id)) { $("#fundPop").dataset.mid = m.id; loadFundingHistory(); }
   $("#stOi").textContent = fcompact(p.oi);
 }
@@ -1713,6 +1719,7 @@ function renderPairBar([a, b]) {
   ch.textContent = chg !== null ? fpct(chg) : "—";
   ch.className = chg !== null ? cls(chg) : "";
   for (const id of ["#stVol", "#stIdx", "#stFund", "#stOi"]) { $(id).textContent = "—"; $(id).className = ""; }
+  $("#stFundPosBox").classList.add("hidden");
 }
 
 // ---------- context badges: what matters about a market right now ----------

@@ -807,3 +807,4 @@ Object.assign(DICTS.ko, { "Hide all open positions": "열린 포지션 숨기기
 Object.assign(DICTS.ko, { "Position PnL": "포지션 손익" });
 Object.assign(DICTS.ko, { "Position on the chart": "차트 위 포지션", "Close the whole position": "포지션 전체 청산", "Drag it to the price, or click": "가격으로 끌거나 클릭하세요" });
 Object.assign(DICTS.ko, { "{kind} at {price}: it would trigger at once, the price is already past it.": "{kind} {price}: 가격이 이미 넘어서 바로 실행됩니다." });
+Object.assign(DICTS.ko, { "Your funding": "내 펀딩", "What your position receives (+) or pays (−) an hour at the current funding": "현재 펀딩 기준으로 포지션이 시간당 받는(+) 또는 내는(−) 금액" });
