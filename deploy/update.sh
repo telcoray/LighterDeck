@@ -72,6 +72,8 @@ main() {
     echo "New engine in place."
   fi
 
+  # a unit file or drop-in changed on disk (by hand, or a link into this folder) is read again, without systemd's warning
+  systemctl daemon-reload
   # shellcheck disable=SC2086
   systemctl restart $SERVICES
   for s in $SERVICES; do
