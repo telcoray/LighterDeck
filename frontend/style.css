@@ -2012,3 +2012,7 @@ body:not(.charts-adv) :is(#indBtn, #indMenu, #drawBar) { display: none !importan
 .layouts .layout-menu button { display: flex; justify-content: flex-start; gap: 9px; }
 .layout-menu button svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.2; }
 .layout-menu button span { flex: 1; text-align: left; }
+/* a big trade's or a liquidation's details, next to its circle */
+.bubble-tip { position: absolute; z-index: 4; pointer-events: none; padding: 5px 8px; border: 1px solid var(--line-2); border-radius: 6px; background: var(--surface); box-shadow: 0 6px 18px rgba(0,0,0,.35); font-size: 11.5px; line-height: 1.45; color: var(--text); white-space: nowrap; }
+.bubble-tip span { font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
+.bubble-tip b.liq { color: var(--amber); }

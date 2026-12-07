@@ -361,6 +361,7 @@ class Panel {
     this.tag.className = "pos-tag hidden";
     this.el.append(this.tag);
     this.series.attachPrimitive(new TagPrimitive(this));
+    this.bubbles = new ChartBubbles(this); // under the drawings: big trades and liquidations (bubbles.js)
     this.drawings = new ChartDrawings(this); // before the line drag: a press on a drawing is the drawing's
     this.wireTag();
     this.wireDrag();
@@ -1580,9 +1581,9 @@ function savePanels() { store("panels", panelCfg); }
 const lineTitle = (title) => (chartEls.labels ? title || "" : "");
 const CHART_ELEMENTS = [
   ["labels", "Testo sulle linee del grafico"], ["orders", "Linee ordini"], ["stop", "Stop gestito"], ["position", "Linea posizione"], ["pnl", "Posizione sul grafico"],
-  ["liq", "Prezzo di liquidazione"], ["mark", "Linea prezzo mark"], ["events", "Eventi macro"], ["fills", "I tuoi fill"], ["alerts", "Alert di prezzo"], ["zscore", "Z-score degli spread"], ["evbox", "Breakout degli event trade"], ["preview", "Anteprima ticket"],
+  ["liq", "Prezzo di liquidazione"], ["mark", "Linea prezzo mark"], ["events", "Eventi macro"], ["fills", "I tuoi fill"], ["alerts", "Alert di prezzo"], ["zscore", "Z-score degli spread"], ["bubbles", "Trade grandi e liquidazioni"], ["evbox", "Breakout degli event trade"], ["preview", "Anteprima ticket"],
 ];
-let chartEls = { labels: false, orders: false, stop: false, position: false, pnl: true, liq: true, mark: false, events: true, fills: true, alerts: true, zscore: true, evbox: true, preview: false, ...load("chartEls", {}) };
+let chartEls = { labels: false, orders: false, stop: false, position: false, pnl: true, liq: true, mark: false, events: true, fills: true, alerts: true, zscore: true, bubbles: true, evbox: true, preview: false, ...load("chartEls", {}) };
 let openOrders = {}; // market id -> open orders on Lighter, shared by the chart lines and the Orders tab
 const fade = (c) => (/^#[0-9a-f]{6}$/i.test(c) ? c + "b0" : c); // hex colour at ~70% for provisional lines
 // a trigger order that isn't reduce-only opens a position: it is no SL or TP
@@ -1605,6 +1606,7 @@ function toggleChartEl(k) {
   renderChartEls();
   panels.forEach((p) => { p.drawLines(); p.drawMarkers(); p.drawBreakouts(); });
   if (k === "zscore") panels.forEach((p) => { p.drawZ(); p.drawIndicators(); p.renderLegend(); });
+  if (k === "bubbles") { syncBubbleFeed(); panels.forEach((p) => p.bubbles.update()); }
   if (k === "preview" || k === "labels") updateTicketSummary(); // the ticket's lines are drawn from there
   if (k === "orders" && chartEls.orders) fetchOpenOrders().catch(() => {});
   if (k === "fills") panels.forEach((p) => p.loadFills(true));
@@ -1622,7 +1624,8 @@ function setChartMode(mode) {
   store("chartMode", chartMode);
   drawTool = null;
   renderChartMode();
-  panels.forEach((p) => { p.drawings.cancel(true); p.drawZ(); p.drawIndicators(); p.renderLegend(); });
+  panels.forEach((p) => { p.drawings.cancel(true); p.drawZ(); p.drawIndicators(); p.renderLegend(); p.bubbles.update(); });
+  syncBubbleFeed();
 }
 
 function renderChartMode() {
@@ -1696,6 +1699,8 @@ function wireIndMenu() {
     savePanels();
     p.drawings.cancel(true);
     p.drawings.update();
+    p.bubbles.update();
+    syncBubbleFeed();
     p.drawZ();
     p.drawIndicators();
     p.renderLegend();
