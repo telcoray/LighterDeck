@@ -310,7 +310,7 @@ body.reordering { cursor: grabbing; user-select: none; }
 .live { display: inline-flex; align-items: center; gap: 7px; color: var(--green); font-size: 11px; }
 .live .dot { width: 5px; height: 5px; box-shadow: none; }
 /* a narrow chart column (a computer window just above the phone layout): icons only, then a second line */
-.toolbar.tb-icons .sep, .toolbar.tb-icons #elBtn > span, .toolbar.tb-icons #obToggle > span, .toolbar.tb-icons #tapeToggle > span { display: none; }
+.toolbar.tb-icons .sep, .toolbar.tb-icons #elBtn > span, .toolbar.tb-icons #indBtn > span, .toolbar.tb-icons #obToggle > span, .toolbar.tb-icons #tapeToggle > span { display: none; }
 .toolbar.tb-wrap { height: auto; flex-wrap: wrap; row-gap: 4px; padding: 6px 10px; }
 .toolbar.tb-wrap .tfs { flex-wrap: wrap; }
 
@@ -1950,3 +1950,24 @@ body.pos-hidden :is(#accMgBar, #accMgTick, #accMgLegend) { visibility: hidden; }
 /* a dot on Elements until it is first opened */
 #elBtn { position: relative; }
 #elBtn.new::after { content: ""; position: absolute; top: -3px; right: -3px; width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 2px var(--bg); }
+
+/* indicators: their values under the prices, and the menu that adds them (one setting for every chart) */
+.ind-leg { position: absolute; top: 30px; left: 12px; right: 84px; z-index: 2; display: flex; flex-wrap: wrap; gap: 2px 12px; pointer-events: none; font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
+.ind-leg:empty { display: none; }
+.ind-leg span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.ind-leg i, .ind-menu .ind-sw { flex: none; width: 8px; height: 2px; border-radius: 1px; }
+.ind-leg em { font-style: normal; color: var(--text-2); }
+.ind-menu { width: 300px; }
+.ind-menu .ind-row { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 4px 0 8px; border-radius: 6px; font-size: 12.5px; color: var(--text); }
+.ind-menu .ind-row:hover { background: var(--raised); }
+.ind-menu .ind-name { flex: 1; min-width: 0; }
+.ind-menu .ind-row input { width: 44px; height: 24px; padding: 0 5px; border: 1px solid var(--line-2); border-radius: 5px; background: var(--bg); color: var(--text); font-family: var(--mono); font-size: 11px; text-align: right; -moz-appearance: textfield; }
+.ind-menu .ind-row input::-webkit-inner-spin-button { display: none; }
+.ind-menu button.ind-del { display: grid; place-items: center; flex: none; width: 24px; height: 24px; padding: 0; color: var(--faint); font-size: 11px; }
+.ind-menu button.ind-del:hover { color: var(--red); background: none; }
+.ind-menu .ind-add-h { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 8px; }
+.ind-menu .ind-add { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+.ind-menu .ind-add button { height: 30px; }
+.ind-menu .ind-add button { gap: 6px; }
+.ind-menu .ind-add button small { font-size: 10px; color: var(--faint); white-space: nowrap; }
+.ind-menu .ind-add button:disabled { opacity: .4; pointer-events: none; }

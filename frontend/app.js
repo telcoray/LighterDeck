@@ -58,7 +58,8 @@ const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyV
 
 function chartTheme() {
   return {
-    layout: { textColor: cssVar("--muted") },
+    // panes: the indicators' own (RSI, MACD, ATR) under the candles, split by a line in the theme's colour
+    layout: { textColor: cssVar("--muted"), panes: { separatorColor: cssVar("--line"), separatorHoverColor: cssVar("--line-2") } },
     grid: { vertLines: { color: cssVar("--chart-grid") }, horzLines: { color: cssVar("--chart-grid") } },
     rightPriceScale: { borderColor: cssVar("--line") },
     timeScale: { borderColor: cssVar("--line") },
@@ -78,6 +79,7 @@ function applyTheme(id) {
     p.series.applyOptions({ upColor: C.green, downColor: C.red, wickUpColor: C.green, wickDownColor: C.red });
     p.drawLines();
     p.drawMarkers();
+    p.drawIndicators();
   });
   $("#themeBtn").title = `${t("Cambia tema")} · ${t(theme.name)}`;
   $("#themeSwatch").innerHTML = swatch();
@@ -296,6 +298,7 @@ class Panel {
     this.el.className = "panel";
     this.el.innerHTML = `<div class="chart"></div>
       <div class="legend"><span class="ttl"></span><i class="dot"></i><span class="ohlc"></span></div>
+      <div class="ind-leg"></div>
       <div class="ctx-badges chart-ctx"></div>
       <div class="chart-nav">
         <button type="button" data-nav="out" title="${t("Riduci lo zoom")}" aria-label="${t("Riduci lo zoom")}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9"/></svg></button>
@@ -326,11 +329,11 @@ class Panel {
       viewLog(this, "size");
       if (this.chart.timeScale().width() > 0 && !this.sized) { this.sized = true; this.viewFor = null; this.keepGap(); }
     });
-    this.series = this.chart.addCandlestickSeries({
+    this.series = this.chart.addSeries(LightweightCharts.CandlestickSeries, {
       upColor: C.green, downColor: C.red, borderVisible: false, wickUpColor: C.green, wickDownColor: C.red,
       priceLineStyle: 2, priceLineWidth: 1, // last-price line and label take the candle colour
     });
-    this.vol = this.chart.addHistogramSeries({ priceScaleId: "vol", priceFormat: { type: "volume" }, lastValueVisible: false, priceLineVisible: false });
+    this.vol = this.chart.addSeries(LightweightCharts.HistogramSeries, { priceScaleId: "vol", priceFormat: { type: "volume" }, lastValueVisible: false, priceLineVisible: false });
     this.chart.priceScale("vol").applyOptions({ scaleMargins: { top: 0.86, bottom: 0 } });
     this.lines = [];
     this.dragOrders = [];  // open orders on this chart that can be dragged: { line, price, label, order }
@@ -350,6 +353,7 @@ class Panel {
     } });
     this.yZoom = 1;
     this.boxes = [];
+    this.markers = LightweightCharts.createSeriesMarkers(this.series, []); // fills and macro events (v5: a plugin)
     this.breakout = new BreakoutPrimitive(this);
     this.series.attachPrimitive(this.breakout);
     this.tag = document.createElement("div");
@@ -407,6 +411,7 @@ class Panel {
       this.data = new Map();
       this.series.setData([]);
       this.vol.setData([]);
+      this.clearIndicators();
     }
     this.loadingAt = Date.now();
     const candles = await this.fetchCandles(m);
@@ -425,6 +430,7 @@ class Panel {
     this.drawMarkers();
     this.drawLines();
     this.drawBreakouts();
+    this.drawIndicators();
     this.renderLegend();
   }
 
@@ -442,6 +448,7 @@ class Panel {
   }
 
   renderLegend() {
+    this.renderIndLegend();
     const pair = this.pair;
     const m = this.market || (pair && { price_decimals: this.pairDec || 6 });
     if (this.ttlFor !== this.cfg.symbol + this.cfg.tf) { // avoid reloading the logo on every tick
@@ -474,7 +481,8 @@ class Panel {
       this.fills = [];
       this.fillBars = new Map();
       this.eventBars = new Map();
-      this.series.setMarkers([]);
+      this.markers.setMarkers([]);
+      this.clearIndicators();
       $(".chart-ctx", this.el).innerHTML = "";
       $(".chart-ctx", this.el).dataset.html = "";
       this.drawBreakouts();
@@ -493,6 +501,7 @@ class Panel {
     this.last = candles[candles.length - 1] || null;
     this.keepGap();
     this.drawZ();
+    this.drawIndicators();
     this.drawLines();
     this.renderLegend();
   }
@@ -762,7 +771,7 @@ class Panel {
     this.clearZ();
     if (!this.pair || !chartEls.zscore) return;
     const d = this.pairDec || 6, muted = cssVar("--muted");
-    const line = (style, title) => this.chart.addLineSeries({ color: muted, lineWidth: 1, lineStyle: style, title, priceLineVisible: false,
+    const line = (style, title) => this.chart.addSeries(LightweightCharts.LineSeries, { color: muted, lineWidth: 1, lineStyle: style, title, priceLineVisible: false,
       lastValueVisible: false, crosshairMarkerVisible: false, priceFormat: { type: "price", precision: d, minMove: 1 / 10 ** d } });
     this.zSeries = [line(2, ""), line(1, "+2σ"), line(1, "−2σ")];
     const bars = [...this.data.values()], rows = [[], [], []];
@@ -802,6 +811,7 @@ class Panel {
     this.data.set(this.last.time, this.last);
     this.series.update(this.last);
     this.updateZ();
+    this.updateIndicators();
     if (!this.hover) this.renderLegend();
   }
 
@@ -825,6 +835,7 @@ class Panel {
     } else this.last = { ...this.last, close: price, high: Math.max(this.last.high, price), low: Math.min(this.last.low, price) };
     this.data.set(this.last.time, this.last);
     this.series.update(this.last);
+    this.updateIndicators();
     if (!this.hover) this.renderLegend();
     setBadges($(".chart-ctx", this.el), m, 3);
     const s = stops[m.id];
@@ -856,8 +867,92 @@ class Panel {
       const bars = [...this.data.values()];
       this.series.setData(bars);
       this.vol.setData(bars.map((c) => ({ time: c.time, value: c.volume, color: c.close >= c.open ? "rgba(43,217,164,.28)" : "rgba(242,84,109,.28)" })));
+      this.fillIndicators();
       viewLog(this, "closed bars synced");
     }, 4000);
+  }
+
+  // ---------- indicators (indicators.js): overlays on the candles, RSI/MACD/ATR each in a pane under them ----------
+  clearIndicators() {
+    for (const x of this.inds || []) for (const s of x.series) this.chart.removeSeries(s);
+    this.inds = [];
+    const panes = this.chart.panes(); // a pane left with nothing in it goes
+    for (let i = panes.length - 1; i > 0; i--) if (!panes[i].getSeries().length) this.chart.removePane(i);
+  }
+
+  drawIndicators() {
+    this.clearIndicators();
+    if (!indicators.length || !this.data.size) { this.renderIndLegend(); return; }
+    const dec = this.pair ? this.pairDec || 6 : decimals(this.market);
+    const fmt = (d) => ({ type: "price", precision: d, minMove: 1 / 10 ** d });
+    let pane = 0;
+    for (const c of indicators) {
+      const ty = IND_TYPES[c.type];
+      if (!ty) continue;
+      const at = ty.overlay ? 0 : ++pane, color = indColor(c), d = c.type === "rsi" ? 1 : dec;
+      const line = (o = {}) => this.chart.addSeries(LightweightCharts.LineSeries, { color, lineWidth: 1, priceLineVisible: false,
+        lastValueVisible: !ty.overlay, crosshairMarkerVisible: false, priceFormat: fmt(d),
+        // the candles alone set the price scale (as for the order lines): an average far off doesn't squeeze them
+        ...(ty.overlay ? { autoscaleInfoProvider: () => null } : {}),
+        // RSI on its whole 0–100 scale, so 70 and 30 are always in view
+        ...(c.type === "rsi" ? { autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }) } : {}), ...o }, at);
+      const x = { c, series: [], hist: null };
+      if (c.type === "bb") x.series.push(line({ lineStyle: 2 }), line(), line());
+      else if (c.type === "macd") {
+        x.hist = this.chart.addSeries(LightweightCharts.HistogramSeries, { priceLineVisible: false, lastValueVisible: false, priceFormat: fmt(d) }, at);
+        x.series.push(line(), line({ color: cssVar("--amber") }), x.hist);
+      } else x.series.push(line());
+      if (ty.levels) for (const v of ty.levels) x.series[0].createPriceLine({ price: v, color: cssVar("--line-3"), lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
+      this.inds.push(x);
+    }
+    const panes = this.chart.panes();
+    if (panes.length > 1) { panes[0].setStretchFactor(panes.length > 2 ? 2.5 : 3); for (let i = 1; i < panes.length; i++) panes[i].setStretchFactor(1); }
+    this.fillIndicators();
+  }
+
+  // every point again from the candles (after they load, or Lighter corrected closed bars)
+  fillIndicators() {
+    if (!this.inds || !this.inds.length) return this.renderIndLegend();
+    const bars = [...this.data.values()];
+    for (const x of this.inds) {
+      x.r = indCalc(x.c, bars);
+      x.r.lines.forEach((pts, k) => x.series[k].setData(pts));
+      if (x.hist) x.hist.setData(x.r.hist.map((p) => this.histPoint(p)));
+      x.at = x.r.lines.map((pts) => new Map(pts.map((p) => [p.time, p.value])));
+    }
+    this.renderIndLegend();
+  }
+
+  histPoint(p) { return { ...p, color: p.value >= 0 ? C.green + "80" : C.red + "80" }; }
+
+  // the live bar: each indicator's last point moves with it
+  updateIndicators() {
+    if (!this.inds || !this.inds.length || !this.last) return;
+    const bars = [...this.data.values()], time = this.last.time;
+    for (const x of this.inds) {
+      x.r = indCalc(x.c, bars);
+      x.r.lines.forEach((pts, k) => {
+        const p = pts[pts.length - 1];
+        if (p && p.time === time) { x.series[k].update(p); x.at[k].set(time, p.value); }
+      });
+      const h = x.hist && x.r.hist[x.r.hist.length - 1];
+      if (h && h.time === time) x.hist.update(this.histPoint(h));
+    }
+  }
+
+  // name and value of each indicator at the bar under the pointer (or the latest), under the prices
+  renderIndLegend() {
+    const box = $(".ind-leg", this.el);
+    if (!box) return;
+    const b = this.hover || this.last;
+    if (!this.inds || !this.inds.length || !b) { if (box.innerHTML) box.innerHTML = ""; return; }
+    const m = this.market || { price_decimals: this.pairDec || 6 };
+    const v = (x, k) => { const n = x.at && x.at[k] ? x.at[k].get(b.time) : undefined; return n === undefined ? "—" : x.c.type === "rsi" ? n.toFixed(1) : fp(n, m); };
+    const html = this.inds.map((x) => {
+      const ks = x.c.type === "bb" ? [1, 0, 2] : x.c.type === "macd" ? [0, 1] : [0];
+      return `<span><i style="background:${indColor(x.c)}"></i>${esc(indLabel(x.c))} <em>${ks.map((k) => v(x, k)).join(" ")}</em></span>`;
+    }).join("");
+    if (box.innerHTML !== html) box.innerHTML = html;
   }
 
   drawMarkers() {
@@ -896,7 +991,7 @@ class Panel {
         }
       }
     }
-    this.series.setMarkers(markers.sort((a, b) => a.time - b.time));
+    this.markers.setMarkers(markers.sort((a, b) => a.time - b.time));
   }
 
   // this market's latest fills (100), merged per order; at most every 20 s unless something just happened
@@ -1485,6 +1580,71 @@ function toggleChartEl(k) {
   if (k === "fills") panels.forEach((p) => p.loadFills(true));
 }
 
+// ---------- Indicators menu: the same indicators on every chart ----------
+let indicators = (load("indicators", []) || []).filter((c) => c && IND_TYPES[c.type]);
+const IND_COLORS = () => [cssVar("--amber"), cssVar("--blue"), "#b48cff", "#3cc8e0", "#ff7eb6", "#e0c341", "#8fd16a", "#ff9a57"];
+const indColor = (c) => { const p = IND_COLORS(); return p[(c.color || 0) % p.length]; };
+const IND_PARAM_NAMES = { len: "Periodo", k: "Deviazioni standard", fast: "Media veloce", slow: "Media lenta", signal: "Segnale" };
+
+function saveIndicators() {
+  store("indicators", indicators);
+  panels.forEach((p) => { p.drawIndicators(); p.renderLegend(); });
+}
+
+function addIndicator(type) {
+  if (!IND_TYPES[type] || indicators.length >= IND_MAX) return;
+  const used = new Set(indicators.map((c) => c.color));
+  let color = 0;
+  while (used.has(color) && color < IND_COLORS().length - 1) color++;
+  const c = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), type, color };
+  for (const [k, v] of IND_TYPES[type].params) c[k] = v;
+  indicators.push(c);
+  saveIndicators();
+  renderIndMenu();
+}
+
+function renderIndMenu() {
+  const rows = indicators.map((c, i) => {
+    const ty = IND_TYPES[c.type];
+    const inputs = ty.params.map(([k, , min, max]) => `<input data-k="${k}" type="number" inputmode="decimal" min="${min}" max="${max}" step="${k === "k" ? 0.1 : 1}" value="${c[k]}" title="${t(IND_PARAM_NAMES[k])}" aria-label="${esc(ty.name)} · ${t(IND_PARAM_NAMES[k])}">`).join("");
+    return `<div class="ind-row" data-i="${i}"><i class="ind-sw" style="background:${indColor(c)}"></i><span class="ind-name">${esc(ty.name)}</span>${inputs}<button class="ind-del" data-del="${i}" title="${t("Togli")}" aria-label="${t("Togli")} ${esc(indLabel(c))}">✕</button></div>`;
+  }).join("");
+  const full = indicators.length >= IND_MAX;
+  const add = Object.entries(IND_TYPES).map(([k, ty]) => `<button data-add="${k}" ${full ? "disabled" : ""}><span>${esc(ty.name)}</span><small>${t(ty.overlay ? "sulle candele" : "pannello")}</small></button>`).join("");
+  $("#indMenu").innerHTML = `<div class="caps muted">${t("Indicatori")}</div>`
+    + (rows || `<p class="hint">${t("Nessun indicatore: aggiungine uno qui sotto. Valgono per tutti i grafici.")}</p>`)
+    + `<div class="caps muted ind-add-h">${t("Aggiungi")}</div><div class="ind-add">${add}</div>`
+    + (full ? `<p class="hint">${t("Al massimo {n} indicatori", { n: IND_MAX })}</p>` : "");
+}
+
+function wireIndMenu() {
+  $("#indBtn").onclick = (e) => {
+    e.stopPropagation();
+    $("#elMenu").classList.add("hidden");
+    const menu = $("#indMenu");
+    menu.classList.toggle("hidden");
+    if (!menu.classList.contains("hidden")) { renderIndMenu(); fitInView(menu); }
+  };
+  const menu = $("#indMenu");
+  menu.onclick = (e) => {
+    e.stopPropagation();
+    const add = e.target.closest("[data-add]"), del = e.target.closest("[data-del]");
+    if (add) addIndicator(add.dataset.add);
+    if (del) { indicators.splice(+del.dataset.del, 1); saveIndicators(); renderIndMenu(); }
+  };
+  // a value takes effect when the field is left or Enter is pressed, kept inside its range
+  menu.onchange = (e) => {
+    const input = e.target.closest("input[data-k]"), row = input && input.closest("[data-i]");
+    if (!row) return;
+    const c = indicators[+row.dataset.i];
+    c[input.dataset.k] = indParam(c.type, input.dataset.k, input.value);
+    if (c.type === "macd" && c.fast >= c.slow) c.slow = Math.min(400, c.fast + 1);
+    saveIndicators();
+    renderIndMenu();
+  };
+  menu.onkeydown = (e) => { if (e.key === "Enter" && e.target.matches("input[data-k]")) e.target.blur(); };
+}
+
 // ---------- timeframe toolbar + "More" menu ----------
 function setTf(tf) {
   panelCfg[activeIdx].tf = tf;
@@ -1921,9 +2081,9 @@ async function loadFundingHistory() {
       crosshair: { mode: 0, vertLine: { style: 2 }, horzLine: { visible: false, labelVisible: false } },
       handleScroll: false, handleScale: false,
     });
-    fundView.cum = fundView.chart.addLineSeries({ priceScaleId: "left", lineWidth: 1.5, priceFormat: pct, lastValueVisible: false, priceLineVisible: false });
+    fundView.cum = fundView.chart.addSeries(LightweightCharts.LineSeries, { priceScaleId: "left", lineWidth: 1.5, priceFormat: pct, lastValueVisible: false, priceLineVisible: false });
     fundView.chart.applyOptions(LOCAL_TIME);
-    fundView.rate = fundView.chart.addBaselineSeries({ baseValue: { type: "price", price: 0 }, lineWidth: 1.5, priceFormat: pct, priceLineVisible: false });
+    fundView.rate = fundView.chart.addSeries(LightweightCharts.BaselineSeries, { baseValue: { type: "price", price: 0 }, lineWidth: 1.5, priceFormat: pct, priceLineVisible: false });
     fundView.chart.subscribeCrosshairMove(fundTip);
   }
   fundView.chart.applyOptions({ ...chartTheme(), leftPriceScale: { visible: innerWidth > 640 } }); // phones: room for the chart, cumulative still drawn
@@ -2081,7 +2241,7 @@ async function showPeek(el) {
       crosshair: { mode: 0, vertLine: { visible: false, labelVisible: false }, horzLine: { visible: false, labelVisible: false } },
     });
     peek.chart.applyOptions(LOCAL_TIME);
-    peek.series = peek.chart.addCandlestickSeries({ borderVisible: false, priceLineStyle: 2, priceLineWidth: 1 });
+    peek.series = peek.chart.addSeries(LightweightCharts.CandlestickSeries, { borderVisible: false, priceLineStyle: 2, priceLineWidth: 1 });
   }
   peek.chart.applyOptions(chartTheme());
   peek.series.applyOptions({ upColor: C.green, downColor: C.red, wickUpColor: C.green, wickDownColor: C.red });
@@ -5154,15 +5314,15 @@ function renderAccountChart() {
   const pnl = acc.mode === "pnl";
   // PnL: green above zero, red below; equity: one line
   acc.line = pnl
-    ? acc.chart.addBaselineSeries({ baseValue: { type: "price", price: 0 }, lineWidth: 2, priceFormat: money, priceLineVisible: false,
+    ? acc.chart.addSeries(LightweightCharts.BaselineSeries, { baseValue: { type: "price", price: 0 }, lineWidth: 2, priceFormat: money, priceLineVisible: false,
         topLineColor: C.green, topFillColor1: C.green + "33", topFillColor2: C.green + "05",
         bottomLineColor: C.red, bottomFillColor1: C.red + "05", bottomFillColor2: C.red + "33" })
-    : acc.chart.addAreaSeries({ lineWidth: 2, priceFormat: money, priceLineVisible: false,
+    : acc.chart.addSeries(LightweightCharts.AreaSeries, { lineWidth: 2, priceFormat: money, priceLineVisible: false,
         lineColor: C.green, topColor: C.green + "33", bottomColor: C.green + "03" });
   acc.line.setData(d.series.map((s) => ({ time: s.t, value: pnl ? s.pnl : s.equity })));
   // deposits: blue arrow below the line; withdrawals: amber arrow above; the amount shows on hover
   const flowAt = new Map(d.flows.map((f) => [f.t, f]));
-  acc.line.setMarkers(d.flows.map((f) => ({ time: f.t, position: f.usd > 0 ? "belowBar" : "aboveBar",
+  LightweightCharts.createSeriesMarkers(acc.line, d.flows.map((f) => ({ time: f.t, position: f.usd > 0 ? "belowBar" : "aboveBar",
     shape: f.usd > 0 ? "arrowUp" : "arrowDown", color: f.usd > 0 ? cssVar("--blue") : cssVar("--amber"), size: 0.8 })));
   const tip = $("#acTip");
   acc.chart.subscribeCrosshairMove((p) => {
@@ -6454,7 +6614,8 @@ function wire() {
     }
   };
   $("#tfReset").onclick = (e) => { e.stopPropagation(); shownTfs = [...DEFAULT_TFS]; store("tfs", shownTfs); renderTfs(); };
-  document.addEventListener("click", () => { toggleTfMenu(false); $("#elMenu").classList.add("hidden"); });
+  document.addEventListener("click", () => { toggleTfMenu(false); $("#elMenu").classList.add("hidden"); $("#indMenu").classList.add("hidden"); });
+  wireIndMenu();
   $("#stFundBtn").onclick = (e) => { e.stopPropagation(); toggleFunding(); };
   $("#fundClose").onclick = () => toggleFunding(false);
   $("#fundPop").onclick = (e) => {
@@ -6469,6 +6630,7 @@ function wire() {
     e.stopPropagation();
     if ($("#elBtn").classList.contains("new")) { $("#elBtn").classList.remove("new"); store("elSeen", true); }
     const menu = $("#elMenu");
+    $("#indMenu").classList.add("hidden");
     menu.classList.toggle("hidden");
     if (!menu.classList.contains("hidden")) { renderChartEls(); fitInView(menu); }
   };

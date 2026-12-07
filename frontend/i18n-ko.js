@@ -807,4 +807,4 @@ Object.assign(DICTS.ko, { "Hide all open positions": "열린 포지션 숨기기
 Object.assign(DICTS.ko, { "Position PnL": "포지션 손익" });
 Object.assign(DICTS.ko, { "Position on the chart": "차트 위 포지션", "Close the whole position": "포지션 전체 청산", "Drag it to the price, or click": "가격으로 끌거나 클릭하세요" });
 Object.assign(DICTS.ko, { "{kind} at {price}: it would trigger at once, the price is already past it.": "{kind} {price}: 가격이 이미 넘어서 바로 실행됩니다." });
-Object.assign(DICTS.ko, { "Your funding": "내 펀딩", "What your position receives (+) or pays (−) an hour at the current funding": "현재 펀딩 기준으로 포지션이 시간당 받는(+) 또는 내는(−) 금액" });
+Object.assign(DICTS.ko, { "Your funding": "내 펀딩", "What your position receives (+) or pays (−) an hour at the current funding": "현재 펀딩 기준으로 포지션이 시간당 받는(+) 또는 내는(−) 금액", "Indicators": "지표", "on the candles": "캔들 위", "pane": "별도 창", "No indicators: add one below. They apply to every chart.": "지표가 없습니다: 아래에서 추가하세요. 모든 차트에 적용됩니다.", "At most {n} indicators": "최대 {n}개 지표", "Standard deviations": "표준편차", "Fast average": "빠른 평균", "Slow average": "느린 평균", "Signal": "시그널" });
