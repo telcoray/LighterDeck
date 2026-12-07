@@ -223,7 +223,6 @@ const EN = {
   "Con la chiave nel browser, per ora: ordini, SL/TP, chiusure e leva. Trailing, TP multipli, eventi e coppie arriveranno con le automazioni.": "With the key in the browser, for now: orders, SL/TP, closes and leverage. Trailing, scaled exits, event trades and pairs will come with the automations.",
   "Lingua": "Language",
   "Perpetual · dati pubblici": "Perpetuals · public data",
-  "Feed pubblico": "Public feed",
   "Nessun prezzo da più di 5 secondi": "No prices for more than 5 seconds",
   "Token di accesso LighterDeck:": "LighterDeck access token:",
   // ---- themes ----

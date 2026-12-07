@@ -39,7 +39,6 @@ DICTS.ko = {
   "With the key in the browser, for now: orders, SL/TP, closes and leverage. Trailing, scaled exits, event trades and pairs will come with the automations.": "브라우저 키로는 현재 주문, SL/TP, 청산, 레버리지만 가능합니다. 트레일링, 분할 익절, 이벤트 트레이드, 페어는 자동화와 함께 제공됩니다.",
   "Language": "언어",
   "Perpetuals · public data": "무기한 선물 · 공개 데이터",
-  "Public feed": "공개 피드",
   "LighterDeck access token:": "LighterDeck 접근 토큰:",
   "warm black, sand and gold text": "따뜻한 검정, 모래색과 금색 글자",
   "midnight blue, ice-blue text": "미드나잇 블루, 아이스 블루 글자",

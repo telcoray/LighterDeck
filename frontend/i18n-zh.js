@@ -39,7 +39,6 @@ DICTS.zh = {
   "With the key in the browser, for now: orders, SL/TP, closes and leverage. Trailing, scaled exits, event trades and pairs will come with the automations.": "使用浏览器密钥，目前支持：下单、止损/止盈、平仓和杠杆。追踪止损、分批止盈、事件交易和配对将随自动化一起推出。",
   "Language": "语言",
   "Perpetuals · public data": "永续合约 · 公开数据",
-  "Public feed": "公开数据源",
   "LighterDeck access token:": "LighterDeck 访问令牌：",
   "warm black, sand and gold text": "暖黑底，沙金色文字",
   "midnight blue, ice-blue text": "午夜蓝，冰蓝色文字",
