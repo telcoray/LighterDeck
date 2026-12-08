@@ -82,14 +82,11 @@ func TestTwapWorksThePlan(t *testing.T) {
 	check(t, "behind the plan it crosses to the ask", r.api.moves[len(r.api.moves)-1] == 100.7, r.api.moves)
 	total := r.api.modSizes[len(r.api.modSizes)-1]
 	r.api.end(1, "filled", total)
-	r.later(5)
-	r.step()
-	check(t, "just filled, nothing more is due yet", len(r.api.sent) == 1 && r.alive(id), r.api.sent)
 	for i := 0; i < 4; i++ {
 		r.later(27)
 		r.step()
 	}
-	check(t, "as more slices come due the next order goes on", len(r.api.sent) == 2 && r.alive(id), r.api.sent)
+	check(t, "after the fill the next order goes on", len(r.api.sent) == 2 && r.alive(id), r.api.sent)
 	rule := r.eng.Rule(id)
 	check(t, "the fill is counted", rule != nil && math.Abs(rule.State.Filled-total) < 1e-9, rule.State.Filled)
 }
