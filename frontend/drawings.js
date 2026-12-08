@@ -41,9 +41,12 @@ function setDrawTool(tool) {
 function renderDrawBar() {
   const bar = $("#drawBar");
   if (!bar) return;
-  const sym = activePanel() ? activePanel().cfg.symbol : "", n = drawingsOf(sym).length;
+  const p = activePanel(), sym = p ? p.cfg.symbol : "", n = drawingsOf(sym).length;
+  // with a drawing selected the bin takes that one away; with none, all of the market's (after a second click)
+  const one = !!(p && p.drawings && p.drawings.sel && p.adv());
+  const title = one ? t("Togli il disegno selezionato (Canc)") : n ? t("Togli tutti i disegni di {sym} ({n}). Per toglierne uno, selezionalo prima", { sym: esc(sym), n }) : t("Nessun disegno su questo mercato");
   bar.innerHTML = DRAW_TOOLS.map(([k, name, icon]) => `<button type="button" data-tool="${k}" class="${drawTool === k ? "active" : ""}" title="${t(name)}" aria-label="${t(name)}" aria-pressed="${drawTool === k}"><svg viewBox="0 0 14 14" aria-hidden="true">${icon}</svg></button>`).join("")
-    + `<span class="db-sep"></span><button type="button" data-clear ${n ? "" : "disabled"} title="${n ? t("Togli tutti i disegni di {sym} ({n})", { sym: esc(sym), n }) : t("Nessun disegno su questo mercato")}" aria-label="${t("Togli tutti i disegni")}"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 4h9M5.5 4V2.5h3V4M3.5 4l.7 8h5.6l.7-8"/></svg></button>`;
+    + `<span class="db-sep"></span><button type="button" data-clear class="${one ? "one" : ""}" ${n ? "" : "disabled"} title="${title}" aria-label="${one ? t("Togli il disegno selezionato (Canc)") : t("Togli tutti i disegni")}"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 4h9M5.5 4V2.5h3V4M3.5 4l.7 8h5.6l.7-8"/></svg></button>`;
 }
 
 function wireDrawBar() {
@@ -53,7 +56,8 @@ function wireDrawBar() {
     if (tool) return setDrawTool(tool.dataset.tool);
     const clear = e.target.closest("[data-clear]");
     if (!clear || clear.disabled) return;
-    const sym = activePanel().cfg.symbol;
+    const p = activePanel(), sym = p.cfg.symbol;
+    if (p.drawings && p.drawings.removeSelected()) return; // the selected one only
     // the first click asks, the second (within 3 s) removes them all
     if (!clear.classList.contains("armed")) {
       clear.classList.add("armed");
@@ -79,7 +83,7 @@ function wireDrawBar() {
 class ChartDrawings {
   constructor(panel) {
     this.p = panel;
-    this.sel = null;    // id of the selected drawing
+    this._sel = null;   // id of the selected drawing (sel: the bin in the drawing bar follows it)
     this.draft = null;  // the one being placed: { type, a, b }
     this.ruler = null;  // the last measure, until the next click
     this.drag = null;
@@ -96,6 +100,8 @@ class ChartDrawings {
   paneViews() { return this.p.adv() ? [this.view] : []; }
   update() { if (this.requestUpdate) this.requestUpdate(); }
 
+  get sel() { return this._sel; }
+  set sel(id) { if (id === this._sel) return; this._sel = id; renderDrawBar(); }
   get sym() { return this.p.cfg.symbol; }
   list() { return drawingsOf(this.sym); }
   // a market changed under the chart, or the drawings changed: what isn't there any more isn't selected

@@ -816,3 +816,4 @@ Object.assign(DICTS.zh, { "Your payments this old were not read": "这么早的�
 Object.assign(DICTS.zh, { "Its line's colour on the chart": "它在图表上的线条颜色" });
 Object.assign(DICTS.zh, { "No indicators: add one below. They apply to the charts ticked above.": "没有指标：在下方添加一个。它们适用于上方勾选的图表。" });
 Object.assign(DICTS.zh, { "No indicators: add one below.": "没有指标：在下方添加一个。" });
+Object.assign(DICTS.zh, { "Remove the selected drawing (Delete)": "删除选中的绘图 (Delete)", "Remove all drawings on {sym} ({n}). To remove one, select it first": "删除 {sym} 上的所有绘图 ({n})。要只删除一个，请先选中它" });

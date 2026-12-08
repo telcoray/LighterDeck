@@ -816,3 +816,4 @@ Object.assign(DICTS.ko, { "Your payments this old were not read": "이렇게 오
 Object.assign(DICTS.ko, { "Its line's colour on the chart": "차트에 그려진 선의 색" });
 Object.assign(DICTS.ko, { "No indicators: add one below. They apply to the charts ticked above.": "지표가 없습니다: 아래에서 추가하세요. 위에서 선택한 차트에 적용됩니다." });
 Object.assign(DICTS.ko, { "No indicators: add one below.": "지표가 없습니다: 아래에서 추가하세요." });
+Object.assign(DICTS.ko, { "Remove the selected drawing (Delete)": "선택한 그림 지우기 (Delete)", "Remove all drawings on {sym} ({n}). To remove one, select it first": "{sym}의 그림 모두 지우기 ({n}). 하나만 지우려면 먼저 선택하세요" });
