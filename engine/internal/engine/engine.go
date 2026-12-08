@@ -46,6 +46,10 @@ const (
 	TrailSlotSec   = 2.0
 	RateLimitPause = 60.0
 	maxLogs        = 300
+	// A chase or an iceberg never buys above the index price + 3% nor sells below it - 3%, so a thin book or a
+	// wick can't walk it away; without an index (or a mark) price it waits. Any worked order past 10% is refused.
+	IndexBound = 0.03
+	PriceGuard = 0.10
 )
 
 var workingKinds = map[string]bool{"chase": true, "iceberg": true}
@@ -320,6 +324,41 @@ func (e *Engine) best(mid, side int) float64 {
 		return s.Bid
 	}
 	return s.Ask
+}
+
+// indexRef is the price worked orders are bounded by: the index, or the mark when Lighter gives no index.
+func (e *Engine) indexRef(mid int) float64 {
+	s, _ := e.prices.Stats(mid)
+	if s.Index > 0 {
+		return s.Index
+	}
+	return s.Mark
+}
+
+// indexCap holds p within IndexBound of the index on the side that costs the user (buy: not above, sell: not
+// below); ok is false without an index price.
+func (e *Engine) indexCap(mid, side int, p float64) (float64, bool) {
+	ref := e.indexRef(mid)
+	if ref <= 0 {
+		return 0, false
+	}
+	if side > 0 {
+		return math.Min(p, ref*(1+IndexBound)), true
+	}
+	return math.Max(p, ref*(1-IndexBound)), true
+}
+
+// priceGuard refuses a worked order priced more than PriceGuard past the index on the side that costs the user:
+// the caps above keep it far inside that, so it only trips on a bug.
+func (e *Engine) priceGuard(mid, side int, p float64) error {
+	ref := e.indexRef(mid)
+	if ref <= 0 {
+		return &ValueError{"no index price to check the order against"}
+	}
+	if (side > 0 && p > ref*(1+PriceGuard)) || (side < 0 && p < ref*(1-PriceGuard)) {
+		return &ValueError{fmt.Sprintf("price %s is more than 10%% from the index %s: order not sent", G(p), G(ref))}
+	}
+	return nil
 }
 
 func (e *Engine) bookFresh(mid int) bool {

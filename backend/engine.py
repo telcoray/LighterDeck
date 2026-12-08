@@ -28,6 +28,10 @@ ATR_TF, ATR_LEN, ATR_TTL = "15m", 14, 300  # trailing by volatility: ATR(14) on 
 # fast engine (config.ENGINE_FAST): it wakes on every best bid/ask change of a watched market
 FAST_IDLE = 0.25           # seconds it waits for a price before looking at the clock-driven rules anyway
 FAST_MAX_SPREAD = 0.003    # the book's mid stands in for the mark only while the spread is under 0.3%
+# A chase or an iceberg never buys above the index price + 3% nor sells below it - 3%, so a thin book or a wick
+# can't walk it away; without an index (or a mark) price it waits. Any worked order past 10% is refused.
+INDEX_BOUND = 0.03
+PRICE_GUARD = 0.10
 FAST_MODIFY_EVERY = 1.0    # a stop or a chased order moves at most once a second (Lighter's rate limits)
 STOP_FIELDS = ("initial_stop_pct", "breakeven_at_pct", "trail_pnl", "trail_pct", "trail_price", "trail_atr", "trail_activate_pct",
                "be_now")  # be_now: stop at breakeven right away (set when TP1 of a scaled exit fills)
@@ -301,6 +305,26 @@ class Engine:
                 return q[0] if side > 0 else q[1]
         return (self.feed.stats.get(market_id) or {}).get("bid" if side > 0 else "ask")
 
+    def _index_ref(self, market_id):
+        """The price worked orders are bounded by: the index, or the mark when Lighter gives no index."""
+        s = self.feed.stats.get(market_id) or {}
+        return s.get("index") or s.get("mark") or 0
+
+    def _index_cap(self, market_id, side, price):
+        """price held within INDEX_BOUND of the index on the side that costs the user; None without an index."""
+        ref = self._index_ref(market_id)
+        if not ref:
+            return None
+        return min(price, ref * (1 + INDEX_BOUND)) if side > 0 else max(price, ref * (1 - INDEX_BOUND))
+
+    def _price_guard(self, market_id, side, price):
+        """Refuses a worked order priced more than PRICE_GUARD past the index: the caps keep it far inside that."""
+        ref = self._index_ref(market_id)
+        if not ref:
+            raise ValueError("no index price to check the order against")
+        if (side > 0 and price > ref * (1 + PRICE_GUARD)) or (side < 0 and price < ref * (1 - PRICE_GUARD)):
+            raise ValueError(f"price {price:g} is more than 10% from the index {ref:g}: order not sent")
+
     def _position(self, market_id):
         for p in (self.account or {}).get("positions", []):
             if p["market_id"] == market_id:
@@ -561,6 +585,7 @@ class Engine:
         return round(r["qty"] - r["state"].get("filled", 0.0), self.api.markets[r["market_id"]].size_decimals)
 
     async def _send_working(self, r, qty, price, post_only):
+        self._price_guard(r["market_id"], r["side"], price)
         st, coi = r["state"], self.api._coi()
         # kept before sending: if the answer is lost, the order is looked for instead of sent again
         st.update(coi=coi, order_index=None, price=price, remaining=qty, checked=time.time(), missing=0)
@@ -592,7 +617,10 @@ class Engine:
         if not best or (not self.book_fresh(mid) and now - self.feed.updated_at > 15):
             return False
         cap = r.get("cap")
-        target = m.round_price((min(best, cap) if side > 0 else max(best, cap)) if cap else best)
+        target = self._index_cap(mid, side, (min(best, cap) if side > 0 else max(best, cap)) if cap else best)
+        if target is None:
+            return False
+        target = m.round_price(target)
         if not st.get("coi"):
             left = self._left(r)
             if left <= 0:
@@ -610,7 +638,10 @@ class Engine:
                     self._end_working(r, "filled")
                 elif st.get("expiring"):
                     if r.get("then_market") and left > 0:
-                        ref = (self.feed.stats.get(mid) or {}).get("ask" if side > 0 else "bid") or best
+                        ref = self._index_cap(mid, side, (self.feed.stats.get(mid) or {}).get("ask" if side > 0 else "bid") or best)
+                        if ref is None:
+                            self._end_working(r, f"time up: {left:g} not sent at market, no index price")
+                            return True
                         await self.api.market_order(mid, side * left, ref, reduce_only=r.get("reduce_only", False))
                         self._end_working(r, f"time up: {left:g} sent at market")
                     else:
@@ -626,6 +657,7 @@ class Engine:
             await self.api.cancel_order(mid, st["order_index"])
             return True
         if not st.get("expiring") and target != st["price"] and now - st.get("moved", 0) >= (FAST_MODIFY_EVERY if self.fast else 2):
+            self._price_guard(mid, side, target)
             st["moved"] = now
             await self.api.modify_order(mid, st["order_index"], st["remaining"], target)
             st["price"] = target
@@ -642,13 +674,17 @@ class Engine:
                 return True
             if now < st.get("retry", 0):
                 return False
-            least = max(m.min_base, m.min_quote / r["price"])
+            price = self._index_cap(mid, r["side"], r["price"])
+            if price is None:
+                return False
+            price = m.round_price(price)
+            least = max(m.min_base, m.min_quote / price)
             # each slice a little different, so the book doesn't show the same size over and over
             qty = round(r["qty"] * r["slice_pct"] / 100 * random.uniform(0.8, 1.2), m.size_decimals)
             qty = max(qty, round(least + 10 ** -m.size_decimals, m.size_decimals))
             if left - qty < least:
                 qty = left
-            await self._send_working(r, qty, r["price"], bool(r.get("post_only")))
+            await self._send_working(r, qty, price, bool(r.get("post_only")))
             st["slices"] = st.get("slices", 0) + 1
             self.note(f"{self.describe(r)}: slice {st['slices']}, {qty:g}", rule=r)
             return True

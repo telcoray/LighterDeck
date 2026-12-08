@@ -30,7 +30,7 @@ class Api:
     def end(self, coi, status, filled): del self.book[coi]; self.done[coi] = dict(status=status, filled=filled)
 
 class Feed:
-    def __init__(self): self.stats = {1: dict(bid=100.0, ask=100.5)}; self.updated_at = time.time()
+    def __init__(self): self.stats = {1: dict(bid=100.0, ask=100.5, index=100.0)}; self.updated_at = time.time()
 
 ok = []
 def check(name, cond, extra=""):
@@ -152,11 +152,23 @@ async def main():
         if r["id"] not in eng.rules: break
         for coi in list(api.book): api.end(coi, "filled", api.book[coi]["remaining"])
     check("iceberg: no slice under the exchange minimum", all(abs(s["size"]) * 100 >= 10 for s in api.sent) and abs(sum(s["size"] for s in api.sent) - 0.5) < 1e-9, api.sent)
+    # ---- index: never past index ± 3%, waits without an index
+    eng, api, feed = fresh()
+    feed.stats[1].update(bid=110.0, ask=110.5)
+    r = eng.start_working("chase", 1, 1, 1.0); await step(eng, r)
+    check("index: chase buy capped at index + 3%", [s["price"] for s in api.sent] == [103.0], api.sent)
+    eng, api, feed = fresh()
+    r = eng.start_working("iceberg", 1, 1, 1.0, price=120.0, slice_pct=25); await step(eng, r)
+    check("index: iceberg buy capped at index + 3%", [s["price"] for s in api.sent] == [103.0], api.sent)
+    eng, api, feed = fresh()
+    feed.stats[1].pop("index")
+    r = eng.start_working("chase", 1, 1, 1.0); await step(eng, r); await step(eng, r)
+    check("index: nothing sent without an index", api.sent == [] and r["id"] in eng.rules, api.sent)
     # ---- restart: comes back from the file and carries on
     eng, api, feed = fresh()
     r = eng.start_working("chase", 1, 1, 1.0); await step(eng, r)
     again = E.Engine(api, feed, None, None, data_dir=eng.rules_file.parent); again.armed = True
-    feed.stats[1]["bid"] = 104.0
+    feed.stats[1].update(bid=104.0, index=104.0)
     rr = next(iter(again.rules.values())); await step(again, rr)
     check("restart: same order, moved", len(api.sent) == 1 and api.moves == [104.0], (api.sent, api.moves))
     print("ALL PASS" if all(ok) else f"{ok.count(False)} FAILED")

@@ -13,7 +13,8 @@ import (
 // ---------- orders worked on the book: chase and iceberg ----------
 // One limit order at a time. When it leaves the book Lighter says how it ended, and only that decides what comes
 // next: never another order on a guess, so the total can't be sent twice. Cancelling the order by hand ends the
-// rule. With Auto off they wait, and the order on the book stays where it is.
+// rule. With Auto off they wait, and the order on the book stays where it is. Prices stay within IndexBound of
+// the index (indexCap), and they wait while there is no index price.
 
 // StartWorking adds a chase or an iceberg; fields are the rest of the rule (cap, until, price, slice_pct...).
 func (e *Engine) StartWorking(kind string, mid, side int, qty float64, fields map[string]json.RawMessage) (*Rule, error) {
@@ -96,6 +97,9 @@ func (e *Engine) left(r *Rule) float64 {
 }
 
 func (e *Engine) sendWorking(ctx context.Context, r *Rule, qty, price float64, postOnly bool) error {
+	if err := e.priceGuard(r.MarketID, r.Side, price); err != nil {
+		return err
+	}
 	st, coi := &r.State, e.api.NewCOI()
 	// kept before sending: if the answer is lost, the order is looked for instead of sent again
 	st.Coi, st.OrderIndex, st.Price, st.Remaining, st.Checked, st.Missing = coi, nil, price, qty, e.now(), 0
@@ -156,6 +160,10 @@ func (e *Engine) chase(ctx context.Context, r *Rule) (bool, error) {
 			target = math.Max(best, r.Cap)
 		}
 	}
+	target, ok := e.indexCap(mid, side, target)
+	if !ok {
+		return false, nil
+	}
 	target = e.roundPrice(mid, target)
 	if st.Coi == 0 {
 		left := e.left(r)
@@ -190,6 +198,11 @@ func (e *Engine) chase(ctx context.Context, r *Rule) (bool, error) {
 					if ref == 0 {
 						ref = best
 					}
+					ref, ok := e.indexCap(mid, side, ref)
+					if !ok {
+						e.endWorking(r, fmt.Sprintf("time up: %s not sent at market, no index price", G(left)), "warning")
+						return true, nil
+					}
 					size, reduce := float64(side)*left, r.ReduceOnly
 					if err := e.io(func() error { _, err := e.api.MarketOrder(ctx, mid, size, ref, reduce); return err }); err != nil {
 						return true, err
@@ -213,6 +226,9 @@ func (e *Engine) chase(ctx context.Context, r *Rule) (bool, error) {
 		return true, e.io(func() error { return e.api.CancelOrder(ctx, mid, oi) })
 	}
 	if !st.Expiring && target != st.Price && now-st.Moved >= FastModifyEvery {
+		if err := e.priceGuard(mid, side, target); err != nil {
+			return true, err
+		}
 		st.Moved = now
 		oi, rem := *st.OrderIndex, st.Remaining
 		if err := e.io(func() error { return e.api.ModifyOrder(ctx, mid, oi, rem, target) }); err != nil {
@@ -237,14 +253,19 @@ func (e *Engine) iceberg(ctx context.Context, r *Rule) (bool, error) {
 		if now < st.Retry {
 			return false, nil
 		}
-		least := math.Max(m.MinBase, m.MinQuote/r.Price)
+		price, ok := e.indexCap(mid, r.Side, r.Price)
+		if !ok {
+			return false, nil
+		}
+		price = e.roundPrice(mid, price)
+		least := math.Max(m.MinBase, m.MinQuote/price)
 		// each slice a little different, so the book doesn't show the same size over and over
 		qty := m.RoundSize(r.Qty * r.SlicePct / 100 * (0.8 + 0.4*e.random()))
 		qty = math.Max(qty, m.RoundSize(least+math.Pow10(-m.SizeDecimals)))
 		if left-qty < least {
 			qty = left
 		}
-		if err := e.sendWorking(ctx, r, qty, r.Price, r.PostOnly); err != nil {
+		if err := e.sendWorking(ctx, r, qty, price, r.PostOnly); err != nil {
 			return true, err
 		}
 		st.Slices++
