@@ -12,6 +12,8 @@ const IND_TYPES = {
   rsi: { name: "RSI", params: [["len", 14, 2, 200]], levels: [70, 30] },
   macd: { name: "MACD", params: [["fast", 12, 1, 200], ["slow", 26, 2, 400], ["signal", 9, 1, 200]] },
   atr: { name: "ATR", params: [["len", 14, 1, 200]] },
+  // not from the candles: the market's hourly funding and what you paid or received on it (Panel.fundingCalc)
+  funding: { name: "Funding", params: [], levels: [0] },
 };
 const IND_MAX = 8;
 // on a spread chart only, in Advanced, not from the menu: how far the ratio is from its mean, in standard deviations

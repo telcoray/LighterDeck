@@ -916,7 +916,7 @@ class Panel {
     let pane = 0;
     for (const c of list) {
       const ty = indType(c.type);
-      if (!ty) continue;
+      if (!ty || (c.type === "funding" && !this.market)) continue; // a spread has no funding of its own
       const at = ty.overlay ? 0 : ++pane, color = indColor(c), d = c.type === "rsi" ? 1 : c.type === "zs" ? 2 : dec;
       const line = (o = {}) => this.chart.addSeries(LightweightCharts.LineSeries, { color, lineWidth: 1, priceLineVisible: false,
         lastValueVisible: !ty.overlay, crosshairMarkerVisible: false, priceFormat: fmt(d),
@@ -925,6 +925,15 @@ class Panel {
         // RSI on its whole 0–100 scale, so 70 and 30 are always in view
         ...(c.type === "rsi" ? { autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }) } : {}), ...o }, at);
       const x = { c, series: [], hist: null };
+      if (c.type === "funding") {
+        // bars: the rate, % an hour (positive: longs pay); line: your payments on this market added up, on a scale of its own
+        x.hist = this.chart.addSeries(LightweightCharts.HistogramSeries, { priceLineVisible: false, lastValueVisible: true, priceFormat: fmt(4) }, at);
+        x.series.push(x.hist, this.chart.addSeries(LightweightCharts.LineSeries, { color, lineWidth: 1, priceScaleId: "fcost", priceLineVisible: false,
+          lastValueVisible: false, crosshairMarkerVisible: false, priceFormat: fmt(2) }, at));
+        x.hist.createPriceLine({ price: 0, color: cssVar("--line-3"), lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
+        this.inds.push(x);
+        continue;
+      }
       if (c.type === "bb") x.series.push(line({ lineStyle: 2 }), line(), line());
       else if (c.type === "macd") {
         x.hist = this.chart.addSeries(LightweightCharts.HistogramSeries, { priceLineVisible: false, lastValueVisible: false, priceFormat: fmt(d) }, at);
@@ -936,6 +945,43 @@ class Panel {
     const panes = this.chart.panes();
     if (panes.length > 1) { panes[0].setStretchFactor(panes.length > 2 ? 2.5 : 3); for (let i = 1; i < panes.length; i++) panes[i].setStretchFactor(1); }
     this.fillIndicators();
+    this.loadFunding();
+  }
+
+  // the market's hourly funding and the account's payments, for a Funding pane: read again every 5 minutes
+  async loadFunding(force = false) {
+    const m = this.market;
+    if (!m || !(this.inds || []).some((x) => x.c.type === "funding") || !this.data.size) return;
+    const first = this.data.keys().next().value, days = Math.min(90, Math.ceil((Date.now() / 1000 - first) / 86400) + 1);
+    const f = this.fund;
+    if (!force && f && f.id === m.id && f.days >= days && Date.now() - f.at < 300000) return;
+    const [rates, paid] = await Promise.all([api(`/funding?market_id=${m.id}&days=${days}`).catch(() => null),
+      info.trading ? fundingPayments() : []]);
+    if (!rates || this.market !== m) return;
+    this.fund = { id: m.id, days, at: Date.now(), rates, paid: paid.filter((r) => r.market_id === m.id) };
+    this.fillIndicators();
+  }
+
+  // per bar: the funding an hour (the average over a bar longer than an hour, the hour's own on a shorter one)
+  // and your payments on this market added up to the bar's end, from the first one shown
+  fundingCalc(bars) {
+    const f = this.fund;
+    if (!f || f.id !== (this.market && this.market.id) || !bars.length) return { hist: [], cost: [] };
+    const byHour = new Map(f.rates.map((r) => [Math.floor(r.t / 3600) * 3600, r.rate]));
+    const pays = f.paid.map((r) => ({ t: r.ts / 1000, v: r.change })).sort((a, b) => a.t - b.t);
+    const hist = [], cost = [];
+    let sum = 0, j = 0;
+    for (let i = 0; i < bars.length; i++) {
+      const from = bars[i].time, to = i + 1 < bars.length ? bars[i + 1].time : from + Math.max(3600, from - (bars[i - 1] || bars[i]).time);
+      let n = 0, tot = 0;
+      for (let h = Math.ceil(from / 3600) * 3600; h < to; h += 3600) if (byHour.has(h)) { tot += byHour.get(h); n++; }
+      const rate = n ? tot / n : byHour.get(Math.floor(from / 3600) * 3600);
+      if (rate !== undefined) hist.push({ time: from, value: rate });
+      const before = j;
+      while (j < pays.length && pays[j].t < to) sum += pays[j++].v;
+      if (j > before || cost.length) cost.push({ time: from, value: sum });
+    }
+    return { hist, cost };
   }
 
   // every point again from the candles (after they load, or Lighter corrected closed bars)
@@ -943,6 +989,13 @@ class Panel {
     if (!this.inds || !this.inds.length) return this.renderIndLegend();
     const bars = [...this.data.values()];
     for (const x of this.inds) {
+      if (x.c.type === "funding") {
+        const r = this.fundingCalc(bars);
+        x.hist.setData(r.hist.map((p) => this.histPoint(p)));
+        x.series[1].setData(r.cost);
+        x.at = [new Map(r.hist.map((p) => [p.time, p.value])), new Map(r.cost.map((p) => [p.time, p.value]))];
+        continue;
+      }
       x.r = indCalc(x.c, bars);
       x.r.lines.forEach((pts, k) => x.series[k].setData(pts));
       if (x.hist) x.hist.setData(x.r.hist.map((p) => this.histPoint(p)));
@@ -958,6 +1011,7 @@ class Panel {
     if (!this.inds || !this.inds.length || !this.last) return;
     const bars = [...this.data.values()], time = this.last.time;
     for (const x of this.inds) {
+      if (x.c.type === "funding") continue; // hourly: loadFunding brings it
       x.r = indCalc(x.c, bars);
       x.r.lines.forEach((pts, k) => {
         const p = pts[pts.length - 1];
@@ -979,6 +1033,10 @@ class Panel {
     const m = this.market || { price_decimals: this.pairDec || 6 };
     const v = (x, k) => { const n = x.at && x.at[k] ? x.at[k].get(b.time) : undefined; return n === undefined ? "—" : x.c.type === "rsi" ? n.toFixed(1) : x.c.type === "zs" ? n.toFixed(2) : fp(n, m); };
     const html = stats + (this.inds || []).map((x) => {
+      if (x.c.type === "funding") {
+        const r = x.at && x.at[0].get(b.time), mine = x.at && x.at[1].get(b.time);
+        return `<span title="${t("Funding all'ora: positivo, i long pagano gli short. Linea: i tuoi pagamenti su questo mercato, sommati (+ ricevuto)")}"><i style="background:${indColor(x.c)}"></i>Funding <em>${r === undefined ? "—" : `${r >= 0 ? "+" : ""}${r.toFixed(4)}%`}</em>${mine === undefined ? "" : ` · ${t("Il tuo funding")} <em class="${mine >= 0 ? "up" : "down"}">${mine >= 0 ? "+" : "−"}$${Math.abs(mine).toFixed(2)}</em>`}</span>`;
+      }
       const ks = x.c.type === "bb" ? [1, 0, 2] : x.c.type === "macd" ? [0, 1] : [0];
       return `<span><i style="background:${indColor(x.c)}"></i>${esc(indLabel(x.c))} <em>${ks.map((k) => v(x, k)).join(" ")}</em></span>`;
     }).join("");
@@ -5050,6 +5108,15 @@ async function loadTrades() {
   renderTrades();
 }
 
+// the account's latest 100 funding payments for the charts' Funding panes, one read for all of them every 5 minutes
+// (with the key in the browser it comes from the visitor's IP)
+let fundPay = { at: 0, p: null };
+function fundingPayments() {
+  if (fundPay.p && Date.now() - fundPay.at < 300000) return fundPay.p;
+  fundPay = { at: Date.now(), p: api("/funding_history").then((r) => r.rows).catch(() => { fundPay.at = 0; return []; }) };
+  return fundPay.p;
+}
+
 // what the positions paid (−) or received (+) at each hourly funding: a total per market on top, then the payments
 let fundPaid = { rows: [], next: null }; // 100 payments, and 100 more at each click on the button under them
 async function loadFundingPaid(more = false) {
@@ -8525,6 +8592,7 @@ async function init() {
   setInterval(loadCalendar, 10 * 60 * 1000);
   setInterval(() => { if (!$("#btab-alerts").classList.contains("hidden")) renderAlerts(); }, 30000); // "5m ago" moves on
   setInterval(() => panels.forEach((p) => p.load()), 15 * 60 * 1000);
+  setInterval(() => panels.forEach((p) => p.loadFunding()), 60 * 1000); // each pane reads again when 5 minutes old
   // after a sleep the charts missed the candles in between: they would join the old ones to the new price,
   // or stay frozen behind a request the sleep cut. Coming back reloads them, whichever way the sleep shows:
   // - a phone or a background tab: the page was hidden for a while;
