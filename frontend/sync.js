@@ -9,7 +9,7 @@
 const Sync = (() => {
   const KEYS = new Set(["alerts", "autoAlerts", "calFavs", "chartEls", "chartMode", "drawings", "evTrade", "favPairs",
     "favPairsInStrip", "favs", "indicators", "myEvents", "pairWeight", "recents", "slipBps", "sltpExec", "theme", "tpBe",
-    "trailPrefs", "bubbleCfg", "lang", "tradeUnit", "tradeKind", "tradeView", "tradeMin", "bookGroup", "bookUnit", "cp",
+    "trailPrefs", "twapStyle", "bubbleCfg", "lang", "tradeUnit", "tradeKind", "tradeView", "tradeMin", "bookGroup", "bookUnit", "cp",
     "acc.days", "acc.mode"].map((k) => "ld." + k));
   const PREFIXES = ["ld.live.pairs."]; // the pair trades opened with the key in the browser
   const KEY = "ld.live.key", AT = "ld.sync.at", DONE = "ld.sync.done", RELOADED = "ld.sync.reloaded";

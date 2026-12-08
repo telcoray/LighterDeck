@@ -94,6 +94,14 @@ r = order(kind="chase", sl_price=70000); check("SL on a chase refused", r.status
 r = order(side="sell", kind="iceberg", price=78000, ice_slice=10, post_only=True)
 x = next((v for v in main.engine.rules.values() if v["type"] == "iceberg"), {})
 check("iceberg: rule with its fields", r.status_code == 200 and not SENT and x.get("side") == -1 and x.get("price") == 78000 and x.get("slice_pct") == 10 and x.get("post_only"), (r.text, x))
+# a styled TWAP goes to the engine: Auto needed, from 1 minute, never to Lighter's own TWAP
+main.engine.armed = False
+r = order(kind="twap", twap_minutes=60, twap_style="passive"); check("styled TWAP with Auto off refused", r.status_code == 400 and "Auto" in r.text and not SENT, r.text)
+main.engine.armed = True
+r = order(kind="twap", twap_minutes=60, twap_style="fast"); check("unknown TWAP style refused", r.status_code == 400 and not SENT, r.text)
+r = order(kind="twap", twap_minutes=0, twap_style="mid"); check("styled TWAP without minutes refused", r.status_code == 400 and not SENT, r.text)
+r = order(kind="twap", twap_minutes=2, twap_style="mid")
+check("styled TWAP of 2 minutes reaches the engine, nothing sent (the Python spare refuses it)", r.status_code == 400 and "Go" in r.text and not SENT, r.text)
 r = order(kind="iceberg", ice_slice=10); check("iceberg without a price refused", r.status_code == 400, r.text)
 r = order(kind="iceberg", price=70000, ice_slice=60); check("iceberg slice over 50% refused", r.status_code == 400, r.text)
 r = order(size=30, kind="iceberg", price=70000, ice_slice=10); check("iceberg slice under the minimum refused", r.status_code == 400 and "minim" in r.text.lower(), r.text)

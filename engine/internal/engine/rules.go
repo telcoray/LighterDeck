@@ -44,6 +44,8 @@ type State struct {
 	Errors     int     `json:"errors,omitempty"`
 	Slices     int     `json:"slices,omitempty"`
 	Retry      float64 `json:"retry,omitempty"`
+	Skipped    float64 `json:"skipped,omitempty"` // TWAP: slices skipped while away
+	Last       float64 `json:"last,omitempty"`    // TWAP: time of a recent pass
 
 	High *float64 `json:"high,omitempty"`
 	Low  *float64 `json:"low,omitempty"`
@@ -88,6 +90,11 @@ type ruleFields struct {
 	Price      float64 `json:"price,omitempty"`
 	SlicePct   float64 `json:"slice_pct,omitempty"`
 	PostOnly   bool    `json:"post_only,omitempty"`
+
+	// TWAP worked by the engine (Until is its end, Cap its price limit)
+	Style    string  `json:"style,omitempty"`
+	Interval float64 `json:"interval,omitempty"`
+	Seed     int64   `json:"seed,omitempty"`
 
 	// event trade
 	EventID       json.RawMessage `json:"event_id,omitempty"`

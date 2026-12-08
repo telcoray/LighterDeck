@@ -307,7 +307,7 @@ class GoEngine:
 
     def working(self):
         return {str(r["state"]["coi"]): {"kind": r["type"], "qty": r["qty"], "filled": r["state"].get("filled", 0.0), "rule": r["id"]}
-                for r in self.rules.values() if r["type"] in ("chase", "iceberg") and r["state"].get("coi")}
+                for r in self.rules.values() if r["type"] in ("chase", "iceberg", "twap") and r["state"].get("coi")}
 
     async def market_order(self, market_id, size, ref, reduce_only=False):
         res = await asyncio.to_thread(self.host.call, "POST", f"/v1/e/{self.key}/market",

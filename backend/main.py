@@ -636,8 +636,10 @@ class OrderReq(BaseModel):
     # kind "conditional": waits for the mark to reach trigger_price, then a market order or a limit at `price`
     trigger_price: float | None = None
     cond_exec: str = "market"                # "market" | "limit"
-    # kind "twap": over twap_minutes, never past `price` (3% from the quote if not given)
+    # kind "twap": over twap_minutes, never past `price` (3% from the quote if not given). twap_style "lighter" is
+    # Lighter's own TWAP; "passive", "mid" or "aggressive" is worked by the engine with limit orders (Auto on)
     twap_minutes: int | None = None
+    twap_style: str = "lighter"
     # kind "scale": scale_count limit orders from scale_from to scale_to
     scale_from: float | None = None
     scale_to: float | None = None
@@ -681,6 +683,9 @@ def exit_levels(o: OrderReq, m, size, side, ref, mark, check_sides):
 
 
 TWAP_MINUTES = (5, 1440)  # Lighter's docs: from 5 minutes to 24 hours
+TWAP_STYLED_MINUTES = (1, 1440)  # worked by the engine: from 1 minute
+TWAP_STYLES = ("lighter", "passive", "mid", "aggressive")
+TWAP_AUTO = ("Il TWAP con stile lavora con Auto: attivalo prima di inviarlo", "A styled TWAP works through Auto: turn it on first")
 TWAP_DEFAULT_BOUND = 0.03  # no price given: Lighter's 3% maximum slippage for a TWAP
 ICE_SLICE = (1, 50)  # % of the order shown at a time
 BASKET_LEGS = 10
@@ -721,6 +726,10 @@ async def plan_order(o: OrderReq, check_sides=True):
     scale = scale_prices(o, m) if o.kind == "scale" else None
     if o.kind in ("chase", "iceberg") and not engine.armed:
         raise Blocked(L("Chase e Iceberg lavorano con Auto: attivalo prima di inviarli", "Chase and Iceberg work through Auto: turn it on first"))
+    if o.kind == "twap" and o.twap_style not in TWAP_STYLES:
+        raise Blocked(L("Stile del TWAP sconosciuto", "Unknown TWAP style"))
+    if o.kind == "twap" and o.twap_style != "lighter" and not engine.armed:
+        raise Blocked(L(*TWAP_AUTO))
     if o.kind in ("limit", "iceberg"):
         if not o.price:
             raise Blocked(L("Gli ordini limit richiedono un prezzo", "Limit orders need a price"))
@@ -766,7 +775,10 @@ async def plan_order(o: OrderReq, check_sides=True):
             raise Blocked(L(f"Iceberg: una fetta è sotto il minimo dell'exchange ({m.min_base:g} {m.symbol} o {m.min_quote:g} USD). Usa una fetta o una size più grande.",
                             f"Iceberg: a slice is below the exchange minimum ({m.min_base:g} {m.symbol} or {m.min_quote:g} USD). Use a bigger slice or size."))
     if o.kind == "twap":
-        if not o.twap_minutes or not TWAP_MINUTES[0] <= o.twap_minutes <= TWAP_MINUTES[1]:
+        if o.twap_style != "lighter":
+            if not o.twap_minutes or not TWAP_STYLED_MINUTES[0] <= o.twap_minutes <= TWAP_STYLED_MINUTES[1]:
+                raise Blocked(L("La durata del TWAP va da 1 minuto a 24 ore", "A TWAP lasts from 1 minute to 24 hours"))
+        elif not o.twap_minutes or not TWAP_MINUTES[0] <= o.twap_minutes <= TWAP_MINUTES[1]:
             raise Blocked(L("La durata del TWAP va da 5 minuti a 24 ore", "A TWAP lasts from 5 minutes to 24 hours"))
         worst = o.price or ref * (1 + side * TWAP_DEFAULT_BOUND)
     elif o.kind == "conditional":
@@ -825,6 +837,9 @@ async def place_order(o: OrderReq):
         if o.kind == "conditional":
             await api.conditional_order(o.market_id, signed, plan["cond_stop"], o.trigger_price, plan["worst"],
                                         o.cond_exec == "limit", o.reduce_only)
+        elif o.kind == "twap" and o.twap_style != "lighter":
+            engine.start_working("twap", o.market_id, plan["side"], plan["size"], reduce_only=o.reduce_only, cap=o.price or None,
+                                 minutes=o.twap_minutes, style=o.twap_style)
         elif o.kind == "twap":
             await api.twap_order(o.market_id, signed, plan["worst"], o.twap_minutes, o.reduce_only)
         elif o.kind == "chase":
@@ -1671,6 +1686,7 @@ class WorkingReq(BaseModel):
     price: float | None = None
     slice_pct: float | None = None
     post_only: bool = False
+    style: str | None = None  # TWAP: passive, mid or aggressive; minutes is its time
 
 
 @app.post("/api/u/working")
@@ -1678,10 +1694,15 @@ async def visitor_working(request: Request, r: WorkingReq):
     """A chase or iceberg from the browser: the ticket has checked it, this engine works it with the dedicated key."""
     eng = await visitor_engine(request)
     m = eng.api.markets.get(r.market_id)
-    if not m or r.side not in (1, -1) or r.qty <= 0 or r.kind not in ("chase", "iceberg"):
+    if not m or r.side not in (1, -1) or r.qty <= 0 or r.kind not in ("chase", "iceberg", "twap"):
         raise HTTPException(400, L("Ordine non valido", "Invalid order"))
     try:
-        if r.kind == "chase":
+        if r.kind == "twap":
+            if r.style not in TWAP_STYLES[1:] or not r.minutes or not TWAP_STYLED_MINUTES[0] <= r.minutes <= TWAP_STYLED_MINUTES[1]:
+                raise ValueError(L("TWAP non valido", "Invalid TWAP"))
+            eng.start_working("twap", r.market_id, r.side, r.qty, reduce_only=r.reduce_only, cap=r.cap if r.cap and r.cap > 0 else None,
+                              minutes=r.minutes, style=r.style)
+        elif r.kind == "chase":
             if r.minutes is not None and not 0 < r.minutes <= 1440:
                 raise ValueError(L("Il tempo del chase va fino a 24 ore", "A chase's time goes up to 24 hours"))
             eng.start_working("chase", r.market_id, r.side, r.qty, reduce_only=r.reduce_only, cap=r.cap if r.cap and r.cap > 0 else None,

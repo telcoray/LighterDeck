@@ -541,6 +541,8 @@ class Engine:
     # comes next: never another order on a guess, so the total can't be sent twice. Cancelling the order by hand
     # ends the rule. With Auto off they wait, and the order on the book stays where it is.
     def start_working(self, kind, market_id, side, qty, **fields):
+        if kind == "twap":  # only the Go engine works a TWAP
+            raise ValueError(tr("Il TWAP con stile richiede il motore Go: usa lo stile Lighter", "A styled TWAP needs the Go engine: use the Lighter style"))
         if not self.armed:
             raise ValueError(tr("Chase e Iceberg lavorano con Auto: attivalo prima di inviarli", "Chase and Iceberg work through Auto: turn it on first"))
         rule = self.add_rule({"type": kind, "market_id": market_id, "side": side, "qty": qty, **fields})

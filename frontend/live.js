@@ -561,13 +561,16 @@ const Live = (() => {
   }
 
   async function placeOrder(o) {
-    const worked = o.kind === "chase" || o.kind === "iceberg";
+    const styledTwap = o.kind === "twap" && o.twap_style && o.twap_style !== "lighter";
+    const worked = o.kind === "chase" || o.kind === "iceberg" || styledTwap;
     if (o.trail || o.tp_levels) needAuto();
+    if (styledTwap && !(auto.on && auto.armed)) err(t("Il TWAP con stile lavora con Auto: attivalo prima di inviarlo"));
     if (worked && !(auto.on && auto.armed)) err(t("Chase e Iceberg lavorano con Auto: attivalo prima di inviarli"));
     const pl = plan(o, true), m = mkt(o.market_id), signed = pl.size * pl.side;
     if (worked) { // it needs someone watching the book: the engine, with the dedicated key, also with this page closed
       await server("/working", { method: "POST", body: JSON.stringify({ kind: o.kind, market_id: m.id, side: pl.side, qty: pl.size, reduce_only: !!o.reduce_only,
-        cap: o.chase_cap || null, minutes: o.chase_minutes || null, then_market: !!o.chase_market, price: o.price || null, slice_pct: o.ice_slice || null, post_only: !!o.post_only }) });
+        cap: (styledTwap ? o.price : o.chase_cap) || null, minutes: (styledTwap ? o.twap_minutes : o.chase_minutes) || null, then_market: !!o.chase_market,
+        price: styledTwap ? null : o.price || null, slice_pct: o.ice_slice || null, post_only: !!o.post_only, style: styledTwap ? o.twap_style : null }) });
       await pollAuto().catch(() => {});
       changed = true;
       return { ok: true, size: pl.size, armed: auto.armed };

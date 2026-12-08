@@ -218,6 +218,14 @@ async def main():
         # the mirror follows within milliseconds (the long poll answers at each change)
         check("working() for the site", await wait_for(lambda: any(w["kind"] == "chase" for w in eng.working().values()), 2), eng.working())
 
+        # ---- a styled TWAP: a plain limit (not post-only) on the own side's best price, sized to what is due
+        n = len(fake.txs)
+        eng.start_working("twap", 1, -1, 0.012, minutes=1, style="passive")
+        check("TWAP sends a limit sell", await wait_for(lambda: any(tx.get("TimeInForce") == 1 and tx.get("IsAsk") == 1 for _, tx in fake.txs[n:])), fake.txs[n:])
+        tw = next((tx for _, tx in fake.txs[n:] if tx.get("TimeInForce") == 1 and tx.get("IsAsk") == 1), {})
+        check("TWAP: on the best ask, a slice of the size", tw.get("Price") == round(fake.ask * 10) and 0 < tw.get("BaseAmount", 0) < 1200, (fake.bid, fake.ask, tw.get("Price"), tw.get("BaseAmount")))
+        check("TWAP in working() for the site", await wait_for(lambda: any(w["kind"] == "twap" for w in eng.working().values()), 2), eng.working())
+
         # ---- rules from the automations page
         r = eng.add_rule({"type": "event_trade", "event_id": "cpi", "market_id": 1, "mode": "long", "size_usd": 50})
         check("event trade gets the calendar's title", r["event_title"] == "USD CPI" and r["status"] == "waiting", r)

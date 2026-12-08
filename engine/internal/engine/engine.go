@@ -52,7 +52,7 @@ const (
 	PriceGuard = 0.10
 )
 
-var workingKinds = map[string]bool{"chase": true, "iceberg": true}
+var workingKinds = map[string]bool{"chase": true, "iceberg": true, "twap": true}
 
 // stopFields can be set on a managed stop from the ticket or the positions table.
 var stopFields = []string{"initial_stop_pct", "breakeven_at_pct", "trail_pnl", "trail_pct", "trail_price", "trail_atr",
@@ -542,7 +542,7 @@ func (e *Engine) watched() map[int]bool {
 			continue
 		}
 		switch r.Type {
-		case "managed_stop", "chase":
+		case "managed_stop", "chase", "twap":
 			out[r.MarketID] = true
 		case "event_trade":
 			if r.Status == "window" || (r.Status == "waiting" && now >= r.EventTS-120) {
@@ -958,6 +958,13 @@ func (e *Engine) describe(r *Rule) string {
 		}
 		if r.Type == "iceberg" {
 			return fmt.Sprintf("%s iceberg %s %s @ %s, %s%% at a time%s", sym, side, G(r.Qty), G(r.Price), G(r.SlicePct), done)
+		}
+		if r.Type == "twap" {
+			s := fmt.Sprintf("%s twap %s %s over %sm, %s", sym, side, G(r.Qty), G(math.Round((r.Until-r.Created)/60)), r.Style)
+			if r.Cap != 0 {
+				s += " up to " + G(r.Cap)
+			}
+			return s + done
 		}
 		s := fmt.Sprintf("%s chase %s %s", sym, side, G(r.Qty))
 		if r.Cap != 0 {

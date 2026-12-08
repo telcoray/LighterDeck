@@ -283,7 +283,11 @@ const Paper = (() => {
       const small = size * o.ice_slice / 100 * 0.8;
       if (small < m.min_base || small * ref < m.min_quote) err(t("Iceberg: una fetta è sotto il minimo dell'exchange ({base} {sym} o {quote} USD). Usa una fetta o una size più grande.", { base: m.min_base, sym: m.symbol, quote: m.min_quote }));
     }
-    if (o.kind === "twap") {
+    if (o.kind === "twap" && o.twap_style && o.twap_style !== "lighter") { // worked with limit orders: from 1 minute
+      if (!["passive", "mid", "aggressive"].includes(o.twap_style)) err(t("Stile del TWAP sconosciuto"));
+      if (!(o.twap_minutes >= 1 && o.twap_minutes <= 1440)) err(t("La durata del TWAP va da 1 minuto a 24 ore"));
+      worst = o.price || ref * (1 + side * 0.03);
+    } else if (o.kind === "twap") {
       if (!(o.twap_minutes >= 5 && o.twap_minutes <= 1440)) err(t("La durata del TWAP va da 5 minuti a 24 ore"));
       worst = o.price || ref * (1 + side * 0.03); // no price given: Lighter's 3% maximum slippage for a TWAP
     } else if (o.kind === "conditional") {
@@ -329,7 +333,8 @@ const Paper = (() => {
     }
     if (o.kind === "twap") {
       S.orders.push({ order_index: S.next++, client_order_index: 0, market_id: id, is_ask: pl.side < 0, type: "twap", price: pl.worst, trigger_price: 0, remaining: pl.size,
-        total: pl.size, start: now(), end: now() + o.twap_minutes * 60000, reduce_only: !!o.reduce_only, status: "open", ts: now() });
+        total: pl.size, start: now(), end: now() + o.twap_minutes * 60000, reduce_only: !!o.reduce_only, status: "open", ts: now(),
+        style: o.twap_style && o.twap_style !== "lighter" ? o.twap_style : null });
       note(t("Paper: TWAP {side} {size} {sym} in {min} minuti", { side: o.side, size: pl.size, sym: m.symbol, min: o.twap_minutes }));
       changed = true;
       save();
@@ -798,13 +803,21 @@ const Paper = (() => {
     try { stepAll(); } finally { auto = false; }
   }
 
-  // a TWAP fills evenly over its time, at the market's price as long as that is within its limit
+  // a TWAP fills evenly over its time, at the market's price as long as that is within its limit. A styled one
+  // (worked with limit orders) fills at its style's price as a maker, without the TWAP fee.
   const TWAP_FEE = 0.0001; // Lighter's standard plan
+  const twapStylePrice = (o, p, m) => {
+    const tick = 10 ** -m.price_decimals, mid = (p.bid + p.ask) / 2;
+    if (!p.bid || !p.ask) return 0;
+    if (o.style === "mid") return o.is_ask ? Math.ceil(mid / tick) * tick : Math.floor(mid / tick) * tick;
+    if (o.style === "aggressive") return o.is_ask ? Math.min(p.ask, p.bid + tick) : Math.max(p.bid, p.ask - tick);
+    return o.is_ask ? p.ask : p.bid;
+  };
   function stepTwap(o, p, m, pos) {
     const t0 = now(), done = Math.min(1, (t0 - o.start) / (o.end - o.start));
     let due = roundSize(o.total * done - (o.total - o.remaining), m);
     if (t0 >= o.end) due = o.remaining;
-    const price = (o.is_ask ? p.bid : p.ask) || p.mark;
+    const price = (o.style ? twapStylePrice(o, p, m) : o.is_ask ? p.bid : p.ask) || p.mark;
     const within = o.is_ask ? price >= o.price : price <= o.price;
     if (due >= 10 ** -m.size_decimals && due * price >= 1 && within) {
       let qty = (o.is_ask ? -1 : 1) * Math.min(due, o.remaining);
@@ -812,8 +825,8 @@ const Paper = (() => {
       if (qty) {
         try {
           if (!o.reduce_only) checkMargin(o.market_id, qty, price);
-          fill(o.market_id, qty, price, "taker", o.order_index);
-          S.cash -= Math.abs(qty) * price * TWAP_FEE;
+          fill(o.market_id, qty, price, o.style ? "maker" : "taker", o.order_index);
+          if (!o.style) S.cash -= Math.abs(qty) * price * TWAP_FEE;
           o.remaining = roundSize(o.remaining - Math.abs(qty), m);
           changed = true;
         } catch { o.remaining = 0; note(t("Paper: TWAP su {sym} fermato: margine insufficiente", { sym: m.symbol }), "error"); }

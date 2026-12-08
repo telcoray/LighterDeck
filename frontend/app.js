@@ -3084,6 +3084,8 @@ function renderTicket() {
   $("#advName").textContent = { conditional: t("Condizionale"), twap: "TWAP", scale: "Scale", chase: "Chase Limit", iceberg: "Iceberg", basket: "Basket", rfq: "RFQ" }[ticket.kind] || t("Avanzati");
   $$("#tkCondExec [data-exec]").forEach((b) => b.classList.toggle("active", b.dataset.exec === ticketAdv.exec));
   $$("#tkScaleDist [data-dist]").forEach((b) => b.classList.toggle("active", b.dataset.dist === ticketAdv.dist));
+  $$("#tkTwapStyle [data-style]").forEach((b) => b.classList.toggle("active", b.dataset.style === ticketAdv.twapStyle));
+  $("#tkTwapMin").min = twapStyled() ? 1 : 5;
   const ex = $("#tkExec");
   ex.className = "execute" + (!info.trading ? " connect" : ticket.side === "sell" ? " sell" : "");
   ex.textContent = info.trading ? `${ticket.side === "buy" ? "Buy / Long" : "Sell / Short"} ${m.symbol}${Paper.on ? " · Paper" : ""}`
@@ -3118,6 +3120,7 @@ function ticketBody() {
   }
   if (ticket.kind === "twap") {
     body.twap_minutes = Math.round(+$("#tkTwapMin").value);
+    body.twap_style = ticketAdv.twapStyle;
     if (+$("#tkTwapPx").value) body.price = +$("#tkTwapPx").value;
     return body;
   }
@@ -3562,7 +3565,8 @@ function basketResult(r) {
 
 // local estimate, refined by the server preview (which also runs every risk check)
 // ---------- advanced orders: conditional, TWAP, scale ----------
-const ticketAdv = { exec: "market", dist: "even", twapFees: null, legs: [], rfq: null, rfqTimer: null };
+const ticketAdv = { exec: "market", dist: "even", twapFees: null, legs: [], rfq: null, rfqTimer: null, twapStyle: load("twapStyle", "lighter") };
+const twapStyled = () => ticket.kind === "twap" && ticketAdv.twapStyle !== "lighter"; // worked by the engine with limit orders
 const isBasicKind = () => ticket.kind === "market" || ticket.kind === "limit";
 const hasLimitField = () => ticket.kind === "limit" || ticket.kind === "iceberg" || (ticket.kind === "conditional" && ticketAdv.exec === "limit");
 
@@ -3597,9 +3601,17 @@ function renderAdvHints(m, p, qty) {
     ? t(trig > mark ? "Si attiva quando il mark sale a {p}." : "Si attiva quando il mark scende a {p}.", { p: fp(trig, m) }) : "";
   const mins = +$("#tkTwapMin").value;
   if (ticket.kind === "twap") {
-    const end = mins >= 5 ? new Date(Date.now() + mins * 60000).toLocaleString(LOCALE, { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "—";
+    const styled = twapStyled(), end = mins >= (styled ? 1 : 5) ? new Date(Date.now() + mins * 60000).toLocaleString(LOCALE, { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "—";
     const px = +$("#tkTwapPx").value;
-    $("#tkTwapHint").textContent = t("Finisce {end}.", { end }) + " " + (px ? t(buy ? "Non compra sopra {p}." : "Non vende sotto {p}.", { p: fp(px, m) }) : t("Senza limite, si ferma al 3% dal prezzo attuale."));
+    const how = {
+      passive: buy ? "Ordini limite sul miglior bid: se resta indietro di oltre il 10% attraversa lo spread." : "Ordini limite sul miglior ask: se resta indietro di oltre il 10% attraversa lo spread.",
+      mid: "Ordini limite a metà spread: se resta indietro di oltre il 5% lo attraversa.",
+      aggressive: "Ordini limite un tick dentro lo spread: se resta indietro di oltre l'1% lo attraversa.",
+    }[ticketAdv.twapStyle];
+    $("#tkTwapHint").textContent = [t("Finisce {end}.", { end }),
+      styled ? t(how) + " " + t("Fette e tempi variano a caso.") : "",
+      px ? t(buy ? "Non compra sopra {p}." : "Non vende sotto {p}.", { p: fp(px, m) }) : styled ? t("Mai oltre il 3% dall'indice.") : t("Senza limite, si ferma al 3% dal prezzo attuale."),
+      styled ? workedHint() : ""].filter(Boolean).join(" ");
   }
   if (ticket.kind === "chase") {
     const cap = +$("#tkChaseCap").value, chaseMin = +$("#tkChaseMin").value;
@@ -3659,6 +3671,7 @@ function wireAdvOrders() {
     renderTicket();
   };
   $("#tkScaleDist").onclick = (e) => { const b = e.target.closest("[data-dist]"); if (b) { ticketAdv.dist = b.dataset.dist; renderTicket(); } };
+  $("#tkTwapStyle").onclick = (e) => { const b = e.target.closest("[data-style]"); if (b) { ticketAdv.twapStyle = b.dataset.style; store("twapStyle", b.dataset.style); renderTicket(); } };
   const legBox = $("#tkBasketLegs");
   legBox.onclick = (e) => {
     const b = e.target.closest('button[data-leg]'), row = e.target.closest(".bk-leg");
@@ -3996,7 +4009,7 @@ function renderTicketEstimates(m, p, qty, entry) {
   const set = levSet(m);
   const leverage = (set && set.leverage) || m.default_leverage;
   const notional = qty ? qty * entry : 0;
-  const isMaker = ticket.kind === "chase" || ((ticket.kind === "limit" || ticket.kind === "iceberg") && $("#tkPost").checked);
+  const isMaker = ticket.kind === "chase" || twapStyled() || ((ticket.kind === "limit" || ticket.kind === "iceberg") && $("#tkPost").checked);
   const rates = feeRates(m), feeRate = isMaker ? rates.maker : rates.taker;
   const feeUsd = Formulas.fee(notional, feeRate);
   const reduce = $("#tkReduce").checked;
@@ -4004,7 +4017,7 @@ function renderTicketEstimates(m, p, qty, entry) {
   const feePct = (r) => +((r || 0) * 100).toFixed(3);
   $("#tkFee").textContent = `${qty ? fusd(feeUsd) + " · " : ""}T ${feePct(rates.taker)}% · M ${feePct(rates.maker)}%`;
   $("#tkFee").classList.toggle("hidden", !rates.taker && !rates.maker); // no fees, no row
-  if (ticket.kind === "twap") { // its own fee, shown even on a plan with no others
+  if (ticket.kind === "twap" && !twapStyled()) { // Lighter's TWAP has its own fee, shown even on a plan with no others
     const rate = twapRate();
     $("#tkFee").textContent = `${qty ? fusd(notional * rate) + " · " : ""}TWAP ${feePct(rate)}%`;
     $("#tkFee").classList.toggle("hidden", !rate);

@@ -430,7 +430,7 @@ func (h *Host) op(w http.ResponseWriter, r *http.Request) {
 			fail(w, err)
 			return
 		}
-		if req.Kind != "chase" && req.Kind != "iceberg" {
+		if req.Kind != "chase" && req.Kind != "iceberg" && req.Kind != "twap" {
 			fail(w, &engine.ValueError{Msg: "unknown kind"})
 			return
 		}

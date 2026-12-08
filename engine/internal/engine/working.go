@@ -16,10 +16,14 @@ import (
 // rule. With Auto off they wait, and the order on the book stays where it is. Prices stay within IndexBound of
 // the index (indexCap), and they wait while there is no index price.
 
-// StartWorking adds a chase or an iceberg; fields are the rest of the rule (cap, until, price, slice_pct...).
+// StartWorking adds a chase, an iceberg or a TWAP; fields are the rest of the rule (cap, until, price, slice_pct;
+// a TWAP's minutes and style).
 func (e *Engine) StartWorking(kind string, mid, side int, qty float64, fields map[string]json.RawMessage) (*Rule, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	if !e.armed && kind == "twap" {
+		return nil, &ValueError{i18n.L("Il TWAP con stile lavora con Auto: attivalo prima di inviarlo", "A styled TWAP works through Auto: turn it on first")}
+	}
 	if !e.armed {
 		return nil, &ValueError{i18n.L("Chase e Iceberg lavorano con Auto: attivalo prima di inviarli", "Chase and Iceberg work through Auto: turn it on first")}
 	}
@@ -28,6 +32,11 @@ func (e *Engine) StartWorking(kind string, mid, side int, qty float64, fields ma
 		add[k] = v
 	}
 	add["type"], add["market_id"], add["side"], add["qty"] = raw(kind), raw(mid), raw(side), raw(qty)
+	if kind == "twap" {
+		if err := e.twapFields(add); err != nil {
+			return nil, err
+		}
+	}
 	r, err := e.addRule(add)
 	if err != nil {
 		return nil, err
@@ -56,9 +65,12 @@ func (e *Engine) work(ctx context.Context) {
 		}
 		var ch bool
 		var err error
-		if r.Type == "chase" {
+		switch r.Type {
+		case "chase":
 			ch, err = e.chase(ctx, r)
-		} else {
+		case "twap":
+			ch, err = e.twap(ctx, r)
+		default:
 			ch, err = e.iceberg(ctx, r)
 		}
 		if err == nil {
