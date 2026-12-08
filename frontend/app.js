@@ -929,7 +929,9 @@ class Panel {
         // bars: the rate, % an hour (positive: longs pay); line: your payments on this market added up, on a scale of its own
         x.hist = this.chart.addSeries(LightweightCharts.HistogramSeries, { priceLineVisible: false, lastValueVisible: true, priceFormat: fmt(4) }, at);
         x.series.push(x.hist, this.chart.addSeries(LightweightCharts.LineSeries, { color, lineWidth: 1, priceScaleId: "fcost", priceLineVisible: false,
-          lastValueVisible: false, crosshairMarkerVisible: false, priceFormat: fmt(2) }, at));
+          // its own label on the axis, in its colour, names it: "your total +$13.67"
+          lastValueVisible: true, title: t("il tuo totale"), crosshairMarkerVisible: false,
+          priceFormat: { type: "custom", minMove: 0.01, formatter: (v) => `${v < 0 ? "−" : "+"}$${Math.abs(v).toFixed(2)}` } }, at));
         x.hist.createPriceLine({ price: 0, color: cssVar("--line-3"), lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
         x.pane = at;
         this.inds.push(x);
