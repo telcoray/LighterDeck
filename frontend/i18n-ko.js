@@ -814,3 +814,4 @@ Object.assign(DICTS.ko, { "your total": "내 합계" });
 Object.assign(DICTS.ko, { "position funding": "포지션 펀딩", "your funding": "내 펀딩", "Position funding so far": "지금까지의 포지션 펀딩" });
 Object.assign(DICTS.ko, { "Your payments this old were not read": "이렇게 오래된 펀딩 지불은 읽지 않았습니다" });
 Object.assign(DICTS.ko, { "Its line's colour on the chart": "차트에 그려진 선의 색" });
+Object.assign(DICTS.ko, { "No indicators: add one below. They apply to the charts ticked above.": "지표가 없습니다: 아래에서 추가하세요. 위에서 선택한 차트에 적용됩니다." });

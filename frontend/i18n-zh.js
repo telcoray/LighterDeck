@@ -814,3 +814,4 @@ Object.assign(DICTS.zh, { "your total": "你的合计" });
 Object.assign(DICTS.zh, { "position funding": "持仓资金费", "your funding": "你的资金费", "Position funding so far": "截至此时的持仓资金费" });
 Object.assign(DICTS.zh, { "Your payments this old were not read": "这么早的资金费支付尚未读取" });
 Object.assign(DICTS.zh, { "Its line's colour on the chart": "它在图表上的线条颜色" });
+Object.assign(DICTS.zh, { "No indicators: add one below. They apply to the charts ticked above.": "没有指标：在下方添加一个。它们适用于上方勾选的图表。" });
