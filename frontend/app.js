@@ -1596,7 +1596,7 @@ function savePanels() { store("panels", panelCfg); }
 const lineTitle = (title) => (chartEls.labels ? title || "" : "");
 const CHART_ELEMENTS = [
   ["labels", "Testo sulle linee del grafico"], ["orders", "Linee ordini"], ["stop", "Stop gestito"], ["position", "Linea posizione"], ["pnl", "Posizione sul grafico"],
-  ["liq", "Prezzo di liquidazione"], ["mark", "Linea prezzo mark"], ["events", "Eventi macro"], ["fills", "I tuoi fill"], ["alerts", "Alert di prezzo"], ["zscore", "Z-score degli spread"], ["bubbles", "Trade grandi e liquidazioni"], ["breakeven", "Pareggio con commissioni e funding"], ["evbox", "Breakout degli event trade"], ["preview", "Anteprima ticket"],
+  ["liq", "Prezzo di liquidazione"], ["mark", "Linea prezzo mark"], ["events", "Eventi macro"], ["fills", "I tuoi fill"], ["alerts", "Alert di prezzo"], ["zscore", "Z-score degli spread"], ["bubbles", "Trade grandi e liquidazioni"], ["breakeven", "Linea di pareggio"], ["evbox", "Breakout degli event trade"], ["preview", "Anteprima ticket"],
 ];
 let chartEls = { labels: false, orders: false, stop: false, position: false, pnl: true, liq: true, mark: false, events: true, fills: true, alerts: true, zscore: true, bubbles: true, breakeven: true, evbox: true, preview: false, ...load("chartEls", {}) };
 let openOrders = {}; // market id -> open orders on Lighter, shared by the chart lines and the Orders tab

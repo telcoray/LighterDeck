@@ -1215,7 +1215,7 @@ const EN = {
   "netto": "net",
   "PAREGGIO": "BREAK-EVEN",
   "LIQ dopo l'ordine · margine {m}": "LIQ after the order · margin {m}",
-  "Pareggio con commissioni e funding": "Break-even with fees and funding",
+  "Linea di pareggio": "Break-even line",
   "Coppie": "Pairs",
   "Con la chiave nel browser gli ordini partono solo da questa pagina. Questo lavora da solo: attiva le automazioni e affida al server una seconda chiave API, cifrata, che puoi cancellare quando vuoi.": "With the key in the browser, orders leave only from this page. This works on its own: turn on the automations and give the server a second API key, encrypted, which you can delete whenever you like.",
   "Su questo sito le automazioni sul server non sono attive: con la chiave nel browser restano ordini, SL e TP su Lighter.": "Server automations aren't on for this site: with the key in the browser you have orders, SL and TP on Lighter.",
