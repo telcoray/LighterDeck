@@ -1976,7 +1976,7 @@ body.pos-hidden :is(#accMgBar, #accMgTick, #accMgLegend) { visibility: hidden; }
 .ind-menu .ind-name { flex: 1; min-width: 0; }
 .ind-menu .ind-row input { width: 44px; height: 24px; padding: 0 5px; border: 1px solid var(--line-2); border-radius: 5px; background: var(--bg); color: var(--text); font-family: var(--mono); font-size: 11px; text-align: right; -moz-appearance: textfield; }
 .ind-menu .ind-row input::-webkit-inner-spin-button { display: none; }
-.ind-menu button.ind-del { display: grid; place-items: center; flex: none; width: 24px; height: 24px; padding: 0; color: var(--muted); font-size: 13px; }
+.ind-menu button.ind-del { display: grid; place-items: center; flex: none; width: 24px; height: 24px; padding: 0; color: var(--muted); font-size: 11px; }
 .ind-menu button.ind-del:hover { color: var(--red); background: none; }
 .ind-menu .ind-add-h { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 8px; }
 .ind-menu .ind-add { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
