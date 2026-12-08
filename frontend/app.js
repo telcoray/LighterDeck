@@ -931,6 +931,7 @@ class Panel {
         x.series.push(x.hist, this.chart.addSeries(LightweightCharts.LineSeries, { color, lineWidth: 1, priceScaleId: "fcost", priceLineVisible: false,
           lastValueVisible: false, crosshairMarkerVisible: false, priceFormat: fmt(2) }, at));
         x.hist.createPriceLine({ price: 0, color: cssVar("--line-3"), lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
+        x.pane = at;
         this.inds.push(x);
         continue;
       }
@@ -966,10 +967,10 @@ class Panel {
   // and your payments on this market added up to the bar's end, from the first one shown
   fundingCalc(bars) {
     const f = this.fund;
-    if (!f || f.id !== (this.market && this.market.id) || !bars.length) return { hist: [], cost: [] };
+    if (!f || f.id !== (this.market && this.market.id) || !bars.length) return { hist: [], cost: [], bar: new Map() };
     const byHour = new Map(f.rates.map((r) => [Math.floor(r.t / 3600) * 3600, r.rate]));
     const pays = f.paid.map((r) => ({ t: r.ts / 1000, v: r.change })).sort((a, b) => a.t - b.t);
-    const hist = [], cost = [];
+    const hist = [], cost = [], bar = new Map(); // bar: your payments within each bar
     let sum = 0, j = 0;
     for (let i = 0; i < bars.length; i++) {
       const from = bars[i].time, to = i + 1 < bars.length ? bars[i + 1].time : from + Math.max(3600, from - (bars[i - 1] || bars[i]).time);
@@ -978,10 +979,10 @@ class Panel {
       const rate = n ? tot / n : byHour.get(Math.floor(from / 3600) * 3600);
       if (rate !== undefined) hist.push({ time: from, value: rate });
       const before = j;
-      while (j < pays.length && pays[j].t < to) sum += pays[j++].v;
+      while (j < pays.length && pays[j].t < to) { sum += pays[j].v; if (pays[j].t >= from) bar.set(from, (bar.get(from) || 0) + pays[j].v); j++; }
       if (j > before || cost.length) cost.push({ time: from, value: sum });
     }
-    return { hist, cost };
+    return { hist, cost, bar, since: pays.length ? pays[0].t : null };
   }
 
   // every point again from the candles (after they load, or Lighter corrected closed bars)
@@ -994,6 +995,8 @@ class Panel {
         x.hist.setData(r.hist.map((p) => this.histPoint(p)));
         x.series[1].setData(r.cost);
         x.at = [new Map(r.hist.map((p) => [p.time, p.value])), new Map(r.cost.map((p) => [p.time, p.value]))];
+        x.bar = r.bar;
+        x.since = r.since;
         continue;
       }
       x.r = indCalc(x.c, bars);
@@ -1035,7 +1038,8 @@ class Panel {
     const html = stats + (this.inds || []).map((x) => {
       if (x.c.type === "funding") {
         const r = x.at && x.at[0].get(b.time), mine = x.at && x.at[1].get(b.time);
-        return `<span title="${t("Funding all'ora: positivo, i long pagano gli short. Linea: i tuoi pagamenti su questo mercato, sommati (+ ricevuto)")}"><i style="background:${indColor(x.c)}"></i>Funding <em>${r === undefined ? "—" : `${r >= 0 ? "+" : ""}${r.toFixed(4)}%`}</em>${mine === undefined ? "" : ` · ${t("Il tuo funding")} <em class="${mine >= 0 ? "up" : "down"}">${mine >= 0 ? "+" : "−"}$${Math.abs(mine).toFixed(2)}</em>`}</span>`;
+        return `<span title="${t("Funding all'ora: positivo, i long pagano gli short. Linea: i tuoi pagamenti su questo mercato, sommati (+ ricevuto)")}">Funding <em class="${cls(r || 0)}">${r === undefined ? "—" : `${r >= 0 ? "+" : ""}${r.toFixed(4)}%`}</em></span>` +
+          (mine === undefined ? "" : `<span><i style="background:${indColor(x.c)}"></i>${t("Il tuo funding, totale")} <em class="${cls(mine)}">${mine >= 0 ? "+" : "−"}$${Math.abs(mine).toFixed(2)}</em></span>`);
       }
       const ks = x.c.type === "bb" ? [1, 0, 2] : x.c.type === "macd" ? [0, 1] : [0];
       return `<span><i style="background:${indColor(x.c)}"></i>${esc(indLabel(x.c))} <em>${ks.map((k) => v(x, k)).join(" ")}</em></span>`;
@@ -1101,6 +1105,8 @@ class Panel {
   // reach: extra room around the mark for a finger
   renderEventTip(p, bar, reach = 0) {
     const tip = $(".ev-tip", this.el);
+    const fx = bar && p && p.paneIndex > 0 && (this.inds || []).find((x) => x.c.type === "funding" && x.pane === p.paneIndex);
+    if (fx) return this.placeTip(tip, p, this.fundingTip(fx, bar.time));
     const evs = bar && this.eventBars.get(bar.time);
     const fs = bar && this.fillBars.get(bar.time);
     const lowY = bar && this.series.priceToCoordinate(bar.low), highY = bar && this.series.priceToCoordinate(bar.high);
@@ -1127,6 +1133,19 @@ class Panel {
         </div>`).join("") +
       (move !== null ? `<div class="ev-move">${t("Candela {tf}: {move} · chiusura {close}", { tf: tfLabel(this.cfg.tf), move: `<b class="${cls(move)}">${fpct(move)}</b>`, close: fp(after, m) })}</div>` : "");
     this.placeTip(tip, p);
+  }
+
+  // a bar of the Funding pane: the rate and who paid it, then what you paid or received in that bar and in all
+  fundingTip(x, time) {
+    const r = x.at && x.at[0].get(time), mine = x.bar && x.bar.get(time), total = x.at && x.at[1].get(time);
+    const usd = (v) => `<b class="${cls(v)}">${v >= 0 ? "+" : "−"}$${Math.abs(v).toFixed(2)}</b>`;
+    const when = new Date(time * 1000).toLocaleString(LOCALE, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    const rows = [`<div class="ev-t">Funding <b class="${cls(r || 0)}">${r === undefined ? "—" : `${r >= 0 ? "+" : ""}${r.toFixed(4)}%`}</b> ${t("all'ora")}</div>`,
+      `<div class="ev-s">${when} · ${t("candela {tf}", { tf: tfLabel(this.cfg.tf) })}${r ? ` · ${t(r > 0 ? "i long pagano gli short" : "gli short pagano i long")}` : ""}</div>`];
+    if (mine !== undefined) rows.push(`<div class="ev-s fill-pnl">${t(mine >= 0 ? "Hai ricevuto" : "Hai pagato")} ${usd(mine)} ${t("in questa candela")}</div>`);
+    else if (info.trading) rows.push(`<div class="ev-s">${t("Nessun pagamento tuo in questa candela")}</div>`);
+    if (total !== undefined) rows.push(`<div class="ev-move">${t("Il tuo funding, totale dal {d}", { d: new Date(x.since * 1000).toLocaleDateString(LOCALE, { day: "numeric", month: "short" }) })}: ${usd(total)}</div>`);
+    return `<div class="ev">${rows.join("")}</div>`;
   }
 
   // the fills on a bar: side, size, average price, maker/taker, time and the PnL they realized
