@@ -1785,7 +1785,7 @@ function renderIndMenu() {
   const rows = indicators.map((c, i) => {
     const ty = IND_TYPES[c.type];
     const inputs = ty.params.map(([k, , min, max]) => `<input data-k="${k}" type="number" inputmode="decimal" min="${min}" max="${max}" step="${k === "k" ? 0.1 : 1}" value="${c[k]}" title="${t(IND_PARAM_NAMES[k])}" aria-label="${esc(ty.name)} · ${t(IND_PARAM_NAMES[k])}">`).join("");
-    return `<div class="ind-row" data-i="${i}"><i class="ind-sw" style="background:${indColor(c)}" title="${t("Il colore della sua linea sul grafico")}"></i><span class="ind-name">${esc(ty.name)}</span>${inputs}<button class="ind-del" data-del="${i}" title="${t("Togli")}" aria-label="${t("Togli")} ${esc(indLabel(c))}">✕</button></div>`;
+    return `<div class="ind-row${ty.params.length > 1 ? " wide" : ""}" data-i="${i}"><i class="ind-sw" style="background:${indColor(c)}" title="${t("Il colore della sua linea sul grafico")}"></i><span class="ind-name">${esc(ty.name)}</span>${inputs}<button class="ind-del" data-del="${i}" title="${t("Togli")}" aria-label="${t("Togli")} ${esc(indLabel(c))}">✕</button></div>`;
   }).join("");
   const full = indicators.length >= IND_MAX;
   // one already on the charts stands out, with a tick; one without settings (VWAP, Funding) goes away at a click
@@ -1798,7 +1798,7 @@ function renderIndMenu() {
   const ticks = panels.length > 1 || panels.some((p) => p.cfg.adv === false) ? `<div class="caps muted">${t("Grafici avanzati")}</div><div class="ind-charts">` + panels.map((p, i) =>
     `<label title="${t("Indicatori e disegni su questo grafico")}"><input type="checkbox" data-adv="${i}" ${p.cfg.adv !== false ? "checked" : ""}><b>${i + 1}</b> ${esc(p.cfg.symbol)}</label>`).join("") + `</div>` : "";
   $("#indMenu").innerHTML = ticks + `<div class="caps muted">${t("Indicatori")}</div>`
-    + (rows || `<p class="hint">${t("Nessun indicatore: aggiungine uno qui sotto. Valgono per tutti i grafici.")}</p>`)
+    + (rows ? `<div class="ind-rows">${rows}</div>` : `<p class="hint">${t("Nessun indicatore: aggiungine uno qui sotto. Valgono per tutti i grafici.")}</p>`)
     + `<div class="caps muted ind-add-h">${t("Aggiungi")}</div><div class="ind-add">${add}</div>`
     + (full ? `<p class="hint">${t("Al massimo {n} indicatori", { n: IND_MAX })}</p>` : "")
     + bubbleMenuHtml(); // bubbles.js
