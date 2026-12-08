@@ -2008,10 +2008,10 @@ body:not(.charts-adv) :is(#indBtn, #indMenu, #drawBar) { display: none !importan
 .layouts .layout-btn { display: inline-flex; gap: 6px; padding: 0 8px; color: var(--text-2); }
 .layout-btn .layout-ico { display: grid; place-items: center; }
 .layouts .layout-btn svg.caret { width: 14px; height: 14px; } /* as More's caret */
-.layout-menu { width: 180px; }
-.layouts .layout-menu button { display: flex; justify-content: flex-start; gap: 9px; }
+.layouts .layout-menu { width: 100%; min-width: 0; padding: 3px; } /* as wide as the button above it: icons only */
+.layouts .layout-menu button { display: flex; justify-content: center; height: 28px; padding: 0; }
+.layouts .layout-menu button.on { background: var(--raised); color: var(--text); }
 .layout-menu button svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.2; }
-.layout-menu button span { flex: 1; text-align: left; }
 /* a big trade's or a liquidation's details, next to its circle */
 .bubble-tip { position: absolute; z-index: 4; pointer-events: none; padding: 5px 8px; border: 1px solid var(--line-2); border-radius: 6px; background: var(--surface); box-shadow: 0 6px 18px rgba(0,0,0,.35); font-size: 11.5px; line-height: 1.45; color: var(--text); white-space: nowrap; }
 .bubble-tip span { font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
