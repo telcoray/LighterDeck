@@ -14,25 +14,26 @@ import (
 
 // fakeLighter is a Lighter that keeps everything in memory: nothing leaves the test.
 type fakeLighter struct {
-	mu      sync.Mutex
-	market  *lighter.Market
-	acct    *lighter.Account
-	n       int64
-	book    map[int64]*lighter.Order // resting orders by client order index
-	done    map[int64]*lighter.Outcome
-	sent    []sentOrder
-	moves   []float64
-	cancels []int64
-	market_ []marketOrder
-	placed  [][2]float64 // stop orders: size, trigger
-	stopMod []stopMove
-	entries [][2]float64
-	lookups int
-	fail    int  // limit orders that fail before reaching Lighter
-	failMod bool // stop modifies fail
-	rateMod bool // stop modifies hit Lighter's rate limit
-	signer  bool
-	candles []lighter.Candle
+	mu       sync.Mutex
+	market   *lighter.Market
+	acct     *lighter.Account
+	n        int64
+	book     map[int64]*lighter.Order // resting orders by client order index
+	done     map[int64]*lighter.Outcome
+	sent     []sentOrder
+	moves    []float64
+	modSizes []float64
+	cancels  []int64
+	market_  []marketOrder
+	placed   [][2]float64 // stop orders: size, trigger
+	stopMod  []stopMove
+	entries  [][2]float64
+	lookups  int
+	fail     int  // limit orders that fail before reaching Lighter
+	failMod  bool // stop modifies fail
+	rateMod  bool // stop modifies hit Lighter's rate limit
+	signer   bool
+	candles  []lighter.Candle
 }
 
 type sentOrder struct {
@@ -134,13 +135,15 @@ func (f *fakeLighter) LimitOrder(_ context.Context, _ int, size, price float64, 
 	return coi, nil
 }
 
-func (f *fakeLighter) ModifyOrder(_ context.Context, _ int, oi int64, _, price float64) error {
+func (f *fakeLighter) ModifyOrder(_ context.Context, _ int, oi int64, size, price float64) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.moves = append(f.moves, price)
+	f.modSizes = append(f.modSizes, size)
 	for _, o := range f.book {
 		if o.OrderIndex == oi {
-			o.Price = price
+			// as Lighter: size is the whole order, the filled part stays filled
+			o.Price, o.Remaining = price, size-o.Filled
 		}
 	}
 	return nil

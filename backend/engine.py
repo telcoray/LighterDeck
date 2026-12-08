@@ -588,7 +588,7 @@ class Engine:
         self._price_guard(r["market_id"], r["side"], price)
         st, coi = r["state"], self.api._coi()
         # kept before sending: if the answer is lost, the order is looked for instead of sent again
-        st.update(coi=coi, order_index=None, price=price, remaining=qty, checked=time.time(), missing=0)
+        st.update(coi=coi, order_index=None, price=price, remaining=qty, done=0.0, checked=time.time(), missing=0)
         self.save()
         await self.api.limit_order(r["market_id"], r["side"] * qty, price, reduce_only=r.get("reduce_only", False), post_only=post_only, coi=coi)
 
@@ -598,7 +598,7 @@ class Engine:
         st["checked"] = time.time()
         act = next((o for o in await self.api.active_orders(mid) if o["client_order_index"] == st["coi"]), None)
         if act:
-            st.update(order_index=act["order_index"], remaining=act["remaining"], price=act["price"], missing=0)
+            st.update(order_index=act["order_index"], remaining=act["remaining"], done=act.get("filled", 0.0), price=act["price"], missing=0)
             return act, None
         out = await self.api.order_outcome(mid, st["coi"])
         if out:
@@ -659,7 +659,8 @@ class Engine:
         if not st.get("expiring") and target != st["price"] and now - st.get("moved", 0) >= (FAST_MODIFY_EVERY if self.fast else 2):
             self._price_guard(mid, side, target)
             st["moved"] = now
-            await self.api.modify_order(mid, st["order_index"], st["remaining"], target)
+            # the whole order: Lighter keeps what already filled
+            await self.api.modify_order(mid, st["order_index"], st.get("done", 0.0) + st["remaining"], target)
             st["price"] = target
             return True
         return False

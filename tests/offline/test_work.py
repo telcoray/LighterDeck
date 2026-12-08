@@ -11,7 +11,7 @@ class M:
 
 class Api:
     def __init__(self):
-        self.markets = {1: M()}; self.signer = object(); self.book = {}; self.done = {}; self.sent = []; self.moves = []; self.cancels = []; self.market = []; self.n = 0; self.fail = 0
+        self.markets = {1: M()}; self.signer = object(); self.book = {}; self.done = {}; self.sent = []; self.moves = []; self.mod_sizes = []; self.cancels = []; self.market = []; self.n = 0; self.fail = 0
     account_index = 1
     def _coi(self): self.n += 1; return self.n
     async def limit_order(self, mid, size, price, reduce_only=False, post_only=False, coi=None):
@@ -21,7 +21,9 @@ class Api:
         return coi
     async def active_orders(self, mid): return list(self.book.values())
     async def order_outcome(self, mid, coi): return self.done.get(coi)
-    async def modify_order(self, mid, oi, size, price): self.moves.append(price); next(o for o in self.book.values() if o["order_index"] == oi)["price"] = price
+    async def modify_order(self, mid, oi, size, price):  # as Lighter: size is the whole order, the filled part stays filled
+        self.moves.append(price); self.mod_sizes.append(size)
+        o = next(o for o in self.book.values() if o["order_index"] == oi); o["price"], o["remaining"] = price, size - o.get("filled", 0.0)
     async def cancel_order(self, mid, oi):
         self.cancels.append(oi)
         for c, o in list(self.book.items()):
@@ -152,6 +154,12 @@ async def main():
         if r["id"] not in eng.rules: break
         for coi in list(api.book): api.end(coi, "filled", api.book[coi]["remaining"])
     check("iceberg: no slice under the exchange minimum", all(abs(s["size"]) * 100 >= 10 for s in api.sent) and abs(sum(s["size"] for s in api.sent) - 0.5) < 1e-9, api.sent)
+    # ---- a modify sends the whole order: Lighter keeps what already filled
+    eng, api, feed = fresh()
+    r = eng.start_working("chase", 1, 1, 1.0); await step(eng, r)
+    o = next(iter(api.book.values())); o["remaining"], o["filled"] = 0.6, 0.4
+    await step(eng, r); feed.stats[1]["bid"] = 101.0; await step(eng, r)
+    check("chase: modify after a partial fill keeps the rest", api.mod_sizes == [1.0] and o["remaining"] == 0.6, (api.mod_sizes, o))
     # ---- index: never past index ± 3%, waits without an index
     eng, api, feed = fresh()
     feed.stats[1].update(bid=110.0, ask=110.5)

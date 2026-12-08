@@ -351,6 +351,7 @@ type Order struct {
 	Price            float64 `json:"price"`
 	TriggerPrice     float64 `json:"trigger_price"`
 	Remaining        float64 `json:"remaining"`
+	Filled           float64 `json:"filled"` // already filled: a modify takes the whole size, Filled + Remaining
 	ReduceOnly       bool    `json:"reduce_only"`
 	Status           string  `json:"status"`
 }
@@ -388,12 +389,12 @@ func (t *Trader) ActiveOrders(ctx context.Context, marketID int) ([]Order, error
 	m := t.c.Market(marketID)
 	out := make([]Order, 0, len(data.Orders))
 	for _, o := range data.Orders {
-		p, tp, rem := float64(o.Price), float64(o.TriggerPrice), float64(o.Remaining)
+		p, tp, rem, fill := float64(o.Price), float64(o.TriggerPrice), float64(o.Remaining), float64(o.Filled)
 		if m != nil {
-			p, tp, rem = m.DispPrice(p), m.DispPrice(tp), m.DispSize(rem)
+			p, tp, rem, fill = m.DispPrice(p), m.DispPrice(tp), m.DispSize(rem), m.DispSize(fill)
 		}
 		out = append(out, Order{OrderIndex: o.OrderIndex, ClientOrderIndex: o.ClientOrderIndex, MarketID: o.MarketIndex,
-			IsAsk: o.IsAsk, Type: o.Type, Price: p, TriggerPrice: tp, Remaining: rem, ReduceOnly: o.ReduceOnly, Status: o.Status})
+			IsAsk: o.IsAsk, Type: o.Type, Price: p, TriggerPrice: tp, Remaining: rem, Filled: fill, ReduceOnly: o.ReduceOnly, Status: o.Status})
 	}
 	return out, nil
 }
@@ -758,7 +759,8 @@ func (t *Trader) ModifyStop(ctx context.Context, marketID int, orderIndex int64,
 		Index: orderIndex, BaseAmount: m.SizeInt(posSize), Price: m.PriceInt(m.RoundPrice(worst)), TriggerPrice: m.PriceInt(m.RoundPrice(trigger))})
 }
 
-// ModifyOrder moves a resting order to a new price.
+// ModifyOrder moves a resting order to a new price. size is the order's whole size, what already filled included:
+// Lighter keeps the filled part, so passing only what is left would shrink the order by it.
 func (t *Trader) ModifyOrder(ctx context.Context, marketID int, orderIndex int64, size, price float64) error {
 	m, err := t.market(marketID)
 	if err != nil {

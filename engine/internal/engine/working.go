@@ -102,7 +102,7 @@ func (e *Engine) sendWorking(ctx context.Context, r *Rule, qty, price float64, p
 	}
 	st, coi := &r.State, e.api.NewCOI()
 	// kept before sending: if the answer is lost, the order is looked for instead of sent again
-	st.Coi, st.OrderIndex, st.Price, st.Remaining, st.Checked, st.Missing = coi, nil, price, qty, e.now(), 0
+	st.Coi, st.OrderIndex, st.Price, st.Remaining, st.Done, st.Checked, st.Missing = coi, nil, price, qty, 0, e.now(), 0
 	e.save()
 	mid, size, reduce := r.MarketID, float64(r.Side)*qty, r.ReduceOnly
 	return e.io(func() error {
@@ -122,7 +122,7 @@ func (e *Engine) readWorking(ctx context.Context, r *Rule) (*lighter.Order, *lig
 	}
 	for i := range orders {
 		if o := orders[i]; o.ClientOrderIndex == coi {
-			st.OrderIndex, st.Remaining, st.Price, st.Missing = i64(o.OrderIndex), o.Remaining, o.Price, 0
+			st.OrderIndex, st.Remaining, st.Done, st.Price, st.Missing = i64(o.OrderIndex), o.Remaining, o.Filled, o.Price, 0
 			return &o, nil, nil
 		}
 	}
@@ -135,7 +135,7 @@ func (e *Engine) readWorking(ctx context.Context, r *Rule) (*lighter.Order, *lig
 		if m := e.api.Market(mid); m != nil {
 			filled = m.RoundSize(filled)
 		}
-		st.Filled, st.Coi, st.OrderIndex, st.Missing = filled, 0, nil, 0
+		st.Filled, st.Coi, st.OrderIndex, st.Done, st.Missing = filled, 0, nil, 0, 0
 		return nil, out, nil
 	}
 	st.Missing++
@@ -230,8 +230,8 @@ func (e *Engine) chase(ctx context.Context, r *Rule) (bool, error) {
 			return true, err
 		}
 		st.Moved = now
-		oi, rem := *st.OrderIndex, st.Remaining
-		if err := e.io(func() error { return e.api.ModifyOrder(ctx, mid, oi, rem, target) }); err != nil {
+		oi, size := *st.OrderIndex, st.Done+st.Remaining // the whole order: Lighter keeps what already filled
+		if err := e.io(func() error { return e.api.ModifyOrder(ctx, mid, oi, size, target) }); err != nil {
 			return true, err
 		}
 		st.Price = target

@@ -37,6 +37,7 @@ type State struct {
 	OrderIndex *int64  `json:"order_index,omitempty"`
 	Price      float64 `json:"price,omitempty"`
 	Remaining  float64 `json:"remaining,omitempty"`
+	Done       float64 `json:"done,omitempty"` // what the order on the book has already filled
 	Missing    int     `json:"missing,omitempty"`
 	Moved      float64 `json:"moved,omitempty"`
 	Expiring   bool    `json:"expiring,omitempty"`

@@ -66,3 +66,18 @@ func TestPriceGuard(t *testing.T) {
 	r.setStats(feed.Stats{})
 	check(t, "no index refused", r.eng.priceGuard(1, 1, 100) != nil)
 }
+
+// Lighter takes a modify's size as the whole order, the filled part included: a chase moved after a partial fill
+// must keep what is left to fill.
+func TestChaseModifyKeepsTheFilledPart(t *testing.T) {
+	r := newRig(t, false)
+	r.start(t, "chase", 1, 1.0)
+	r.step()
+	o := r.api.book[1]
+	o.Remaining, o.Filled = 0.6, 0.4
+	r.step() // the engine looks at the order and sees the partial fill
+	r.setBidAsk(101, 101.5)
+	r.step()
+	check(t, "modify sends the whole size", len(r.api.modSizes) == 1 && r.api.modSizes[0] == 1.0, r.api.modSizes)
+	check(t, "0.6 still left on the book", r.api.book[1].Remaining == 0.6, r.api.book[1].Remaining)
+}

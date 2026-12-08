@@ -562,7 +562,8 @@ class LighterAPI:
                 "order_index": o["order_index"], "client_order_index": o["client_order_index"],
                 "market_id": o["market_index"], "is_ask": o["is_ask"], "type": o["type"],
                 "price": m.disp_price(o["price"]), "trigger_price": m.disp_price(o.get("trigger_price") or 0),
-                "remaining": m.disp_size(o["remaining_base_amount"]), "reduce_only": o["reduce_only"],
+                "remaining": m.disp_size(o["remaining_base_amount"]), "filled": m.disp_size(o.get("filled_base_amount") or 0),
+                "reduce_only": o["reduce_only"],
                 "status": o["status"],
             })
         return out
@@ -949,7 +950,8 @@ class LighterAPI:
         ), f"move stop {m.symbol} -> {trigger}")
 
     async def modify_order(self, market_id, order_index, size, price, trigger=0.0):
-        """Move an open order: new limit/worst price and, for SL/TP, new trigger. Size in display units."""
+        """Move an open order: new limit/worst price and, for SL/TP, new trigger. Size in display units, the order's
+        whole size with what already filled: Lighter keeps the filled part, so only what is left would shrink it."""
         m = self.markets[market_id]
         await self._send(lambda: self.signer.modify_order(
             market_index=market_id, order_index=order_index, base_amount=m.size_int(size),

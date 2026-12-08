@@ -1424,13 +1424,13 @@ async def move_order(r: MoveReq):
                                        f"{what} must be {'below' if below else 'above'} the mark price ({mark:g}), or it would trigger at once"))
         # keep the order's own gap between trigger and worst fill price
         worst = order["price"] * price / order["trigger_price"] if order["price"] else price
-        await api.modify_order(r.market_id, r.order_index, order["remaining"], worst, price)
+        await api.modify_order(r.market_id, r.order_index, order["filled"] + order["remaining"], worst, price)
     else:
         bid, ask = stats.get("bid"), stats.get("ask")
         if (not order["is_ask"] and ask and price >= ask) or (order["is_ask"] and bid and price <= bid):
             raise HTTPException(400, L("Il limite attraverserebbe il prezzo e verrebbe eseguito subito",
                                        "The limit would cross the price and fill at once"))
-        await api.modify_order(r.market_id, r.order_index, order["remaining"], price)
+        await api.modify_order(r.market_id, r.order_index, order["filled"] + order["remaining"], price)
     _orders_cache.pop(r.market_id, None)
     engine.note(f"{m.symbol} order {r.order_index} moved to {price:g}")
     return {"ok": True, "price": price}

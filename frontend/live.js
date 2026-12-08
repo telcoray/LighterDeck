@@ -460,7 +460,7 @@ const Live = (() => {
     const data = await get("accountActiveOrders", { account_index: cred.account_index, market_id: id }, true);
     const list = (data.orders || []).map((o) => ({
       order_index: o.order_index, client_order_index: o.client_order_index, market_id: o.market_index, is_ask: o.is_ask, type: o.type,
-      price: dispPrice(m, o.price), trigger_price: dispPrice(m, o.trigger_price || 0), remaining: dispSize(m, o.remaining_base_amount),
+      price: dispPrice(m, o.price), trigger_price: dispPrice(m, o.trigger_price || 0), remaining: dispSize(m, o.remaining_base_amount), filled: dispSize(m, o.filled_base_amount || 0),
       reduce_only: o.reduce_only, status: o.status, symbol: m ? m.symbol : String(id),
     }));
     orders[id] = { at: Date.now(), list };
@@ -788,10 +788,10 @@ const Live = (() => {
     if (o.trigger_price) {
       const isSl = /stop/.test(o.type);
       sideError(price, isSl === o.is_ask, p.mark, isSl); // a reduce-only sell closes a long: its SL sits below
-      await modifyOrder(m, o.order_index, o.remaining, o.price ? o.price * price / o.trigger_price : price, price);
+      await modifyOrder(m, o.order_index, o.filled + o.remaining, o.price ? o.price * price / o.trigger_price : price, price); // whole size: Lighter keeps the filled part
     } else {
       if ((!o.is_ask && p.ask && price >= p.ask) || (o.is_ask && p.bid && price <= p.bid)) err(t("Il limite attraverserebbe il prezzo e verrebbe eseguito subito"));
-      await modifyOrder(m, o.order_index, o.remaining, price);
+      await modifyOrder(m, o.order_index, o.filled + o.remaining, price);
     }
     delete orders[market_id];
     return { ok: true, price };
