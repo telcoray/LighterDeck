@@ -157,6 +157,79 @@ func (e *Engine) readWorking(ctx context.Context, r *Rule) (*lighter.Order, *lig
 	return nil, nil, nil
 }
 
+// least is Lighter's smallest order at this price.
+func (e *Engine) least(mid int, price float64) float64 {
+	m := e.api.Market(mid)
+	return math.Max(m.MinBase, m.MinQuote/price)
+}
+
+// slice is the next piece of a worked order: about SlicePct of the size, ±20% so the book doesn't show the same
+// size over and over, never under Lighter's minimum, and all of what is left when the rest would fall under it.
+func (e *Engine) slice(r *Rule, left, price float64) float64 {
+	m, least := e.api.Market(r.MarketID), e.least(r.MarketID, price)
+	qty := m.RoundSize(r.Qty * r.SlicePct / 100 * (0.8 + 0.4*e.random()))
+	qty = math.Max(qty, m.RoundSize(least+math.Pow10(-m.SizeDecimals)))
+	if left-qty < least {
+		qty = left
+	}
+	return math.Min(qty, left)
+}
+
+// finishAtMarket: what is left is under Lighter's minimum for a limit, so it goes at market, never past limit
+// (the rule's price or cap, 0 for none) nor IndexBound from the index; then the rule ends.
+func (e *Engine) finishAtMarket(ctx context.Context, r *Rule, left, limit float64) (bool, error) {
+	mid, side := r.MarketID, r.Side
+	ref := e.best(mid, -side) // a buy takes the ask
+	if limit != 0 {
+		if side > 0 {
+			ref = math.Min(ref, limit)
+		} else {
+			ref = math.Max(ref, limit)
+		}
+	}
+	ref, ok := e.indexCap(mid, side, ref)
+	if !ok || ref <= 0 {
+		return false, nil // waits for a price
+	}
+	size, reduce := float64(side)*left, r.ReduceOnly
+	if err := e.io(func() error { _, err := e.api.MarketOrder(ctx, mid, size, ref, reduce); return err }); err != nil {
+		e.endWorking(r, fmt.Sprintf("%s left, under Lighter's minimum for a limit, not sent at market: %v", G(left), err), "warning")
+		return true, nil
+	}
+	e.endWorking(r, fmt.Sprintf("%s left, under Lighter's minimum for a limit: sent at market", G(left)), "warning")
+	return true, nil
+}
+
+// chaseTimeUp: a chase's time is up with no order on the book: what is left goes at market or is let go.
+func (e *Engine) chaseTimeUp(ctx context.Context, r *Rule, left, best float64) (bool, error) {
+	mid, side := r.MarketID, r.Side
+	if !r.ThenMarket || left <= 0 {
+		e.endWorking(r, fmt.Sprintf("time up: %s not filled", G(left)), "warning")
+		return true, nil
+	}
+	s, _ := e.prices.Stats(mid)
+	ref := s.Bid
+	if side > 0 {
+		ref = s.Ask
+	}
+	if ref == 0 {
+		ref = best
+	}
+	ref, ok := e.indexCap(mid, side, ref)
+	if !ok {
+		e.endWorking(r, fmt.Sprintf("time up: %s not sent at market, no index price", G(left)), "warning")
+		return true, nil
+	}
+	size, reduce := float64(side)*left, r.ReduceOnly
+	if err := e.io(func() error { _, err := e.api.MarketOrder(ctx, mid, size, ref, reduce); return err }); err != nil {
+		return true, err
+	}
+	e.endWorking(r, fmt.Sprintf("time up: %s sent at market", G(left)), "warning")
+	return true, nil
+}
+
+// A chase keeps one maker order on the own side's best price. With SlicePct it shows only a piece of the size at a
+// time, the next when one fills; what is left under Lighter's minimum for a limit goes at market.
 func (e *Engine) chase(ctx context.Context, r *Rule) (bool, error) {
 	st, mid, side := &r.State, r.MarketID, r.Side
 	now := e.now()
@@ -177,19 +250,34 @@ func (e *Engine) chase(ctx context.Context, r *Rule) (bool, error) {
 		return false, nil
 	}
 	target = e.roundPrice(mid, target)
+	expired := r.Until != 0 && now >= r.Until
 	if st.Coi == 0 {
 		left := e.left(r)
 		if left <= 0 {
 			e.endWorking(r, "filled", "warning")
 			return true, nil
 		}
-		if err := e.sendWorking(ctx, r, left, target, true); err != nil {
+		if expired {
+			return e.chaseTimeUp(ctx, r, left, best)
+		}
+		if left < e.least(mid, target) {
+			return e.finishAtMarket(ctx, r, left, r.Cap)
+		}
+		qty := left
+		if r.SlicePct > 0 {
+			qty = e.slice(r, left, target)
+		}
+		if err := e.sendWorking(ctx, r, qty, target, true); err != nil {
 			return true, err
 		}
-		e.note(fmt.Sprintf("%s: at %s", e.describe(r), G(target)), "info", r)
+		st.Slices++
+		if r.SlicePct > 0 {
+			e.note(fmt.Sprintf("%s: piece %d, %s at %s", e.describe(r), st.Slices, G(qty), G(target)), "info", r)
+		} else if st.Slices == 1 {
+			e.note(fmt.Sprintf("%s: at %s", e.describe(r), G(target)), "info", r)
+		}
 		return true, nil
 	}
-	expired := r.Until != 0 && now >= r.Until
 	if st.OrderIndex == nil || expired || now-st.Checked >= WorkingCheck {
 		act, out, err := e.readWorking(ctx, r)
 		if err != nil {
@@ -198,32 +286,12 @@ func (e *Engine) chase(ctx context.Context, r *Rule) (bool, error) {
 		if out != nil {
 			left := e.left(r)
 			switch {
-			case left <= 0 || out.Status == "filled":
+			case left <= 0:
 				e.endWorking(r, "filled", "warning")
 			case st.Expiring:
-				if r.ThenMarket && left > 0 {
-					s, _ := e.prices.Stats(mid)
-					ref := s.Bid
-					if side > 0 {
-						ref = s.Ask
-					}
-					if ref == 0 {
-						ref = best
-					}
-					ref, ok := e.indexCap(mid, side, ref)
-					if !ok {
-						e.endWorking(r, fmt.Sprintf("time up: %s not sent at market, no index price", G(left)), "warning")
-						return true, nil
-					}
-					size, reduce := float64(side)*left, r.ReduceOnly
-					if err := e.io(func() error { _, err := e.api.MarketOrder(ctx, mid, size, ref, reduce); return err }); err != nil {
-						return true, err
-					}
-					e.endWorking(r, fmt.Sprintf("time up: %s sent at market", G(left)), "warning")
-				} else {
-					e.endWorking(r, fmt.Sprintf("time up: %s not filled", G(left)), "warning")
-				}
-			case out.Status != "canceled-post-only": // the price moved under it: it goes again, otherwise it's over
+				return e.chaseTimeUp(ctx, r, left, best)
+			case out.Status != "filled" && out.Status != "canceled-post-only":
+				// filled: the next piece goes; canceled-post-only: the price moved under it, it goes again
 				e.endWorking(r, fmt.Sprintf("order %s, %s not filled", out.Status, G(left)), "warning")
 			}
 			return true, nil
@@ -252,8 +320,33 @@ func (e *Engine) chase(ctx context.Context, r *Rule) (bool, error) {
 	return false, nil
 }
 
+// icebergPrice: the rule's price; post-only, the own side's best price when that is short of it, so it rests at
+// the top of the book instead of being refused for crossing. Never past IndexBound from the index.
+func (e *Engine) icebergPrice(r *Rule) (float64, bool) {
+	mid, side := r.MarketID, r.Side
+	p := r.Price
+	if r.PostOnly {
+		best := e.best(mid, side)
+		if best <= 0 {
+			return 0, false
+		}
+		if side > 0 {
+			p = math.Min(p, best)
+		} else {
+			p = math.Max(p, best)
+		}
+	}
+	p, ok := e.indexCap(mid, side, p)
+	if !ok {
+		return 0, false
+	}
+	return e.roundPrice(mid, p), true
+}
+
+// An iceberg shows a slice of the size at a time. Once more than half of the slice on the book has filled it
+// grows back to a new slice, and post-only it moves up (a sell down) with the best price, never past its own.
 func (e *Engine) iceberg(ctx context.Context, r *Rule) (bool, error) {
-	st, mid := &r.State, r.MarketID
+	st, mid, side := &r.State, r.MarketID, r.Side
 	m := e.api.Market(mid)
 	now := e.now()
 	if st.Coi == 0 {
@@ -265,18 +358,14 @@ func (e *Engine) iceberg(ctx context.Context, r *Rule) (bool, error) {
 		if now < st.Retry {
 			return false, nil
 		}
-		price, ok := e.indexCap(mid, r.Side, r.Price)
+		price, ok := e.icebergPrice(r)
 		if !ok {
 			return false, nil
 		}
-		price = e.roundPrice(mid, price)
-		least := math.Max(m.MinBase, m.MinQuote/price)
-		// each slice a little different, so the book doesn't show the same size over and over
-		qty := m.RoundSize(r.Qty * r.SlicePct / 100 * (0.8 + 0.4*e.random()))
-		qty = math.Max(qty, m.RoundSize(least+math.Pow10(-m.SizeDecimals)))
-		if left-qty < least {
-			qty = left
+		if left < e.least(mid, price) {
+			return e.finishAtMarket(ctx, r, left, r.Price)
 		}
+		qty := e.slice(r, left, price)
 		if err := e.sendWorking(ctx, r, qty, price, r.PostOnly); err != nil {
 			return true, err
 		}
@@ -284,24 +373,61 @@ func (e *Engine) iceberg(ctx context.Context, r *Rule) (bool, error) {
 		e.note(fmt.Sprintf("%s: slice %d, %s", e.describe(r), st.Slices, G(qty)), "info", r)
 		return true, nil
 	}
-	if now-st.Checked < WorkingCheck {
-		return false, nil
+	changed := false
+	if st.OrderIndex == nil || now-st.Checked >= WorkingCheck {
+		act, out, err := e.readWorking(ctx, r)
+		if err != nil {
+			return true, err
+		}
+		if out != nil {
+			switch {
+			case out.Status == "canceled-post-only":
+				st.Retry = now + 5 // it would have crossed: it tries again when the price has moved
+			case out.Status != "filled":
+				e.endWorking(r, fmt.Sprintf("order %s, %s not sent", out.Status, G(e.left(r))), "warning")
+			case e.left(r) <= 0:
+				e.endWorking(r, "filled", "warning")
+			}
+			return true, nil
+		}
+		if act == nil {
+			return !e.has(r.ID), nil
+		}
+		changed = true
 	}
-	act, out, err := e.readWorking(ctx, r)
-	if err != nil {
+	if st.OrderIndex == nil || now-st.Moved < FastModifyEvery {
+		return changed, nil
+	}
+	price, ok := e.icebergPrice(r)
+	if !ok {
+		return changed, nil
+	}
+	if (side > 0 && price < st.Price) || (side < 0 && price > st.Price) {
+		price = st.Price // it only moves towards its own price
+	}
+	total := m.RoundSize(st.Done + st.Remaining)
+	size := total
+	more := m.RoundSize(e.left(r) - total) // what isn't on the book yet
+	if more > 0 && st.Remaining <= r.Qty*r.SlicePct/100/2 {
+		size = m.RoundSize(st.Done + e.slice(r, m.RoundSize(e.left(r)-st.Done), price))
+	}
+	if size == total && price == st.Price {
+		return changed, nil
+	}
+	if err := e.priceGuard(mid, side, price); err != nil {
 		return true, err
 	}
-	if out == nil {
-		return act == nil && !e.has(r.ID), nil
+	st.Moved = now
+	oi := *st.OrderIndex
+	if err := e.io(func() error { return e.api.ModifyOrder(ctx, mid, oi, size, price) }); err != nil {
+		st.Checked = 0 // it may have filled meanwhile: look before trying again
+		return true, err
 	}
-	switch {
-	case out.Status == "canceled-post-only":
-		st.Retry = now + 5 // it would have crossed: it tries again when the price has moved
-	case out.Status != "filled":
-		e.endWorking(r, fmt.Sprintf("order %s, %s not sent", out.Status, G(e.left(r))), "warning")
-	case e.left(r) <= 0:
-		e.endWorking(r, "filled", "warning")
+	if size > total {
+		st.Slices++
+		e.note(fmt.Sprintf("%s: topped up to %s on the book", e.describe(r), G(m.RoundSize(size-st.Done))), "info", r)
 	}
+	st.Price, st.Remaining = price, m.RoundSize(size-st.Done)
 	return true, nil
 }
 

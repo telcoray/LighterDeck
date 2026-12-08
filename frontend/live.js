@@ -570,7 +570,7 @@ const Live = (() => {
     if (worked) { // it needs someone watching the book: the engine, with the dedicated key, also with this page closed
       await server("/working", { method: "POST", body: JSON.stringify({ kind: o.kind, market_id: m.id, side: pl.side, qty: pl.size, reduce_only: !!o.reduce_only,
         cap: (styledTwap ? o.price : o.chase_cap) || null, minutes: (styledTwap ? o.twap_minutes : o.chase_minutes) || null, then_market: !!o.chase_market,
-        price: styledTwap ? null : o.price || null, slice_pct: o.ice_slice || null, post_only: !!o.post_only, style: styledTwap ? o.twap_style : null }) });
+        price: styledTwap ? null : o.price || null, slice_pct: (o.kind === "chase" ? o.chase_slice : o.ice_slice) || null, post_only: !!o.post_only, style: styledTwap ? o.twap_style : null }) });
       await pollAuto().catch(() => {});
       changed = true;
       return { ok: true, size: pl.size, armed: auto.armed };

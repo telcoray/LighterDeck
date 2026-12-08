@@ -3127,6 +3127,7 @@ function ticketBody() {
   if (ticket.kind === "chase") {
     if (+$("#tkChaseCap").value) body.chase_cap = +$("#tkChaseCap").value;
     if (+$("#tkChaseMin").value) { body.chase_minutes = +$("#tkChaseMin").value; body.chase_market = $("#tkChaseEnd").checked; }
+    if (+$("#tkChaseSlice").value && +$("#tkChaseSlice").value < 100) body.chase_slice = +$("#tkChaseSlice").value;
     return body;
   }
   if (ticket.kind === "iceberg") {
@@ -3621,11 +3622,15 @@ function renderAdvHints(m, p, qty) {
     $("#tkChaseHint").textContent = [t(buy ? "Sta sempre sul miglior bid, senza mai pagare da taker." : "Sta sempre sul miglior ask, senza mai pagare da taker."),
       cap ? t(buy ? "Non compra sopra {p}." : "Non vende sotto {p}.", { p: fp(cap, m) }) : "",
       chaseMin ? t($("#tkChaseEnd").checked ? "Dopo {n} minuti il resto va a market." : "Dopo {n} minuti si annulla.", { n: chaseMin }) : "",
+      +$("#tkChaseSlice").value > 0 && +$("#tkChaseSlice").value < 100 ? t("Mostra circa il {n}% alla volta.", { n: +$("#tkChaseSlice").value }) : "",
       workedHint()].filter(Boolean).join(" ");
   }
   if (ticket.kind === "iceberg") {
     const pct = +$("#tkIceSlice").value;
-    $("#tkIceHint").textContent = qty && pct > 0 ? [t("Circa {n} fette da {q}, una alla volta, ognuna un po' diversa.", { n: Math.ceil(100 / pct), q: fsize(qty * pct / 100, m) }), workedHint()].filter(Boolean).join(" ") : "";
+    $("#tkIceHint").textContent = qty && pct > 0 ? [t("Circa {n} fette da {q}, una alla volta, ognuna un po' diversa.", { n: Math.ceil(100 / pct), q: fsize(qty * pct / 100, m) }),
+      t("Quando una fetta è eseguita per più di metà si ricarica."),
+      $("#tkPost").checked ? t(buy ? "Post-only: sta sul miglior bid finché è sotto il tuo prezzo." : "Post-only: sta sul miglior ask finché è sopra il tuo prezzo.") : "",
+      workedHint()].filter(Boolean).join(" ") : "";
   }
   if (ticket.kind === "scale") {
     const s = scalePreview(m);

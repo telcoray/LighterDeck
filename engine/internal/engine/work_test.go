@@ -118,20 +118,28 @@ func TestChaseCancelledByHand(t *testing.T) {
 
 func TestChaseTimeUp(t *testing.T) {
 	r := newRig(t, false)
-	id := r.start(t, "chase", 1, 1.0, "until", *r.clock-1, "then_market", true)
+	id := r.start(t, "chase", 1, 1.0, "until", *r.clock+5, "then_market", true)
 	r.step()
-	r.api.book[1].Remaining = 1.0
+	check(t, "on the book first", len(r.api.sent) == 1, r.api.sent)
+	r.later(5)
 	r.step()
 	r.step()
 	check(t, "time up sends the rest at market", len(r.api.cancels) == 1 && r.api.cancels[0] == 101 &&
 		len(r.api.market_) == 1 && r.api.market_[0] == marketOrder{1, 100.5} && !r.alive(id), r.api.cancels, r.api.market_)
 
 	s := newRig(t, false)
-	id = s.start(t, "chase", 1, 1.0, "until", *s.clock-1)
+	id = s.start(t, "chase", 1, 1.0, "until", *s.clock+5)
 	s.step()
+	s.later(5)
 	s.step()
 	s.step()
 	check(t, "time up cancels", len(s.api.cancels) == 1 && len(s.api.market_) == 0 && !s.alive(id), s.api.cancels)
+
+	u := newRig(t, false)
+	id = u.start(t, "chase", 1, 1.0, "until", *u.clock-1, "then_market", true)
+	u.step()
+	check(t, "already past its time: straight to market, no order on the book", len(u.api.sent) == 0 &&
+		len(u.api.market_) == 1 && !u.alive(id), u.api.sent, u.api.market_)
 }
 
 func TestChaseStalePricesSendNothing(t *testing.T) {

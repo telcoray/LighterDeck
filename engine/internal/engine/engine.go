@@ -970,6 +970,9 @@ func (e *Engine) describe(r *Rule) string {
 		if r.Cap != 0 {
 			s += " up to " + G(r.Cap)
 		}
+		if r.SlicePct != 0 {
+			s += fmt.Sprintf(", %s%% at a time", G(r.SlicePct))
+		}
 		return s + done
 	case r.Type == "managed_stop":
 		var parts []string

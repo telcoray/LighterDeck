@@ -649,6 +649,7 @@ class OrderReq(BaseModel):
     chase_cap: float | None = None
     chase_minutes: float | None = None
     chase_market: bool = False               # time up: what's left goes at market instead of being cancelled
+    chase_slice: float | None = None         # shows this % of the size at a time (none: all of it)
     # kind "iceberg": a limit at `price` shown one slice at a time, ice_slice % of the size each
     ice_slice: float | None = None
 
@@ -688,6 +689,7 @@ TWAP_STYLES = ("lighter", "passive", "mid", "aggressive")
 TWAP_AUTO = ("Il TWAP con stile lavora con Auto: attivalo prima di inviarlo", "A styled TWAP works through Auto: turn it on first")
 TWAP_DEFAULT_BOUND = 0.03  # no price given: Lighter's 3% maximum slippage for a TWAP
 ICE_SLICE = (1, 50)  # % of the order shown at a time
+CHASE_SLICE = (1, 100)
 BASKET_LEGS = 10
 BASKET_CHECKS = 6  # looks at the account after a basket, half a second apart
 
@@ -767,6 +769,13 @@ async def plan_order(o: OrderReq, check_sides=True):
     extra = {}
     if o.kind == "chase" and o.chase_minutes is not None and not 0 < o.chase_minutes <= 1440:
         raise Blocked(L("Il tempo del chase va fino a 24 ore", "A chase's time goes up to 24 hours"))
+    if o.kind == "chase" and o.chase_slice is not None:
+        if not CHASE_SLICE[0] <= o.chase_slice <= CHASE_SLICE[1]:
+            raise Blocked(L("La parte visibile del chase va dall'1% al 100%", "A chase's visible part goes from 1% to 100%"))
+        small = size * o.chase_slice / 100 * 0.8
+        if small < m.min_base or small * ref < m.min_quote:
+            raise Blocked(L(f"Chase: un pezzo è sotto il minimo dell'exchange ({m.min_base:g} {m.symbol} o {m.min_quote:g} USD). Mostrane di più o usa una size più grande.",
+                            f"Chase: a piece is below the exchange minimum ({m.min_base:g} {m.symbol} or {m.min_quote:g} USD). Show more of it or use a bigger size."))
     if o.kind == "iceberg":
         if not o.ice_slice or not ICE_SLICE[0] <= o.ice_slice <= ICE_SLICE[1]:
             raise Blocked(L("La fetta dell'iceberg va dall'1% al 50%", "An iceberg's slice goes from 1% to 50%"))
@@ -844,7 +853,8 @@ async def place_order(o: OrderReq):
             await api.twap_order(o.market_id, signed, plan["worst"], o.twap_minutes, o.reduce_only)
         elif o.kind == "chase":
             engine.start_working("chase", o.market_id, plan["side"], plan["size"], reduce_only=o.reduce_only, cap=o.chase_cap,
-                                 until=time.time() + o.chase_minutes * 60 if o.chase_minutes else None, then_market=o.chase_market)
+                                 until=time.time() + o.chase_minutes * 60 if o.chase_minutes else None, then_market=o.chase_market,
+                                 slice_pct=o.chase_slice if o.chase_slice and o.chase_slice < 100 else None)
         elif o.kind == "iceberg":
             engine.start_working("iceberg", o.market_id, plan["side"], plan["size"], reduce_only=o.reduce_only, price=m.round_price(o.price),
                                  slice_pct=o.ice_slice, post_only=o.post_only)
@@ -1705,8 +1715,11 @@ async def visitor_working(request: Request, r: WorkingReq):
         elif r.kind == "chase":
             if r.minutes is not None and not 0 < r.minutes <= 1440:
                 raise ValueError(L("Il tempo del chase va fino a 24 ore", "A chase's time goes up to 24 hours"))
+            if r.slice_pct is not None and not CHASE_SLICE[0] <= r.slice_pct <= CHASE_SLICE[1]:
+                raise ValueError(L("La parte visibile del chase va dall'1% al 100%", "A chase's visible part goes from 1% to 100%"))
             eng.start_working("chase", r.market_id, r.side, r.qty, reduce_only=r.reduce_only, cap=r.cap if r.cap and r.cap > 0 else None,
-                              until=time.time() + r.minutes * 60 if r.minutes else None, then_market=r.then_market)
+                              until=time.time() + r.minutes * 60 if r.minutes else None, then_market=r.then_market,
+                              slice_pct=r.slice_pct if r.slice_pct and r.slice_pct < 100 else None)
         else:
             if not r.price or r.price <= 0 or not r.slice_pct or not ICE_SLICE[0] <= r.slice_pct <= ICE_SLICE[1]:
                 raise ValueError(L("Iceberg non valido", "Invalid iceberg"))
