@@ -97,7 +97,7 @@ class ChartDrawings {
   attached(param) { this.requestUpdate = param.requestUpdate; }
   detached() { this.requestUpdate = null; }
   updateAllViews() {}
-  paneViews() { return this.p.adv() ? [this.view] : []; }
+  paneViews() { return this.p.marks() ? [this.view] : []; } // drawn on a phone too; changed only in Advanced
   update() { if (this.requestUpdate) this.requestUpdate(); }
 
   get sel() { return this._sel; }

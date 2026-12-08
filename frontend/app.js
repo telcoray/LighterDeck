@@ -476,6 +476,9 @@ class Panel {
 
   // Advanced on this chart: on for the page, and this chart ticked in the Indicators menu
   adv() { return chartsAdvanced() && this.cfg.adv !== false; }
+  // what is drawn of Advanced: everything there; on a phone, which stays Simple, the indicators and drawings made
+  // on a computer with the same key (sync.js), to look at only
+  marks() { return this.adv() || (phoneUI() && this.cfg.adv !== false); }
 
   // hedge ratio, correlation and half-life of the spread on this timeframe, next to z (Advanced)
   pairStatsHtml() {
@@ -905,13 +908,13 @@ class Panel {
 
   // the user's indicators, after a spread's own z-score pane
   indList() {
-    return (this.pair && chartEls.zscore ? [{ type: "zs", len: Z_LEN, hex: cssVar("--blue") }] : []).concat(indicators);
+    return (this.pair && chartEls.zscore && this.adv() ? [{ type: "zs", len: Z_LEN, hex: cssVar("--blue") }] : []).concat(indicators);
   }
 
   drawIndicators() {
     this.clearIndicators();
     const list = this.indList();
-    if (!this.adv() || !list.length || !this.data.size) { this.renderIndLegend(); return; }
+    if (!this.marks() || !list.length || !this.data.size) { this.renderIndLegend(); return; }
     const dec = this.pair ? this.pairDec || 6 : decimals(this.market);
     const fmt = (d) => ({ type: "price", precision: d, minMove: 1 / 10 ** d });
     let pane = 0;
@@ -1741,7 +1744,9 @@ function toggleChartEl(k) {
 // Switching back to Simple keeps both: they come back with Advanced.
 let indicators = (load("indicators", []) || []).filter((c) => c && IND_TYPES[c.type]);
 let chartMode = load("chartMode", indicators.length ? "advanced" : "simple") === "advanced" ? "advanced" : "simple";
-function chartsAdvanced() { return chartMode === "advanced"; }
+// a phone keeps its charts Simple, without the switch (CSS)
+const phoneUI = () => matchMedia("(hover: none), (max-width: 768px)").matches;
+function chartsAdvanced() { return chartMode === "advanced" && !phoneUI(); }
 
 function setChartMode(mode) {
   chartMode = mode === "advanced" ? "advanced" : "simple";

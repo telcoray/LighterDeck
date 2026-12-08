@@ -175,7 +175,9 @@ async def auth(request: Request, call_next):
         except HTTPException as e:
             return JSONResponse({"detail": e.detail}, status_code=e.status_code)
         # the public site writes nothing of its own; a visitor's automations (/api/u/) are theirs
-        if config.PUBLIC_MODE and request.method not in ("GET", "HEAD") and not (users.available and request.url.path.startswith("/api/u/")):
+        # nor a visitor's preferences (/api/prefs/), which only their own key can read
+        if (config.PUBLIC_MODE and request.method not in ("GET", "HEAD") and not request.url.path.startswith("/api/prefs/")
+                and not (users.available and request.url.path.startswith("/api/u/"))):
             return JSONResponse({"detail": L("Questa è la versione pubblica in sola lettura di LighterDeck",
                                              "This is the public read-only version of LighterDeck")}, status_code=403)
     response = await call_next(request)
@@ -454,6 +456,64 @@ async def funding(market_id: int, days: int = 7):
         raise HTTPException(502, str(e))
     _funding_cache[(market_id, days)] = (time.time(), rows)
     return rows
+
+
+# Preferences shared by a visitor's devices (frontend/sync.js): one blob per Lighter API key, encrypted in the
+# browser with a key made from the API key, under a name made from it too. This server can neither read a blob nor
+# tell whose it is; it only keeps the latest one, small, and forgets those nobody has used for half a year.
+PREFS_DIR = config.DATA_DIR / "prefs"
+PREFS_MAX = 256 * 1024       # bytes of one blob
+PREFS_FILES = 20000          # blobs in all
+PREFS_IDLE = 183 * 86400     # seconds unused before one is dropped
+_prefs_writes = {}           # ip -> times of its latest writes
+
+
+def _prefs_file(pid: str) -> Path:
+    if not re.fullmatch(r"[0-9a-f]{64}", pid):
+        raise HTTPException(404, "not found")
+    return PREFS_DIR / f"{pid}.json"
+
+
+@app.get("/api/prefs/{pid}")
+async def get_prefs(pid: str):
+    f = _prefs_file(pid)
+    try:
+        body = f.read_text()
+    except OSError:
+        raise HTTPException(404, "not found")
+    os.utime(f)  # still in use
+    return Response(body, media_type="application/json", headers={"Cache-Control": "no-store"})
+
+
+@app.put("/api/prefs/{pid}")
+async def put_prefs(pid: str, request: Request):
+    f = _prefs_file(pid)
+    ip = request.headers.get("cf-connecting-ip") or (request.client.host if request.client else "")
+    now = time.time()
+    recent = [t for t in _prefs_writes.get(ip, []) if now - t < 60]
+    if len(recent) >= 30:
+        raise HTTPException(429, "too many writes")
+    _prefs_writes[ip] = recent + [now]
+    body = await request.body()
+    if len(body) > PREFS_MAX:
+        raise HTTPException(413, "too large")
+    try:
+        d = json.loads(body)
+        assert isinstance(d, dict) and isinstance(d.get("iv"), str) and isinstance(d.get("data"), str)
+    except (ValueError, AssertionError):
+        raise HTTPException(400, "expected {iv, data}")
+    PREFS_DIR.mkdir(parents=True, exist_ok=True)
+    if not f.exists():
+        files = sorted(PREFS_DIR.glob("*.json"), key=lambda x: x.stat().st_mtime)
+        for old in files:
+            if now - old.stat().st_mtime > PREFS_IDLE:
+                old.unlink(missing_ok=True)
+        if len(list(PREFS_DIR.glob("*.json"))) >= PREFS_FILES:
+            raise HTTPException(507, "no room")
+    tmp = f.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"iv": d["iv"], "data": d["data"], "at": now}))
+    tmp.replace(f)
+    return {"ok": True, "at": now}
 
 
 @app.get("/api/calendar")

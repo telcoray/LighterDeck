@@ -2047,3 +2047,8 @@ body:not(.charts-adv) :is(#indBtn, #indMenu, #drawBar) { display: none !importan
 .ind-menu button.bub-reset:hover { background: none; color: var(--text); }
 /* a closing fill's PnL, fee and net, in its tooltip on the chart */
 .ev-tip .fill-pnl b { font-weight: 600; }
+
+/* a phone keeps its charts Simple (app.js phoneUI): no switch, the indicators and drawings shown as they are */
+@media (hover: none), (max-width: 768px) {
+  #chartMode { display: none !important; }
+}
