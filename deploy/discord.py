@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tells LighterDeck's Discord channel what a deploy brought. deploy/update.sh runs it after the sites are up again.
 
-- A deploy: the first line of each commit since the previous deploy, as a list.
+- A deploy: the first line of each commit since the previous deploy (a list when there are several), nothing else.
 - A deploy that brings a new release (frontend/changelog.json): the release notes instead, laid out by section.
 
 The channel's webhook URL is read from /etc/lighterdeck/discord-webhook (DISCORD_HOOK_FILE chooses another file);
@@ -65,14 +65,9 @@ def changes_messages(repo, old, new):
     subjects = [s for s in subjects if s and not s.startswith("Merge ")]
     if not subjects:
         return []
-    link = f"[See the changes on GitHub](https://github.com/{repo}/compare/{old[:7]}...{new[:7]})"
-    pieces = pack([f"• {s}" for s in subjects], MAX_TEXT - 60)
-    msgs = []
-    for i, p in enumerate(pieces):
-        head = "**LighterDeck updated**\n" if i == 0 else ""
-        tail = f"\n{link}" if i == len(pieces) - 1 else ""
-        msgs.append({"content": head + p + tail, "flags": 4})  # 4: no link previews
-    return msgs
+    # only the changes themselves: one as plain text, several as a list
+    lines = subjects if len(subjects) == 1 else [f"• {s}" for s in subjects]
+    return [{"content": p, "flags": 4} for p in pack(lines, MAX_TEXT)]  # 4: no link previews
 
 
 def release_messages(repo, r):
