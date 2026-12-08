@@ -309,6 +309,7 @@ class Panel {
         <button type="button" data-nav="reset" class="nav-reset" title="${t("Aggiorna il grafico")}" aria-label="${t("Aggiorna il grafico")}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.46-3.54"/><path d="M13 2.5V5h-2.5"/></svg></button>
       </div>
       <div class="ev-tip hidden"></div>
+      <div class="fund-leg hidden"></div>
       <div class="drag-ok hidden"></div>
       <div class="chart-menu hidden"></div>`;
     this.el.addEventListener("mousedown", () => setActive(this.idx));
@@ -929,8 +930,8 @@ class Panel {
         // bars: the rate, % an hour (positive: longs pay); line: your payments on this market added up, on a scale of its own
         x.hist = this.chart.addSeries(LightweightCharts.HistogramSeries, { priceLineVisible: false, lastValueVisible: true, priceFormat: fmt(4) }, at);
         x.series.push(x.hist, this.chart.addSeries(LightweightCharts.LineSeries, { color, lineWidth: 1, priceScaleId: "fcost", priceLineVisible: false,
-          // its own label on the axis, in its colour, names it: "your total +$13.67"
-          lastValueVisible: true, title: t("il tuo totale"), crosshairMarkerVisible: false,
+          // named in the pane's own legend (renderIndLegend), so no label covers the bars
+          lastValueVisible: false, crosshairMarkerVisible: false,
           priceFormat: { type: "custom", minMove: 0.01, formatter: (v) => `${v < 0 ? "−" : "+"}$${Math.abs(v).toFixed(2)}` } }, at));
         x.hist.createPriceLine({ price: 0, color: cssVar("--line-3"), lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
         x.pane = at;
@@ -971,9 +972,21 @@ class Panel {
     const f = this.fund;
     if (!f || f.id !== (this.market && this.market.id) || !bars.length) return { hist: [], cost: [], bar: new Map() };
     const byHour = new Map(f.rates.map((r) => [Math.floor(r.t / 3600) * 3600, r.rate]));
-    const pays = f.paid.map((r) => ({ t: r.ts / 1000, v: r.change })).sort((a, b) => a.t - b.t);
+    // with a position open here, the line is its funding: its own payments (back from the latest while the side holds and
+    // no hour is missing) ending at the total Lighter keeps for it, which counts the payments older than the ones read too
+    const pos = account && !posHidden && account.positions.find((x) => x.market_id === f.id && x.size);
+    let rows = f.paid.slice().sort((a, b) => b.ts - a.ts);
+    if (pos) {
+      const side = pos.size > 0 ? "long" : "short", own = [];
+      for (const r of rows) {
+        if (r.side !== side || (own.length && own[own.length - 1].ts - r.ts > 2 * 3600000)) break;
+        own.push(r);
+      }
+      rows = own;
+    }
+    const pays = rows.map((r) => ({ t: r.ts / 1000, v: r.change })).reverse();
     const hist = [], cost = [], bar = new Map(); // bar: your payments within each bar
-    let sum = 0, j = 0;
+    let sum = pos ? (pos.funding || 0) - pays.reduce((a, x) => a + x.v, 0) : 0, j = 0;
     for (let i = 0; i < bars.length; i++) {
       const from = bars[i].time, to = i + 1 < bars.length ? bars[i + 1].time : from + Math.max(3600, from - (bars[i - 1] || bars[i]).time);
       let n = 0, tot = 0;
@@ -984,7 +997,7 @@ class Panel {
       while (j < pays.length && pays[j].t < to) { sum += pays[j].v; if (pays[j].t >= from) bar.set(from, (bar.get(from) || 0) + pays[j].v); j++; }
       if (j > before || cost.length) cost.push({ time: from, value: sum });
     }
-    return { hist, cost, bar, since: pays.length ? pays[0].t : null };
+    return { hist, cost, bar, since: pays.length ? pays[0].t : null, pos: !!pos };
   }
 
   // every point again from the candles (after they load, or Lighter corrected closed bars)
@@ -999,6 +1012,7 @@ class Panel {
         x.at = [new Map(r.hist.map((p) => [p.time, p.value])), new Map(r.cost.map((p) => [p.time, p.value]))];
         x.bar = r.bar;
         x.since = r.since;
+        x.pos = r.pos;
         continue;
       }
       x.r = indCalc(x.c, bars);
@@ -1032,17 +1046,14 @@ class Panel {
     const box = $(".ind-leg", this.el);
     if (!box) return;
     const b = this.hover || this.last;
+    this.renderFundLegend(b);
     // a spread's hedge ratio, correlation and half-life lead the line (Advanced), then the indicators
     const stats = this.pair && this.adv() ? this.pairStatsHtml() : "";
     if (!b || (!stats && !(this.inds && this.inds.length))) { if (box.innerHTML) box.innerHTML = ""; return; }
     const m = this.market || { price_decimals: this.pairDec || 6 };
     const v = (x, k) => { const n = x.at && x.at[k] ? x.at[k].get(b.time) : undefined; return n === undefined ? "—" : x.c.type === "rsi" ? n.toFixed(1) : x.c.type === "zs" ? n.toFixed(2) : fp(n, m); };
     const html = stats + (this.inds || []).map((x) => {
-      if (x.c.type === "funding") {
-        const r = x.at && x.at[0].get(b.time), mine = x.at && x.at[1].get(b.time);
-        return `<span title="${t("Funding all'ora: positivo, i long pagano gli short. Linea: i tuoi pagamenti su questo mercato, sommati (+ ricevuto)")}">Funding <em class="${cls(r || 0)}">${r === undefined ? "—" : `${r >= 0 ? "+" : ""}${r.toFixed(4)}%`}</em></span>` +
-          (mine === undefined ? "" : `<span><i style="background:${indColor(x.c)}"></i>${t("Il tuo funding, totale")} <em class="${cls(mine)}">${mine >= 0 ? "+" : "−"}$${Math.abs(mine).toFixed(2)}</em></span>`);
-      }
+      if (x.c.type === "funding") return "";
       const ks = x.c.type === "bb" ? [1, 0, 2] : x.c.type === "macd" ? [0, 1] : [0];
       return `<span><i style="background:${indColor(x.c)}"></i>${esc(indLabel(x.c))} <em>${ks.map((k) => v(x, k)).join(" ")}</em></span>`;
     }).join("");
@@ -1137,6 +1148,20 @@ class Panel {
     this.placeTip(tip, p);
   }
 
+  // the Funding pane's own legend, at its top left: the rate and your funding at the bar under the pointer
+  renderFundLegend(b) {
+    const box = $(".fund-leg", this.el), x = (this.inds || []).find((y) => y.c.type === "funding");
+    const pane = x && b && this.chart.panes()[x.pane];
+    if (!pane || !pane.getHTMLElement()) { box.classList.add("hidden"); return; }
+    const r = x.at && x.at[0].get(b.time), mine = x.at && x.at[1].get(b.time);
+    const html = `<span>Funding <em class="${cls(r || 0)}">${r === undefined ? "—" : `${r >= 0 ? "+" : ""}${r.toFixed(4)}%`}</em> ${t("all'ora")}</span>` +
+      (mine === undefined ? "" : `<span><i style="background:${indColor(x.c)}"></i>${t(x.pos ? "funding della posizione" : "il tuo funding")} <em class="${cls(mine)}">${mine >= 0 ? "+" : "−"}$${Math.abs(mine).toFixed(2)}</em></span>`);
+    if (box.innerHTML !== html) box.innerHTML = html;
+    const top = pane.getHTMLElement().getBoundingClientRect().top - this.el.getBoundingClientRect().top;
+    box.style.top = Math.round(top + 4) + "px";
+    box.classList.remove("hidden");
+  }
+
   // a bar of the Funding pane: the rate and who paid it, then what you paid or received in that bar and in all
   fundingTip(x, time) {
     const r = x.at && x.at[0].get(time), mine = x.bar && x.bar.get(time), total = x.at && x.at[1].get(time);
@@ -1146,7 +1171,7 @@ class Panel {
       `<div class="ev-s">${when} · ${t("candela {tf}", { tf: tfLabel(this.cfg.tf) })}${r ? ` · ${t(r > 0 ? "i long pagano gli short" : "gli short pagano i long")}` : ""}</div>`];
     if (mine !== undefined) rows.push(`<div class="ev-s fill-pnl">${t(mine >= 0 ? "Hai ricevuto" : "Hai pagato")} ${usd(mine)} ${t("in questa candela")}</div>`);
     else if (info.trading) rows.push(`<div class="ev-s">${t("Nessun pagamento tuo in questa candela")}</div>`);
-    if (total !== undefined) rows.push(`<div class="ev-move">${t("Il tuo funding, totale dal {d}", { d: new Date(x.since * 1000).toLocaleDateString(LOCALE, { day: "numeric", month: "short" }) })}: ${usd(total)}</div>`);
+    if (total !== undefined) rows.push(`<div class="ev-move">${x.pos ? t("Funding della posizione fin qui") : t("Il tuo funding, totale dal {d}", { d: new Date(x.since * 1000).toLocaleDateString(LOCALE, { day: "numeric", month: "short" }) })}: ${usd(total)}</div>`);
     return `<div class="ev">${rows.join("")}</div>`;
   }
 

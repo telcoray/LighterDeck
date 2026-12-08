@@ -1959,6 +1959,13 @@ body.pos-hidden :is(#accMgBar, #accMgTick, #accMgLegend) { visibility: hidden; }
 .ind-leg span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .ind-leg i, .ind-menu .ind-sw { flex: none; width: 8px; height: 2px; border-radius: 1px; }
 .ind-leg em { font-style: normal; color: var(--text-2); }
+/* the Funding pane's legend, at its top left (app.js renderFundLegend) */
+.fund-leg { position: absolute; left: 8px; z-index: 2; display: flex; gap: 12px; padding: 1px 5px; border-radius: 4px; background: color-mix(in srgb, var(--bg) 80%, transparent); pointer-events: none; font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
+.fund-leg span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.fund-leg i { flex: none; width: 14px; height: 2px; border-radius: 1px; }
+.fund-leg em { font-style: normal; color: var(--text-2); }
+.fund-leg em.up { color: var(--green); }
+.fund-leg em.down { color: var(--red); }
 .ind-menu { width: 300px; }
 .ind-menu .ind-row { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 4px 0 8px; border-radius: 6px; font-size: 12.5px; color: var(--text); }
 .ind-menu .ind-row:hover { background: var(--raised); }
