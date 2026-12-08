@@ -1598,7 +1598,7 @@ const CHART_ELEMENTS = [
   ["labels", "Testo sulle linee del grafico"], ["orders", "Linee ordini"], ["stop", "Stop gestito"], ["position", "Linea posizione"], ["pnl", "Posizione sul grafico"],
   ["liq", "Prezzo di liquidazione"], ["mark", "Linea prezzo mark"], ["events", "Eventi macro"], ["fills", "I tuoi fill"], ["alerts", "Alert di prezzo"], ["zscore", "Z-score degli spread"], ["bubbles", "Trade grandi e liquidazioni"], ["breakeven", "Linea di pareggio"], ["evbox", "Breakout degli event trade"], ["preview", "Anteprima ticket"],
 ];
-let chartEls = { labels: false, orders: false, stop: false, position: false, pnl: true, liq: true, mark: false, events: true, fills: true, alerts: true, zscore: true, bubbles: true, breakeven: true, evbox: true, preview: false, ...load("chartEls", {}) };
+let chartEls = { labels: false, orders: true, stop: true, position: false, pnl: true, liq: true, mark: false, events: true, fills: true, alerts: true, zscore: true, bubbles: true, breakeven: true, evbox: true, preview: true, ...load("chartEls", {}) };
 let openOrders = {}; // market id -> open orders on Lighter, shared by the chart lines and the Orders tab
 const fade = (c) => (/^#[0-9a-f]{6}$/i.test(c) ? c + "b0" : c); // hex colour at ~70% for provisional lines
 // a trigger order that isn't reduce-only opens a position: it is no SL or TP
@@ -8514,11 +8514,13 @@ async function init() {
   wireBook();
   wireBtabY();
   setInterval(renderBook, 200); // the stream updates ~20x/s; redraw at most 5x/s
-  // the Orders tab refreshes every 5 s; with the tab closed the chart lines refresh every 10 s
+  // the Orders tab refreshes every 5 s; with the tab closed the chart lines refresh every 10 s, or every 60 s
+  // with the key in the browser: there every read comes from the visitor's IP, and the orders sent from this page
+  // and every fill already refresh them at once, so the poll is only for orders placed elsewhere (Lighter's own site)
   let orderPolls = 0;
   setInterval(() => {
     if (!$("#btab-orders").classList.contains("hidden")) loadOrders();
-    else if (chartEls.orders && info.trading && ++orderPolls % 2 === 0) fetchOpenOrders().catch(() => {});
+    else if (chartEls.orders && info.trading && ++orderPolls % (Live.on ? 12 : 2) === 0) fetchOpenOrders().catch(() => {});
   }, 5000);
   setInterval(loadCalendar, 10 * 60 * 1000);
   setInterval(() => { if (!$("#btab-alerts").classList.contains("hidden")) renderAlerts(); }, 30000); // "5m ago" moves on
