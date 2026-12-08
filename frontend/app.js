@@ -1077,8 +1077,18 @@ class Panel {
     return fs.sort((a, b) => a.ts - b.ts).map((f) => `
         <div class="ev fill">
           <div class="ev-t"><b class="${f.side === "buy" ? "up" : "down"}">${f.side === "buy" ? "Buy" : "Sell"}</b> ${fsize(f.size, m)} ${esc(m.symbol)} @ ${fp(f.price, m)}</div>
-          <div class="ev-s">${new Date(f.ts).toLocaleString(LOCALE, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · ${esc(f.role)}${f.fills > 1 ? ` · ${t("{n} fill", { n: f.fills })}` : ""}${f.pnl ? ` · PnL <b class="${cls(f.pnl)}">${fusd(f.pnl)}</b>` : ""}</div>
+          <div class="ev-s">${new Date(f.ts).toLocaleString(LOCALE, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · ${esc(f.role)}${f.fills > 1 ? ` · ${t("{n} fill", { n: f.fills })}` : ""}</div>
+          ${this.fillResult(f)}
         </div>`).join("");
+  }
+
+  // a closing fill's result: its PnL, the fee it paid and what is left; an opening one, its fee
+  fillResult(f) {
+    const fee = f.fee > 0.005 ? f.fee : 0;
+    if (!f.pnl) return fee ? `<div class="ev-s">${t("Commissione")} ${fusd(fee)}</div>` : "";
+    const net = f.pnl - fee;
+    return `<div class="ev-s fill-pnl">PnL <b class="${cls(f.pnl)}">${f.pnl > 0 ? "+" : ""}${fusd(f.pnl)}</b>` +
+      (fee ? ` · ${t("commissione")} ${fusd(fee)} · ${t("netto")} <b class="${cls(net)}">${net > 0 ? "+" : ""}${fusd(net)}</b>` : "") + `</div>`;
   }
 
   placeTip(tip, p, html) {
@@ -1225,6 +1235,10 @@ class Panel {
       this.lines.push(this.series.createPriceLine({ price: pos.entry, color: pos.upnl >= 0 ? C.green : C.red, lineWidth: 1, lineStyle: 2, title: "" }));
     } else if (pos && chartEls.position) add({ price: pos.entry, color: cssVar("--blue"), lineStyle: 2, title: side });
     if (pos && pos.liq && chartEls.liq) add({ price: pos.liq, color: C.red, lineStyle: 1, title: "LIQ" });
+    // Advanced: where closing all of it leaves nothing, after the fees and the funding paid (only when that isn't the entry)
+    const be = pos && chartEls.breakeven && this.adv() ? breakEven(pos, m) : null;
+    // named even with the lines' text off: a dotted line by the entry says nothing on its own
+    if (be && Math.abs(be - pos.entry) >= 10 ** -decimals(m)) this.lines.push(this.series.createPriceLine({ price: be, color: cssVar("--text-2"), lineWidth: 1, lineStyle: 3, title: t("PAREGGIO") }));
     if (chartEls.orders) {
       const tick = 10 ** -decimals(m);
       for (const o of openOrders[m.id] || []) {
@@ -1275,20 +1289,21 @@ class Panel {
     this.dragPreview = [];
     this.previewTrail = [];
     const d = ticketDraft, m = this.market;
-    if (!d || !m || d.market !== m.id || this.idx !== activeIdx) return;
+    if (!d || !m || d.market !== m.id || this.idx !== activeIdx || !(chartEls.preview || this.adv())) return;
     const colour = { limit: cssVar("--text-2"), sl: C.red, tp: C.green, trail: cssVar("--amber") };
-    const add = (price, color, title, style = 1) => {
+    const add = (price, color, title, style = 1, named = false) => {
       if (!(price > 0)) return null;
-      const line = this.series.createPriceLine({ price, color: fade(color), lineWidth: 1, lineStyle: style, title: lineTitle(title) });
+      const line = this.series.createPriceLine({ price, color: fade(color), lineWidth: 1, lineStyle: style, title: named ? title : lineTitle(title) });
       this.previewLines.push(line);
       return line;
     };
-    for (const l of d.lines) {
+    for (const l of chartEls.preview ? d.lines : []) {
       const line = add(l.price, colour[l.kind], l.title, l.dashed ? 3 : 1);
       if (line && l.kind !== "trail" && !l.fixed) this.dragPreview.push({ line, price: l.price, label: l.label || l.kind.toUpperCase(), kind: l.kind, input: l.input, preview: true });
       if (line && l.kind === "trail") this.previewTrail.push(l.price);
     }
-    if (d.liq) add(d.liq, C.red, t("LIQ stimata"), 3);
+    // named even with the lines' text off: the margin is in it
+    if (d.liq) add(d.liq, C.red, d.margin ? t("LIQ dopo l'ordine · margine {m}", { m: fusd(d.margin) }) : t("LIQ stimata"), 3, !!d.margin);
   }
 
   // Drag SL/TP/limit lines with the mouse. Ticket preview lines fill the ticket fields; real orders show a
@@ -1581,9 +1596,9 @@ function savePanels() { store("panels", panelCfg); }
 const lineTitle = (title) => (chartEls.labels ? title || "" : "");
 const CHART_ELEMENTS = [
   ["labels", "Testo sulle linee del grafico"], ["orders", "Linee ordini"], ["stop", "Stop gestito"], ["position", "Linea posizione"], ["pnl", "Posizione sul grafico"],
-  ["liq", "Prezzo di liquidazione"], ["mark", "Linea prezzo mark"], ["events", "Eventi macro"], ["fills", "I tuoi fill"], ["alerts", "Alert di prezzo"], ["zscore", "Z-score degli spread"], ["bubbles", "Trade grandi e liquidazioni"], ["evbox", "Breakout degli event trade"], ["preview", "Anteprima ticket"],
+  ["liq", "Prezzo di liquidazione"], ["mark", "Linea prezzo mark"], ["events", "Eventi macro"], ["fills", "I tuoi fill"], ["alerts", "Alert di prezzo"], ["zscore", "Z-score degli spread"], ["bubbles", "Trade grandi e liquidazioni"], ["breakeven", "Pareggio con commissioni e funding"], ["evbox", "Breakout degli event trade"], ["preview", "Anteprima ticket"],
 ];
-let chartEls = { labels: false, orders: false, stop: false, position: false, pnl: true, liq: true, mark: false, events: true, fills: true, alerts: true, zscore: true, bubbles: true, evbox: true, preview: false, ...load("chartEls", {}) };
+let chartEls = { labels: false, orders: false, stop: false, position: false, pnl: true, liq: true, mark: false, events: true, fills: true, alerts: true, zscore: true, bubbles: true, breakeven: true, evbox: true, preview: false, ...load("chartEls", {}) };
 let openOrders = {}; // market id -> open orders on Lighter, shared by the chart lines and the Orders tab
 const fade = (c) => (/^#[0-9a-f]{6}$/i.test(c) ? c + "b0" : c); // hex colour at ~70% for provisional lines
 // a trigger order that isn't reduce-only opens a position: it is no SL or TP
@@ -1624,7 +1639,7 @@ function setChartMode(mode) {
   store("chartMode", chartMode);
   drawTool = null;
   renderChartMode();
-  panels.forEach((p) => { p.drawings.cancel(true); p.drawZ(); p.drawIndicators(); p.renderLegend(); p.bubbles.update(); });
+  panels.forEach((p) => { p.drawings.cancel(true); p.drawZ(); p.drawIndicators(); p.renderLegend(); p.bubbles.update(); p.drawLines(); p.drawPreview(); });
   syncBubbleFeed();
 }
 
@@ -1704,6 +1719,8 @@ function wireIndMenu() {
     p.drawings.cancel(true);
     p.drawings.update();
     p.bubbles.update();
+    p.drawLines();
+    p.drawPreview();
     syncBubbleFeed();
     p.drawZ();
     p.drawIndicators();
@@ -3922,7 +3939,7 @@ function renderTicketEstimates(m, p, qty, entry) {
     $("#tkEntry").textContent = changes ? `${fp(curPos.entry, m)} → ${closes ? "—" : fp(nextEntry, m)}` : fp(curPos.entry, m);
   }
   setTicketMargin(qty && account ? { market_id: m.id, delta: side * qty, price: entry, leverage, cross: !set || set.cross !== false, reduce } : null);
-  const draft = { market: m.id, side, entry, liq: qty && !reduce ? liq : null, lines: [] };
+  const draft = { market: m.id, side, entry, liq: qty && !reduce ? liq : null, margin: qty && !reduce ? marginOf(qty, entry) : null, lines: [] };
   const sideWord = side > 0 ? "BUY" : "SELL", sizeWord = qty ? " " + fsize(qty, m) : "";
   if (hasLimitField() && +$("#tkPrice").value) draft.lines.push({ kind: "limit", price: +$("#tkPrice").value, title: `LIMIT ${sideWord}${ticket.kind === "limit" ? sizeWord : ""}` });
   if (ticket.kind === "chase" && +$("#tkChaseCap").value > 0) draft.lines.push({ kind: "limit", label: "MAX", input: $("#tkChaseCap"), price: +$("#tkChaseCap").value, title: `CHASE ${sideWord} MAX` });
@@ -3992,12 +4009,24 @@ function trailDraft(m, side, entry, leverage = 1) {
   return out;
 }
 
+// The price at which closing the whole position leaves it even: the entry, plus the fee paid to open it and the one
+// to close it (both at the taker rate, the usual case for a market order) and the funding paid so far (less what
+// it received). Solves dir × (P − entry) × size = open fee + size × P × fee − funding for P.
+function breakEven(pos, m) {
+  const size = Math.abs(pos.size), dir = Math.sign(pos.size), fee = feeRates(m).taker || 0;
+  if (!size || !(pos.entry > 0)) return null;
+  const cost = size * pos.entry * fee - (pos.funding || 0); // funding: + received, − paid
+  const p = (cost + dir * pos.entry * size) / (size * (dir - fee));
+  return p > 0 ? p : null;
+}
+
 // ticket preview on the chart: provisional lines while the order is being filled in, gone once it is sent
 let ticketDraft = null;
 function setTicketDraft(d) {
   const sent = previewTicket.sentKey && previewTicket.sentKey === JSON.stringify(ticketBody());
   // size alone draws nothing: the estimated liquidation comes with a price typed in the ticket
-  ticketDraft = chartEls.preview && !sent && d.lines.length ? d : null;
+  // the lines need Chart elements' "Ticket preview"; the liquidation after the order shows on Advanced charts too
+  ticketDraft = !sent && (d.lines.length || d.liq) ? d : null;
   panels.forEach((p) => p.drawPreview());
 }
 
@@ -5079,6 +5108,7 @@ function aggregateTrades(fills) {
     g.size += f.size;
     g.usd += f.usd;
     g.pnl += f.pnl;
+    g.fee = (g.fee || 0) + (f.fee || 0);
     g.ts = Math.max(g.ts, f.ts);
     g.first = Math.min(g.first, f.ts);
     g.roles.add(f.role);

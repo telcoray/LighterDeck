@@ -57,6 +57,15 @@ class QuoteBatchOutcomeUnknown(RuntimeError):
         self.tx_hashes = tuple(tx_hashes)
 
 
+def _fee_rate(tick):
+    """A fill's fee rate from its tick (millionths: 280 is 0.028%); 0 when missing or out of any sensible range."""
+    try:
+        r = float(tick or 0) / 1e6
+    except (TypeError, ValueError):
+        return 0.0
+    return r if 0 <= r < 0.01 else 0.0
+
+
 def realized_pnl(fills, positions):
     """Realized PnL of each fill (None for fills that only open or add), in USD, before fees and funding.
 
@@ -455,6 +464,8 @@ class LighterAPI:
                 "size": m.disp_size(t["size"]) if m else float(t["size"]),
                 "price": m.disp_price(t["price"]) if m else float(t["price"]),
                 "usd": float(t["usd_amount"]), "role": role,
+                # the fee this fill paid: Lighter gives each side's rate in millionths, as the account's fee ticks
+                "fee": float(t["usd_amount"]) * _fee_rate(t.get(f"{role}_fee")),
             })
             fills.append({
                 "market_id": t["market_id"], "side": 1 if is_buyer else -1, "size": float(t["size"]),

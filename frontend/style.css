@@ -2029,3 +2029,5 @@ body:not(.charts-adv) :is(#indBtn, #indMenu, #drawBar) { display: none !importan
 .bub-cfg .hint { margin: 4px 8px 2px; }
 .ind-menu button.bub-reset { display: inline; width: auto; height: auto; padding: 0; color: var(--muted); font-size: inherit; text-decoration: underline; }
 .ind-menu button.bub-reset:hover { background: none; color: var(--text); }
+/* a closing fill's PnL, fee and net, in its tooltip on the chart */
+.ev-tip .fill-pnl b { font-weight: 600; }

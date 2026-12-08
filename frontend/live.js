@@ -234,6 +234,9 @@ const Live = (() => {
     }).catch(() => {});
   }
 
+  // a fill's fee rate from its tick (millionths: 280 is 0.028%), 0 when missing or out of any sensible range
+  const feeRateOf = (tick) => { const r = (+tick || 0) / 1e6; return r >= 0 && r < 0.01 ? r : 0; };
+
   // one transaction at a time, each with the next nonce; a refused cached nonce is refreshed and retried once
   // market: the client index and symbol of a market order, timed until its fill
   function send(build, market = null) {
@@ -496,7 +499,8 @@ const Live = (() => {
       fills.push({ market_id: x.market_id, side: buyer ? 1 : -1, size: +x.size, price: +x.price, before: +(x[`${role}_position_size_before`] || 0),
         entry_quote: +(x[`${role}_entry_quote_before`] || 0), self_trade: x.bid_account_id === x.ask_account_id });
       return { ts: x.timestamp, market_id: x.market_id, symbol: m ? m.symbol : String(x.market_id), order_id: buyer ? x.bid_id : x.ask_id,
-        side: buyer ? "buy" : "sell", size: dispSize(m, x.size), price: dispPrice(m, x.price), usd: +x.usd_amount, role };
+        side: buyer ? "buy" : "sell", size: dispSize(m, x.size), price: dispPrice(m, x.price), usd: +x.usd_amount, role,
+        fee: +x.usd_amount * feeRateOf(x[`${role}_fee`]) };
     });
     const real = {};
     for (const p of (acc || {}).positions || []) if (marketId === null || p.market_id === marketId) real[p.market_id] = p.size / (byId[p.market_id] || { multiplier: 1 }).multiplier;
