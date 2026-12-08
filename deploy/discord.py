@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Tells LighterDeck's Discord channel what a deploy brought. deploy/update.sh runs it after the sites are up again.
 
-- A deploy: the first line of each commit since the previous deploy (a list when there are several), nothing else.
+- A deploy: only the changes worth telling. A commit is announced when its message has a line "Discord: <text>";
+  the post holds those texts and nothing else (a list when there are several). A deploy without one posts nothing.
 - A deploy that brings a new release (frontend/changelog.json): the release notes instead, laid out by section.
 
 The channel's webhook URL is read from /etc/lighterdeck/discord-webhook (DISCORD_HOOK_FILE chooses another file);
@@ -20,6 +21,7 @@ GREEN = 0x2BD9A4
 MAX_TEXT = 1900  # a message holds 2000 characters
 MAX_FIELD = 1024  # an embed field
 MAX_EMBED = 5500  # an embed, all its text (6000 at most)
+ANNOUNCE = "Discord:"  # the line of a commit message that announces it: "Discord: A Funding pane on the charts"
 
 
 def get_json(url):
@@ -61,10 +63,11 @@ def pack(lines, limit, sep="\n"):
 
 def changes_messages(repo, old, new):
     data = get_json(f"https://api.github.com/repos/{repo}/compare/{old}...{new}")
-    subjects = [c["commit"]["message"].split("\n", 1)[0].strip() for c in data.get("commits", [])]
-    subjects = [s for s in subjects if s and not s.startswith("Merge ")]
+    subjects = [line.strip()[len(ANNOUNCE):].strip() for c in data.get("commits", [])
+                for line in c["commit"]["message"].splitlines()[1:] if line.strip().startswith(ANNOUNCE)]  # in the body, not the subject
+    subjects = [s for s in subjects if s]
     if not subjects:
-        return []
+        return []  # nothing worth telling in this deploy
     # only the changes themselves: one as plain text, several as a list
     lines = subjects if len(subjects) == 1 else [f"• {s}" for s in subjects]
     return [{"content": p, "flags": 4} for p in pack(lines, MAX_TEXT)]  # 4: no link previews
