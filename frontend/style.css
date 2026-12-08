@@ -1982,6 +1982,7 @@ body.pos-hidden :is(#accMgBar, #accMgTick, #accMgLegend) { visibility: hidden; }
 .ind-menu .ind-add { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
 .ind-menu .ind-add button { height: 30px; }
 .ind-menu .ind-add button { gap: 6px; }
+.ind-menu .ind-add button span { color: var(--text); } /* the name stands out from where it goes */
 .ind-menu .ind-add button small { font-size: 10px; color: var(--muted); white-space: nowrap; }
 .ind-menu .ind-add button:disabled { opacity: .4; pointer-events: none; }
 .ind-menu .ind-add button.on { background: var(--raised); color: var(--text); }
