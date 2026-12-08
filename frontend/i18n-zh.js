@@ -812,3 +812,4 @@ Object.assign(DICTS.zh, { "Funding an hour: when positive, longs pay shorts. Lin
 Object.assign(DICTS.zh, { "an hour": "每小时", "{tf} candle": "{tf} K线", "You received": "你收到了", "You paid": "你支付了", "in this candle": "（本K线）", "No payment of yours in this candle": "本K线中你没有资金费支付", "Your funding, total": "你的资金费合计", "Your funding, total since {d}": "自 {d} 起你的资金费合计" });
 Object.assign(DICTS.zh, { "your total": "你的合计" });
 Object.assign(DICTS.zh, { "position funding": "持仓资金费", "your funding": "你的资金费", "Position funding so far": "截至此时的持仓资金费" });
+Object.assign(DICTS.zh, { "Your payments this old were not read": "这么早的资金费支付尚未读取" });

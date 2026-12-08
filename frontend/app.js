@@ -959,10 +959,10 @@ class Panel {
     const first = this.data.keys().next().value, days = Math.min(90, Math.ceil((Date.now() / 1000 - first) / 86400) + 1);
     const f = this.fund;
     if (!force && f && f.id === m.id && f.days >= days && Date.now() - f.at < 300000) return;
-    const [rates, paid] = await Promise.all([api(`/funding?market_id=${m.id}&days=${days}`).catch(() => null),
-      info.trading ? fundingPayments() : []]);
+    const [rates, pay] = await Promise.all([api(`/funding?market_id=${m.id}&days=${days}`).catch(() => null),
+      info.trading ? fundingPayments(first) : null]);
     if (!rates || this.market !== m) return;
-    this.fund = { id: m.id, days, at: Date.now(), rates, paid: paid.filter((r) => r.market_id === m.id) };
+    this.fund = { id: m.id, days, at: Date.now(), rates, paid: pay ? pay.rows.filter((r) => r.market_id === m.id) : [], oldest: pay ? pay.oldest : null };
     this.fillIndicators();
   }
 
@@ -997,7 +997,7 @@ class Panel {
       while (j < pays.length && pays[j].t < to) { sum += pays[j].v; if (pays[j].t >= from) bar.set(from, (bar.get(from) || 0) + pays[j].v); j++; }
       if (j > before || cost.length) cost.push({ time: from, value: sum });
     }
-    return { hist, cost, bar, since: pays.length ? pays[0].t : null, pos: !!pos };
+    return { hist, cost, bar, since: pays.length ? pays[0].t : null, pos: !!pos, unread: f.oldest };
   }
 
   // every point again from the candles (after they load, or Lighter corrected closed bars)
@@ -1013,6 +1013,7 @@ class Panel {
         x.bar = r.bar;
         x.since = r.since;
         x.pos = r.pos;
+        x.unread = r.unread;
         continue;
       }
       x.r = indCalc(x.c, bars);
@@ -1119,7 +1120,10 @@ class Panel {
   renderEventTip(p, bar, reach = 0) {
     const tip = $(".ev-tip", this.el);
     const fx = bar && p && p.paneIndex > 0 && (this.inds || []).find((x) => x.c.type === "funding" && x.pane === p.paneIndex);
-    if (fx) return this.placeTip(tip, p, this.fundingTip(fx, bar.time));
+    if (fx) {
+      const top = this.chart.panes()[fx.pane].getHTMLElement().getBoundingClientRect().top - this.el.getBoundingClientRect().top;
+      return this.placeTip(tip, { ...p, point: { x: p.point.x, y: p.point.y + top } }, this.fundingTip(fx, bar.time));
+    }
     const evs = bar && this.eventBars.get(bar.time);
     const fs = bar && this.fillBars.get(bar.time);
     const lowY = bar && this.series.priceToCoordinate(bar.low), highY = bar && this.series.priceToCoordinate(bar.high);
@@ -1170,6 +1174,7 @@ class Panel {
     const rows = [`<div class="ev-t">Funding <b class="${cls(r || 0)}">${r === undefined ? "—" : `${r >= 0 ? "+" : ""}${r.toFixed(4)}%`}</b> ${t("all'ora")}</div>`,
       `<div class="ev-s">${when} · ${t("candela {tf}", { tf: tfLabel(this.cfg.tf) })}${r ? ` · ${t(r > 0 ? "i long pagano gli short" : "gli short pagano i long")}` : ""}</div>`];
     if (mine !== undefined) rows.push(`<div class="ev-s fill-pnl">${t(mine >= 0 ? "Hai ricevuto" : "Hai pagato")} ${usd(mine)} ${t("in questa candela")}</div>`);
+    else if (x.unread && time < x.unread) rows.push(`<div class="ev-s">${t("I tuoi pagamenti così vecchi non sono stati letti")}</div>`);
     else if (info.trading) rows.push(`<div class="ev-s">${t("Nessun pagamento tuo in questa candela")}</div>`);
     if (total !== undefined) rows.push(`<div class="ev-move">${x.pos ? t("Funding della posizione fin qui") : t("Il tuo funding, totale dal {d}", { d: new Date(x.since * 1000).toLocaleDateString(LOCALE, { day: "numeric", month: "short" }) })}: ${usd(total)}</div>`);
     return `<div class="ev">${rows.join("")}</div>`;
@@ -5156,11 +5161,33 @@ async function loadTrades() {
 
 // the account's latest 100 funding payments for the charts' Funding panes, one read for all of them every 5 minutes
 // (with the key in the browser it comes from the visitor's IP)
-let fundPay = { at: 0, p: null };
-function fundingPayments() {
-  if (fundPay.p && Date.now() - fundPay.at < 300000) return fundPay.p;
-  fundPay = { at: Date.now(), p: api("/funding_history").then((r) => r.rows).catch(() => { fundPay.at = 0; return []; }) };
-  return fundPay.p;
+// the newest 100 are read again every 5 minutes; older pages once, as far back as a chart starts (10 more at a time,
+// 3,000 payments at most). One read at a time, so several charts don't read the same page twice.
+let fundPay = { mode: null, at: 0, rows: new Map(), next: undefined }, fundLock = Promise.resolve();
+function fundingPayments(since) {
+  const run = fundLock.then(async () => {
+    const mode = Live.on ? "live" : Paper.on ? "paper" : "server";
+    if (fundPay.mode !== mode) fundPay = { mode, at: 0, rows: new Map(), next: undefined };
+    const add = (r) => { for (const x of r.rows) fundPay.rows.set(`${x.market_id}:${x.ts}`, x); };
+    const oldest = () => Math.min(...[...fundPay.rows.values()].map((x) => x.ts), Infinity);
+    try {
+      if (Date.now() - fundPay.at > 300000) {
+        const r = await api("/funding_history");
+        add(r);
+        if (fundPay.next === undefined) fundPay.next = r.next;
+        fundPay.at = Date.now();
+      }
+      for (let i = 0; i < 10 && fundPay.next && fundPay.rows.size < 3000 && oldest() > since * 1000; i++) {
+        const r = await api(`/funding_history?cursor=${encodeURIComponent(fundPay.next)}`);
+        add(r);
+        fundPay.next = r.next;
+      }
+    } catch {} // what was read so far
+    // oldest: before it nothing was read (null when every payment was)
+    return { rows: [...fundPay.rows.values()], oldest: fundPay.next ? oldest() / 1000 : null };
+  });
+  fundLock = run.catch(() => {});
+  return run;
 }
 
 // what the positions paid (−) or received (+) at each hourly funding: a total per market on top, then the payments

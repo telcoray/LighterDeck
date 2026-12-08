@@ -812,3 +812,4 @@ Object.assign(DICTS.ko, { "Funding an hour: when positive, longs pay shorts. Lin
 Object.assign(DICTS.ko, { "an hour": "시간당", "{tf} candle": "{tf} 캔들", "You received": "받은 금액", "You paid": "낸 금액", "in this candle": "(이 캔들)", "No payment of yours in this candle": "이 캔들에는 내 펀딩 지불이 없습니다", "Your funding, total": "내 펀딩 합계", "Your funding, total since {d}": "{d}부터 내 펀딩 합계" });
 Object.assign(DICTS.ko, { "your total": "내 합계" });
 Object.assign(DICTS.ko, { "position funding": "포지션 펀딩", "your funding": "내 펀딩", "Position funding so far": "지금까지의 포지션 펀딩" });
+Object.assign(DICTS.ko, { "Your payments this old were not read": "이렇게 오래된 펀딩 지불은 읽지 않았습니다" });
