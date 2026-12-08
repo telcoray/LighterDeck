@@ -1969,7 +1969,7 @@ body.pos-hidden :is(#accMgBar, #accMgTick, #accMgLegend) { visibility: hidden; }
 .ind-menu { width: 300px; }
 /* the indicators with one setting or none two to a line, the others across it (dense: a short one fills a gap) */
 .ind-menu .ind-rows { display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: row dense; gap: 0 2px; }
-.ind-menu .ind-row.wide { grid-column: 1 / -1; }
+.ind-menu .ind-row.wide { grid-column: 1 / -1; order: 1; } /* under the short ones */
 .ind-menu .ind-row .ind-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ind-menu .ind-row { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 4px 0 8px; border-radius: 6px; font-size: 12.5px; color: var(--text); }
 .ind-menu .ind-row:hover { background: var(--raised); }
