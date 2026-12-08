@@ -1788,7 +1788,12 @@ function renderIndMenu() {
     return `<div class="ind-row" data-i="${i}"><i class="ind-sw" style="background:${indColor(c)}"></i><span class="ind-name">${esc(ty.name)}</span>${inputs}<button class="ind-del" data-del="${i}" title="${t("Togli")}" aria-label="${t("Togli")} ${esc(indLabel(c))}">✕</button></div>`;
   }).join("");
   const full = indicators.length >= IND_MAX;
-  const add = Object.entries(IND_TYPES).map(([k, ty]) => `<button data-add="${k}" ${full ? "disabled" : ""}><span>${esc(ty.name)}</span><small>${t(ty.overlay ? "sulle candele" : "pannello")}</small></button>`).join("");
+  // one already on the charts stands out, with its colour; one without settings (VWAP, Funding) goes away at a click
+  const add = Object.entries(IND_TYPES).map(([k, ty]) => {
+    const on = indicators.find((c) => c.type === k), toggle = on && !ty.params.length;
+    return `<button data-add="${k}" class="${on ? "on" : ""}" ${full && !toggle ? "disabled" : ""}${toggle ? ` title="${t("Togli")}"` : ""}>` +
+      `<span>${on ? `<i class="ind-sw" style="background:${indColor(on)}"></i>` : ""}${esc(ty.name)}</span><small>${on ? "✓" : t(ty.overlay ? "sulle candele" : "pannello")}</small></button>`;
+  }).join("");
   // which of the charts on screen are Advanced (indicators, drawings, a spread's z-score and stats)
   const ticks = panels.length > 1 || panels.some((p) => p.cfg.adv === false) ? `<div class="caps muted">${t("Grafici avanzati")}</div><div class="ind-charts">` + panels.map((p, i) =>
     `<label title="${t("Indicatori e disegni su questo grafico")}"><input type="checkbox" data-adv="${i}" ${p.cfg.adv !== false ? "checked" : ""}><b>${i + 1}</b> ${esc(p.cfg.symbol)}</label>`).join("") + `</div>` : "";
@@ -1813,7 +1818,9 @@ function wireIndMenu() {
     e.stopPropagation();
     if (bubbleMenuEvent(e)) return;
     const add = e.target.closest("[data-add]"), del = e.target.closest("[data-del]");
-    if (add) addIndicator(add.dataset.add);
+    const off = add && !IND_TYPES[add.dataset.add].params.length && indicators.findIndex((c) => c.type === add.dataset.add);
+    if (add && off >= 0 && off !== false) { indicators.splice(off, 1); saveIndicators(); renderIndMenu(); } // a second VWAP or Funding would be the same
+    else if (add) addIndicator(add.dataset.add);
     if (del) { indicators.splice(+del.dataset.del, 1); saveIndicators(); renderIndMenu(); }
   };
   menu.addEventListener("input", (e) => { if (e.target.matches("[data-bc]")) bubbleMenuEvent(e); }); // a colour as it is picked

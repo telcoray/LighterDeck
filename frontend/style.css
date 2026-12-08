@@ -1980,6 +1980,9 @@ body.pos-hidden :is(#accMgBar, #accMgTick, #accMgLegend) { visibility: hidden; }
 .ind-menu .ind-add button { gap: 6px; }
 .ind-menu .ind-add button small { font-size: 10px; color: var(--faint); white-space: nowrap; }
 .ind-menu .ind-add button:disabled { opacity: .4; pointer-events: none; }
+.ind-menu .ind-add button.on { background: var(--raised); color: var(--text); }
+.ind-menu .ind-add button.on span { display: inline-flex; align-items: center; gap: 6px; }
+.ind-menu .ind-add button.on small { color: var(--green); font-size: 11px; }
 
 /* Simple / Advanced charts: the switch in the chart toolbar, as Cross / Isolated in the ticket */
 .chart-mode { display: flex; flex: none; height: 24px; padding: 1px; gap: 1px; border: 1px solid var(--line-2); border-radius: 4px; }
