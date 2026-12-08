@@ -813,3 +813,4 @@ Object.assign(DICTS.zh, { "an hour": "每小时", "{tf} candle": "{tf} K线", "Y
 Object.assign(DICTS.zh, { "your total": "你的合计" });
 Object.assign(DICTS.zh, { "position funding": "持仓资金费", "your funding": "你的资金费", "Position funding so far": "截至此时的持仓资金费" });
 Object.assign(DICTS.zh, { "Your payments this old were not read": "这么早的资金费支付尚未读取" });
+Object.assign(DICTS.zh, { "Its line's colour on the chart": "它在图表上的线条颜色" });

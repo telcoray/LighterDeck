@@ -1785,14 +1785,14 @@ function renderIndMenu() {
   const rows = indicators.map((c, i) => {
     const ty = IND_TYPES[c.type];
     const inputs = ty.params.map(([k, , min, max]) => `<input data-k="${k}" type="number" inputmode="decimal" min="${min}" max="${max}" step="${k === "k" ? 0.1 : 1}" value="${c[k]}" title="${t(IND_PARAM_NAMES[k])}" aria-label="${esc(ty.name)} · ${t(IND_PARAM_NAMES[k])}">`).join("");
-    return `<div class="ind-row" data-i="${i}"><i class="ind-sw" style="background:${indColor(c)}"></i><span class="ind-name">${esc(ty.name)}</span>${inputs}<button class="ind-del" data-del="${i}" title="${t("Togli")}" aria-label="${t("Togli")} ${esc(indLabel(c))}">✕</button></div>`;
+    return `<div class="ind-row" data-i="${i}"><i class="ind-sw" style="background:${indColor(c)}" title="${t("Il colore della sua linea sul grafico")}"></i><span class="ind-name">${esc(ty.name)}</span>${inputs}<button class="ind-del" data-del="${i}" title="${t("Togli")}" aria-label="${t("Togli")} ${esc(indLabel(c))}">✕</button></div>`;
   }).join("");
   const full = indicators.length >= IND_MAX;
-  // one already on the charts stands out, with its colour; one without settings (VWAP, Funding) goes away at a click
+  // one already on the charts stands out, with a tick; one without settings (VWAP, Funding) goes away at a click
   const add = Object.entries(IND_TYPES).map(([k, ty]) => {
     const on = indicators.find((c) => c.type === k), toggle = on && !ty.params.length;
     return `<button data-add="${k}" class="${on ? "on" : ""}" ${full && !toggle ? "disabled" : ""}${toggle ? ` title="${t("Togli")}"` : ""}>` +
-      `<span>${on ? `<i class="ind-sw" style="background:${indColor(on)}"></i>` : ""}${esc(ty.name)}</span><small>${on ? "✓" : t(ty.overlay ? "sulle candele" : "pannello")}</small></button>`;
+      `<span>${esc(ty.name)}</span><small>${on ? "✓" : t(ty.overlay ? "sulle candele" : "pannello")}</small></button>`;
   }).join("");
   // which of the charts on screen are Advanced (indicators, drawings, a spread's z-score and stats)
   const ticks = panels.length > 1 || panels.some((p) => p.cfg.adv === false) ? `<div class="caps muted">${t("Grafici avanzati")}</div><div class="ind-charts">` + panels.map((p, i) =>
