@@ -155,6 +155,7 @@ const TOAST_ICO = {
 };
 function toast(msg, kind = false) {
   const el = $("#toast"), k = kind === true ? "err" : kind === "ok" ? "ok" : "";
+  logNotice(msg, k);
   el.innerHTML = `${k ? `<i class="toast-ico">${TOAST_ICO[k]}</i>` : ""}<span></span>`;
   el.lastChild.textContent = msg;
   el.className = "toast" + (k ? " " + k : "");
@@ -174,6 +175,59 @@ function toast(msg, kind = false) {
   const leave = () => { el.classList.remove("show"); toast.t = setTimeout(() => el.classList.add("hidden"), 220); };
   toast.t = setTimeout(leave, k === "err" ? 6000 : 3500);
   el.onclick = () => { clearTimeout(toast.t); leave(); };
+}
+
+// The past notices, newest first, for the bell in the top bar: a notice that came and went (with its sound)
+// can still be read there. The bell's count is what arrived since the panel was last opened.
+const NOTICES_MAX = 50;
+let notices = load("notices", []), noticesSeen = load("noticesSeen", 0);
+function logNotice(msg, k) {
+  msg = String(msg ?? "");
+  if (!msg) return;
+  const last = notices[0], now = Date.now();
+  if (last && last.m === msg && now - last.at < 5000) { last.at = now; last.n = (last.n || 1) + 1; } // the same one, repeated
+  else notices.unshift({ m: msg, k, at: now });
+  notices.length = Math.min(notices.length, NOTICES_MAX);
+  store("notices", notices);
+  if (!$("#notifMenu")?.classList.contains("hidden")) noticesRead();
+  renderNotices();
+}
+function noticesRead() { noticesSeen = Date.now(); store("noticesSeen", noticesSeen); }
+function renderNotices() {
+  const btn = $("#notifBtn");
+  if (!btn) return;
+  const unread = notices.filter((x) => x.at > noticesSeen).length, c = $("#notifCount");
+  c.textContent = unread > 9 ? "9+" : unread;
+  c.classList.toggle("hidden", !unread);
+  btn.title = unread ? `${t("Notifiche")} · ${t("{n} non lette", { n: unread })}` : t("Notifiche");
+  $("#notifClear").disabled = !notices.length;
+  if ($("#notifMenu").classList.contains("hidden")) return;
+  const today = new Date().toDateString();
+  const when = (ts) => { const d = new Date(ts);
+    return (d.toDateString() === today ? "" : d.toLocaleDateString(LOCALE, { day: "numeric", month: "short" }) + " ") + d.toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit", second: "2-digit" }); };
+  const list = $("#notifList");
+  list.innerHTML = notices.length ? notices.map((x) => `<div class="notif-item${x.k ? " " + x.k : ""}">
+      ${x.k ? `<i class="toast-ico">${TOAST_ICO[x.k]}</i>` : '<i class="toast-ico"></i>'}<span class="notif-msg"></span><time>${when(x.at)}</time></div>`).join("")
+    : `<p class="notif-empty">${t("Nessuna notifica.")}</p>`;
+  list.querySelectorAll(".notif-msg").forEach((el, i) => { el.textContent = notices[i].m + (notices[i].n > 1 ? ` ×${notices[i].n}` : ""); });
+}
+function initNotices() {
+  const menu = $("#notifMenu");
+  $("#notifBtn").onclick = (e) => {
+    e.stopPropagation();
+    $("#themeMenu").classList.add("hidden"); $("#langMenu").classList.add("hidden"); $("#netMenu")?.classList.add("hidden");
+    menu.classList.toggle("hidden");
+    if (!menu.classList.contains("hidden")) { noticesRead(); renderNotices(); fitInView(menu); }
+  };
+  menu.onclick = (e) => e.stopPropagation();
+  $("#notifClear").onclick = () => { notices = []; store("notices", notices); renderNotices(); };
+  document.addEventListener("click", () => menu.classList.add("hidden"));
+  // another tab of LighterDeck: its notices show here too
+  addEventListener("storage", (e) => {
+    if (e.key === "ld.notices") { notices = load("notices", []); renderNotices(); }
+    if (e.key === "ld.noticesSeen") { noticesSeen = load("noticesSeen", 0); renderNotices(); }
+  });
+  renderNotices();
 }
 
 // ---------- formatting ----------
@@ -7908,7 +7962,7 @@ function renderNetMenu() {
       ${NET_ICONS[id] ? `<img class="net-ico" src="${NET_ICONS[id]}" alt="">` : ""}<span>${NETWORKS[id][0]}</span><span class="check">✓</span></button>`).join("");
   $("#netBadge").onclick = (e) => {
     e.stopPropagation();
-    $("#themeMenu").classList.add("hidden"); $("#langMenu").classList.add("hidden");
+    $("#themeMenu").classList.add("hidden"); $("#langMenu").classList.add("hidden"); $("#notifMenu").classList.add("hidden");
     $("#netMenu").classList.toggle("hidden");
     fitInView($("#netMenu"));
   };
@@ -8517,6 +8571,7 @@ function renderLangBtn() {
 // redraw every piece of text built in JavaScript; charts, prices and the book keep running
 function rerenderLanguage() {
   renderLangBtn();
+  renderNotices();
   renderNetMenu();
   applyTheme(document.documentElement.dataset.theme);
   setStatus(feedOk);
@@ -8548,13 +8603,14 @@ function rerenderLanguage() {
 async function init() {
   translateDom();
   renderLangBtn();
-  $("#langBtn").onclick = (e) => { e.stopPropagation(); $("#themeMenu").classList.add("hidden"); $("#langMenu").classList.toggle("hidden"); fitInView($("#langMenu")); };
+  $("#langBtn").onclick = (e) => { e.stopPropagation(); $("#themeMenu").classList.add("hidden"); $("#notifMenu").classList.add("hidden"); $("#langMenu").classList.toggle("hidden"); fitInView($("#langMenu")); };
   $("#langMenu").onclick = (e) => {
     e.stopPropagation();
     const b = e.target.closest("[data-lang]");
     if (b) { $("#langMenu").classList.add("hidden"); setLang(b.dataset.lang); }
   };
   document.addEventListener("click", () => $("#langMenu").classList.add("hidden"));
+  initNotices();
   onLangChange = rerenderLanguage;
   // while the server restarts (a deploy) it doesn't answer for a few seconds: wait for it instead of asking
   // for a token, which is only for one our server refused. A request that hangs (a slow or flaky network far
@@ -8631,7 +8687,7 @@ async function init() {
   wirePosPress();
   applyTheme(load("theme", "ghiaccio")); // first visit: Ice (Ghiaccio)
   $("#eyeBtn").onclick = toggleEye;
-  $("#themeBtn").onclick = (e) => { e.stopPropagation(); $("#langMenu").classList.add("hidden"); $("#themeMenu").classList.toggle("hidden"); fitInView($("#themeMenu")); };
+  $("#themeBtn").onclick = (e) => { e.stopPropagation(); $("#langMenu").classList.add("hidden"); $("#notifMenu").classList.add("hidden"); $("#themeMenu").classList.toggle("hidden"); fitInView($("#themeMenu")); };
   $("#themeMenu").onclick = (e) => {
     e.stopPropagation();
     const b = e.target.closest("[data-theme]");
