@@ -4,11 +4,13 @@
 // How much makes a trade big, the colours, the size and the amounts are set in the Indicators menu.
 // They come from Lighter's trade stream for each chart's market, on a websocket of their own (the book's follows
 // the selected market only), so they start when the page opens: the snapshot brings the last 50 trades and the
-// recent liquidations. One taker order filled against several makers is one circle.
+// recent liquidations. One taker order filled against several makers is one circle. The stream sends that snapshot
+// again at every reconnect (a laptop waking up reconnects many times in a night): a trade already in is not added again.
 
 const BUBBLE_KEEP = 400;          // per market, the newest
 const BUBBLE_MERGE_MS = 5000;     // fills of one order share a timestamp; they are put together for this long
-const bubbleStore = new Map();    // market id -> [{ at (ms), price, usd, buy, liq }]
+const bubbleStore = new Map();    // market id -> [{ at (ms), price, usd, buy, liq, ids: [trade ids] }]
+const bubbleIds = new Map();      // market id -> Set of the trade ids in its circles
 const bubbleFeed = { ws: null, subs: new Set(), lastMsg: 0, recent: new Map() };
 
 // what is shown and how, from the Indicators menu: a minimum of 0 is automatic, a colour "" is the theme's
@@ -141,7 +143,7 @@ function bubbleTrades(msg) {
   const all = [...(msg.trades || []), ...(msg.liquidation_trades || []).filter((x) => !(msg.trades || []).some((y) => y.trade_id === x.trade_id))];
   let added = false;
   for (const x of all) {
-    if (recent.has("id" + x.trade_id)) continue;
+    if (recent.has("id" + x.trade_id) || (bubbleIds.get(id) || new Set()).has(x.trade_id)) continue;
     recent.set("id" + x.trade_id, now);
     const liq = liqIds.has(x.trade_id) || x.type === "liquidation" || x.type === "deleverage";
     const buy = !!x.is_maker_ask, price = +x.price / k, usd = +x.usd_amount || +x.size * k * price;
@@ -150,8 +152,9 @@ function bubbleTrades(msg) {
     if (e && e.e) { // another fill of the same order: one circle at their average price
       e.e.price = (e.e.price * e.e.usd + price * usd) / (e.e.usd + usd);
       e.e.usd += usd;
+      e.e.ids.push(x.trade_id);
     } else {
-      e = { e: { at: +x.timestamp, price, usd, buy, liq }, t: now };
+      e = { e: { at: +x.timestamp, price, usd, buy, liq, ids: [x.trade_id] }, t: now };
       recent.set(key, e);
     }
     if (!e.in && bubbleKept(e.e, bubbleMin(m))) { list.push(e.e); e.in = true; }
@@ -160,7 +163,9 @@ function bubbleTrades(msg) {
   for (const [key, v] of recent) if (now - (v.t || v) > BUBBLE_MERGE_MS) recent.delete(key);
   if (!added) return;
   list.sort((a, b) => a.at - b.at);
-  bubbleStore.set(id, list.slice(-BUBBLE_KEEP));
+  const kept = list.slice(-BUBBLE_KEEP);
+  bubbleStore.set(id, kept);
+  bubbleIds.set(id, new Set(kept.flatMap((b) => b.ids)));
   for (const p of panels) if (p.market && p.market.id === id && p.bubbles) p.bubbles.update();
 }
 
@@ -187,16 +192,19 @@ class ChartBubbles {
     if (!list || !list.length) return;
     const bars = this.p.drawings.bars();
     if (!bars.length) return;
-    const min = bubbleMin(m), first = bars[0].time, tf = this.p.cfg.tf;
+    const min = bubbleMin(m), tf = this.p.cfg.tf, data = this.p.data;
     target.useMediaCoordinateSpace(({ context: c }) => {
       const col = bubbleColors(), k = bubbleCfg.size || 1;
       c.save();
       c.font = "10px JetBrains Mono, monospace";
       c.textBaseline = "middle";
+      const labels = [];
       for (const e of list) {
         if (!bubbleShown(e, min)) continue;
+        // on its own candle only: not before the loaded ones, and not past the last one or in a gap the chart
+        // hasn't filled yet (after a sleep, until the candles are read again), where they all fell on one spot
         const time = barStart(tf, Math.floor(e.at / 1000));
-        if (time < first) continue;
+        if (!data.has(time)) continue;
         const x = this.p.drawings.xOf(time, bars), y = this.p.series.priceToCoordinate(e.price);
         if (x === null || y === null) continue;
         const r = k * Math.min(22, Math.max(4, 3 + 4 * Math.sqrt(e.usd / min)));
@@ -214,8 +222,17 @@ class ChartBubbles {
           c.lineWidth = 1;
           c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); c.stroke();
         }
-        if (bubbleCfg.labels && e.usd >= min * 5) { c.fillStyle = cssVar("--text-2") || "#c6c6c7"; c.fillText(fcompact(e.usd), x + r + 3, y); }
+        if (bubbleCfg.labels && e.usd >= min * 5) labels.push({ x: x + r + 3, y, e });
         this.hits.push({ x, y, r, e });
+      }
+      // the amounts last, the biggest first; one that would cover another already written is left out
+      c.fillStyle = cssVar("--text-2") || "#c6c6c7";
+      const done = [];
+      for (const l of labels.sort((a, b) => b.e.usd - a.e.usd)) {
+        const text = fcompact(l.e.usd), w = c.measureText(text).width, box = { x0: l.x - 1, x1: l.x + w + 1, y0: l.y - 7, y1: l.y + 7 };
+        if (done.some((d) => box.x0 < d.x1 && d.x0 < box.x1 && box.y0 < d.y1 && d.y0 < box.y1)) continue;
+        done.push(box);
+        c.fillText(text, l.x, l.y);
       }
       c.restore();
     });

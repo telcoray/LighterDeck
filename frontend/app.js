@@ -898,6 +898,11 @@ class Panel {
   tick() {
     this.keepGap();
     if (!this.last && this.loadingAt && Date.now() - this.loadingAt > 30000) { this.load(); return; }
+    // no tick for a while: the page was frozen or asleep, and the candles of that time are missing. They are read
+    // again in one go, rather than a bar opened now next to the old last one (and everything since put on it)
+    const idle = this.tickAt && Date.now() - this.tickAt > 30000;
+    this.tickAt = Date.now();
+    if (idle && this.last) { viewLog(this, "reload after a pause"); this.load(); return; }
     if (this.pair) return this.tickPair();
     const m = this.market;
     const p = m && prices[m.id];
@@ -6557,9 +6562,15 @@ function addLogs(entries) {
 function connect() {
   const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws?token=${encodeURIComponent(TOKEN)}`);
   ws.onopen = () => setStatus(true);
+  // ticks that piled up while the page was frozen (a background tab, a computer asleep) come in all at once:
+  // only the newest is applied, with the log lines of all of them, instead of playing them back one by one
+  let queued = null;
   ws.onmessage = (ev) => {
     const msg = JSON.parse(ev.data);
-    if (msg.type === "tick") onTick(msg);
+    if (msg.type !== "tick") return;
+    if (queued) { msg.logs = [...(queued.logs || []), ...(msg.logs || [])]; queued = msg; return; }
+    queued = msg;
+    setTimeout(() => { const m = queued; queued = null; onTick(m); }, 0);
   };
   ws.onclose = () => { setStatus(false); setTimeout(connect, 2000); };
 }
