@@ -11,7 +11,7 @@ import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Request, WebSocket
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -45,7 +45,8 @@ if not go:
     log.warning("automations run in the spare Python engine: ldengine isn't built (see engine/ in the README) or ENGINE_GO=0")
 engine = go.deck if go else Engine(api, feed, calendar, risk, book=book)
 users = Users(api, feed, calendar, book, go=go)  # public site: visitors' automations
-clients = set()
+clients = {}  # open UI sockets -> their TickOut
+SEND_TIMEOUT = 15  # a socket that takes longer than this to take one tick (a laptop asleep, a phone gone) is closed
 
 
 def tick_message(logs):
@@ -54,6 +55,33 @@ def tick_message(logs):
         "type": "tick", "prices": feed.stats, "account": engine.account,
         "armed": engine.armed, "logs": logs, "stops": engine.market_stops(), "exits": engine.exit_plans(), "working": engine.working(),
     }
+
+
+class TickOut:
+    """One UI socket's outgoing ticks. The broadcast only leaves the newest tick here and never waits on a socket:
+    each one is sent by its own task, so a client that stopped reading holds up nobody else. A slow one skips to the
+    newest tick, keeping the log lines of the ones it skipped."""
+
+    def __init__(self, ws):
+        self.ws = ws
+        self.tick = None   # (message dict, its JSON) waiting to go out
+        self.logs = []     # log lines of the ticks not sent yet
+        self.ready = asyncio.Event()
+
+    def put(self, tick, text):
+        self.logs += tick["logs"]
+        self.tick = (tick, text)
+        self.ready.set()
+
+    async def run(self):
+        while True:
+            await self.ready.wait()
+            self.ready.clear()
+            (tick, text), logs = self.tick, self.logs
+            self.tick, self.logs = None, []
+            if len(logs) != len(tick["logs"]):  # ticks were skipped: their log lines go with this one
+                text = json.dumps({**tick, "logs": logs})
+            await asyncio.wait_for(self.ws.send_text(text), SEND_TIMEOUT)
 
 
 async def broadcast_loop():
@@ -65,12 +93,10 @@ async def broadcast_loop():
             continue
         new_logs = [l for l in engine.logs if l["seq"] > sent]
         sent = engine.log_seq
-        msg = json.dumps(tick_message(new_logs))
-        for ws in list(clients):
-            try:
-                await ws.send_text(msg)
-            except Exception:
-                clients.discard(ws)
+        tick = tick_message(new_logs)
+        text = json.dumps(tick)
+        for out in list(clients.values()):
+            out.put(tick, text)
 
 
 MARKETS_EVERY = 600
@@ -1900,13 +1926,32 @@ async def ws_endpoint(ws: WebSocket, token: str = ""):
         await ws.close(code=4401)
         return
     await ws.accept()
-    await ws.send_text(json.dumps(tick_message([])))  # prices at once, not at the next second's broadcast
-    clients.add(ws)
-    try:
+    out = TickOut(ws)
+    first = tick_message([])
+    out.put(first, json.dumps(first))  # prices at once, not at the next second's broadcast
+    clients[ws] = out
+    sender = asyncio.create_task(out.run())
+
+    async def receive():
         while True:
             await ws.receive_text()
-    except WebSocketDisconnect:
-        clients.discard(ws)
+
+    receiver = asyncio.create_task(receive())
+    try:
+        # whichever ends first: the client went away, or a tick could not be sent in time
+        await asyncio.wait({sender, receiver}, return_when=asyncio.FIRST_COMPLETED)
+    finally:
+        clients.pop(ws, None)
+        stuck = sender.done() and not sender.cancelled() and sender.exception() is not None
+        if receiver.done() and not receiver.cancelled():
+            receiver.exception()  # the disconnect, read so it isn't reported as lost
+        for t in (sender, receiver):
+            t.cancel()
+        if stuck:
+            try:
+                await asyncio.wait_for(ws.close(code=1011), 2)
+            except Exception:
+                pass
 
 
 @app.get("/logo/{symbol}")
