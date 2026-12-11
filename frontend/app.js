@@ -366,7 +366,9 @@ class Panel {
       <div class="fund-leg hidden"></div>
       <div class="drag-ok hidden"></div>
       <div class="chart-menu hidden"></div>`;
-    this.el.addEventListener("mousedown", () => setActive(this.idx));
+    // pointerdown, not mousedown: on a touch screen the chart takes the touch and no mousedown follows, so a tap
+    // selected nothing and only a long press (the actions menu) did
+    this.el.addEventListener("pointerdown", () => { if (activeIdx !== this.idx) setActive(this.idx); });
     $(".ttl", this.el).addEventListener("click", (e) => { e.stopPropagation(); setActive(this.idx); openPalette(); });
     this.wireNav();
     this.chart = LightweightCharts.createChart($(".chart", this.el), {
