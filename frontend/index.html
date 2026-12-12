@@ -560,6 +560,19 @@
     </div>
     <p class="ax-lede">Regole che lavorano sulle tue posizioni al posto tuo: spostano lo stop, chiudono a scaglioni, entrano su un evento, inseguono il prezzo. Le imposti dal ticket e dal calendario; qui le vedi tutte e le gestisci.</p>
 
+    <section class="ax-lat">
+      <div class="ax-lat-head"><b>Latenza</b><span class="muted">aggiornata ogni 10 secondi</span></div>
+      <div class="ax-lat-grid">
+        <div class="ax-tile hero"><span class="k">Server LighterDeck → Lighter</span><b id="latWs">—</b><small>andata e ritorno sulla connessione aperta con Lighter</small></div>
+        <div class="ax-tile"><span class="k">Risposta dell'API di Lighter</span><b id="latApi">—</b><small>dal server, mediana delle ultime richieste</small></div>
+        <div class="ax-tile"><span class="k">Il tuo browser → Lighter</span><b id="latYou">—</b><small>misurata adesso da questa pagina</small></div>
+        <div class="ax-tile"><span class="k">Il tuo browser → LighterDeck</span><b id="latDeck">—</b><small>misurata adesso da questa pagina</small></div>
+        <div class="ax-tile"><span class="k">I tuoi ordini market</span><b id="latFill">—</b><small id="latFillNote"></small></div>
+      </div>
+      <p class="ax-why" id="latWhy"></p>
+      <p class="ax-note" id="axNote">Oggi il motore controlla le regole ogni 3 secondi, gli ordini in lavorazione ogni secondo e il rapporto delle coppie ogni 2 secondi: la rete aggiunge solo pochi millisecondi.</p>
+    </section>
+
     <section class="ax-cta" id="axCta"></section>
 
     <div class="ax-h-row"><h2 class="ax-h">Le tue automazioni</h2><span class="muted" id="myAutoCount"></span></div>
@@ -575,19 +588,6 @@
       <div class="ax-card deck-card"><b>SL/TP sul rapporto di una coppia</b><p>Lighter non fa scattare ordini su un rapporto: LighterDeck lo controlla e chiude entrambe le gambe.</p><small>Tabella Coppie, sotto il grafico</small></div>
       <div class="ax-card"><b>Interruttore Auto</b><p>Un solo interruttore accende o spegne tutte le automazioni: spento, nessuna regola invia ordini. Gli stop già su Lighter restano.</p><small>Qui sopra, o Auto in alto</small></div>
     </div>
-
-    <section class="ax-lat">
-      <div class="ax-lat-head"><b>Latenza</b><span class="muted">aggiornata ogni 10 secondi</span></div>
-      <div class="ax-lat-grid">
-        <div class="ax-tile hero"><span class="k">Server LighterDeck → Lighter</span><b id="latWs">—</b><small>andata e ritorno sulla connessione aperta con Lighter</small></div>
-        <div class="ax-tile"><span class="k">Risposta dell'API di Lighter</span><b id="latApi">—</b><small>dal server, mediana delle ultime richieste</small></div>
-        <div class="ax-tile"><span class="k">Il tuo browser → Lighter</span><b id="latYou">—</b><small>misurata adesso da questa pagina</small></div>
-        <div class="ax-tile"><span class="k">Il tuo browser → LighterDeck</span><b id="latDeck">—</b><small>misurata adesso da questa pagina</small></div>
-        <div class="ax-tile"><span class="k">I tuoi ordini market</span><b id="latFill">—</b><small id="latFillNote"></small></div>
-      </div>
-      <p class="ax-why" id="latWhy"></p>
-      <p class="ax-note" id="axNote">Oggi il motore controlla le regole ogni 3 secondi, gli ordini in lavorazione ogni secondo e il rapporto delle coppie ogni 2 secondi: la rete aggiunge solo pochi millisecondi.</p>
-    </section>
 
     <div id="autoOps">
     <h2 class="ax-h">Le tue regole</h2>
