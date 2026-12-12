@@ -2171,10 +2171,13 @@ const BADGE_LIQ = 10;                                     // liquidation within 
 const MARKET_EXCHANGE = { XIAOMI: "XHKG", TENCENT: "XHKG", POPMART: "XHKG", BYD: "XHKG", SMIC: "XHKG", KIOXIA: "XTKS" };
 const US_EXTRA = ["AVGO", "ARM", "QCOM", "NOK", "AAOI"];
 const NO_SESSION = ["SHEIN", "UNITREE", "CXMT", "ZHIPU", "MINIMAX", "STABLECOINX", "WEN", "SPCX", "BOT", "STONK", "TUR30"];
+// listed since, though Lighter's tokenlist still tags them PRE_IPO: ANT on Nasdaq since 19 Nov 2026
+const LISTED = ["ANT"];
 
 function marketSession(m) {
   const cats = m.categories || [];
-  if (NO_SESSION.includes(m.symbol) || cats.some((c) => ["PRE_IPO", "PRE_LAUNCH", "KRW"].includes(c))) return null;
+  const pre = ["PRE_IPO", "PRE_LAUNCH", "KRW"].filter((c) => !(c === "PRE_IPO" && LISTED.includes(m.symbol)));
+  if (NO_SESSION.includes(m.symbol) || cats.some((c) => pre.includes(c))) return null;
   const code = MARKET_EXCHANGE[m.symbol] || ((cats.includes("STOCK") || cats.includes("ETF") || US_EXTRA.includes(m.symbol)) ? "XNYS" : null);
   if (code) return SESSIONS.find((s) => s.code === code);
   // FX and the CME futures behind metals, energy and bonds: Sunday evening to Friday 17:00 New York
