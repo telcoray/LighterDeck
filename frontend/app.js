@@ -4825,8 +4825,9 @@ function openSltpPop(btn) {
   $("#sltpPopError").classList.add("hidden");
   sltpFromPrice();
   pop.classList.remove("hidden");
-  // above the cell, kept inside the window
-  const r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  // above the cell, kept inside the window; centred on what holds both TP and SL (the cell, the chart's tag),
+  // so going from one to the other the window doesn't move sideways
+  const r = (btn.parentElement || btn).getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
   pop.style.left = Math.max(12, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 12)) + "px";
   pop.style.top = Math.max(12, Math.min(r.top - h - 8 < 12 ? r.bottom + 8 : r.top - h - 8, innerHeight - h - 12)) + "px";
 }
