@@ -1620,10 +1620,13 @@ option { background: var(--surface); color: var(--text); }
 .ticket[data-kind="basket"] .tk-protection-bar,
 .ticket.rfq-on .tk-protection-bar { display: none; }
 .tk-protection-bar .checks { margin: 0 0 0 auto; gap: 10px; }
-#tkProtectionToggle { display: inline-flex; align-items: center; gap: 8px; min-height: var(--tk-h); padding: 0 9px;
+.tk-prot-btns { display: flex; gap: 6px; }
+.tk-prot-btn { display: inline-flex; align-items: center; gap: 8px; min-height: var(--tk-h); padding: 0 9px;
   border: 1px solid var(--line-2); border-radius: 6px; color: var(--text-2); }
-#tkProtectionToggle:hover, #tkProtectionToggle[aria-expanded="true"] { background: var(--raised); color: var(--text); }
-#tkProtectionToggle[aria-expanded="true"] .tk-protection-arrow { transform: rotate(180deg); }
+.tk-prot-btn:hover, .tk-prot-btn[aria-expanded="true"] { background: var(--raised); color: var(--text); }
+.tk-prot-btn[aria-expanded="true"] .tk-protection-arrow { transform: rotate(180deg); }
+.tk-prot-sec { display: flex; flex-direction: column; gap: 6px; }
+.ticket .tk-prot-sec > * { margin: 0; }
 .tk-protection-summary { flex-basis: 100%; color: var(--text-2); font: 11px var(--mono); overflow-wrap: anywhere; }
 .tk-protection { display: flex; flex-direction: column; gap: 6px; }
 .ticket .tk-protection > * { margin: 0; }

@@ -3787,26 +3787,31 @@ function wireAdvOrders() {
   });
 }
 
+// SL and TP each fold under their own button; the line under the buttons sums up what is set in the folded ones
+const protOpen = { sl: false, tp: false };
 function renderProtectionSummary(m) {
   const levels = readTpLevels();
   const sl = +$("#tkSl").value, tp = +$("#tkTp").value;
   const parts = [];
-  if (sl > 0) parts.push(`SL ${fp(sl, m)}${$("#tkSlExec").value === "limit" ? " · Limit" : ""}`);
-  if (levels) {
+  if (!protOpen.sl && sl > 0) parts.push(`SL ${fp(sl, m)}${$("#tkSlExec").value === "limit" ? " · Limit" : ""}`);
+  if (!protOpen.sl && $("#tkTrail").checked && !$("#tkReduce").checked) parts.push(t("Trailing SL"));
+  if (protOpen.tp) {
+  } else if (levels) {
     const set = levels.filter((level) => level.price > 0).length;
     parts.push(`TP ${set}/${levels.length}`);
   } else if (tp > 0) {
     parts.push(`TP ${fp(tp, m)}${$("#tkTpExec").value === "limit" ? " · Limit" : ""}`);
   }
-  if ($("#tkTrail").checked && !$("#tkReduce").checked) parts.push(t("Trailing SL"));
   const summary = $("#tkProtectionSummary");
   summary.textContent = parts.join(" · ");
-  summary.classList.toggle("hidden", !parts.length || !$("#tkProtection").classList.contains("hidden"));
+  summary.classList.toggle("hidden", !parts.length);
 }
 
-function toggleTicketProtection() {
-  const open = !$("#tkProtection").classList.toggle("hidden");
-  $("#tkProtectionToggle").setAttribute("aria-expanded", String(open));
+function toggleTicketProtection(k) {
+  protOpen[k] = !protOpen[k];
+  $(`#tk${k === "sl" ? "Sl" : "Tp"}Sec`).classList.toggle("hidden", !protOpen[k]);
+  $(`.tk-prot-btn[data-prot="${k}"]`).setAttribute("aria-expanded", String(protOpen[k]));
+  $("#tkProtection").classList.toggle("hidden", !protOpen.sl && !protOpen.tp);
   renderProtectionSummary(activeMarket());
 }
 
@@ -7158,7 +7163,7 @@ function wire() {
     updateTicketSummary();
   };
   $("#tkMid").onclick = fillMid;
-  $("#tkProtectionToggle").onclick = toggleTicketProtection;
+  $$(".tk-prot-btn").forEach((b) => (b.onclick = () => toggleTicketProtection(b.dataset.prot)));
   // % / $ beside the SL and TP distances: a click picks one (the hidden select keeps the value the code reads)
   const syncUnitSeg = (seg) => {
     const v = $("#" + seg.dataset.unitFor).value;
@@ -7634,7 +7639,7 @@ function mountTrailForm(box, values, onChange) {
 
 function renderTicketTrail() {
   const on = $("#tkTrail").checked && !$("#tkReduce").checked;
-  $("#tkTrail").closest(".checks").classList.toggle("hidden", $("#tkReduce").checked);
+  $$("#tkProtection .trail-check").forEach((c) => c.classList.toggle("hidden", $("#tkReduce").checked)); // trailing and scaled exits: not on reduce-only
   $("#tkTrailBox").classList.toggle("hidden", !on);
   if (on && !$("#tkTrailBox").children.length) {
     mountTrailForm($("#tkTrailBox"), load("trailPrefs", TRAIL_DEFAULT), () => {
