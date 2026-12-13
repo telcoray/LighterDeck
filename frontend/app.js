@@ -6657,13 +6657,16 @@ function renderLatency() {
 // where the automations run, measured: the badge next to the title, and the hero's two trips to Lighter
 const msTxt = (v) => (v < 10 ? v.toFixed(1) : String(Math.round(v)));
 const nearLighter = () => lat.ws !== null && lat.ws < 50; // a deck run far from Lighter makes no "next door" claim
+// the place with its country's flag, drawn (Windows shows a flag emoji as two letters)
+const FLAGS = { jp: '<svg class="flag" viewBox="0 0 30 20" aria-label="Japan" role="img"><rect width="30" height="20" fill="#fff"/><circle cx="15" cy="10" r="6" fill="#bc002d"/></svg>' };
+const placeHtml = (loc) => esc(loc) + (/tokyo|osaka|japan|giappone/i.test(loc) ? FLAGS.jp : "");
 function renderWhere() {
   const where = $("#axWhere");
   where.classList.toggle("hidden", lat.ws === null);
-  if (lat.ws !== null) where.textContent = (lat.loc ? lat.loc + " · " : "") + t("{ms} ms da Lighter", { ms: msTxt(lat.ws) });
-  $("#axHeroTitle").textContent = lat.ws !== null && !nearLighter() ? t("Le tue automazioni girano sul server di LighterDeck.")
-    : lat.loc ? t("Le tue automazioni girano a {loc}, accanto a Lighter.", { loc: lat.loc }) : t("Le tue automazioni girano accanto a Lighter.");
-  $("#axFromDeck").textContent = lat.loc ? `LighterDeck · ${lat.loc}` : "LighterDeck";
+  if (lat.ws !== null) where.innerHTML = (lat.loc ? placeHtml(lat.loc) + " · " : "") + esc(t("{ms} ms da Lighter", { ms: msTxt(lat.ws) }));
+  $("#axHeroTitle").innerHTML = lat.ws !== null && !nearLighter() ? esc(t("Le tue automazioni girano sul server di LighterDeck."))
+    : lat.loc ? esc(t("Le tue automazioni girano a {loc}, accanto a Lighter.")).split("{loc}").join(placeHtml(lat.loc)) : esc(t("Le tue automazioni girano accanto a Lighter."));
+  $("#axFromDeck").innerHTML = lat.loc ? `LighterDeck · ${placeHtml(lat.loc)}` : "LighterDeck";
   $("#axMsDeck").innerHTML = fmtMs(lat.ws);
   $("#axMsYou").innerHTML = fmtMs(lat.you);
   // bars to scale against the longer trip, with a sliver left so the short one still shows
