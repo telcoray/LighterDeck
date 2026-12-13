@@ -3827,7 +3827,7 @@ function syncExitEditor(id, m, ref, qty, write = false) {
   // with the TP handed over to scaled exits only the price row is left (disabled)
   el("Tabs").classList.toggle("hidden", trigger.disabled);
   el("Quick").classList.toggle("hidden", trigger.disabled);
-  el("Options").classList.toggle("hidden", trigger.disabled || el("Exec").value !== "limit");
+  el("Limit").classList.toggle("hidden", el("Exec").value !== "limit"); // the limit price sits on the tabs' row, right of Limit
   for (const b of el("Tabs").querySelectorAll("button")) b.classList.toggle("active", b.dataset.v === el("Exec").value);
   // the quick % is of the margin, leverage included, like the positions' TP / SL window: kept here for the chips and the slider
   const pctOf = 100 * leverage / ref;
