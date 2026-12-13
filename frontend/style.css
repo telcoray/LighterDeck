@@ -125,8 +125,8 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
 /* our own checkbox: the browser's grey box ignores the theme; dark like the fields, the theme's green when on */
 input[type=checkbox] { -webkit-appearance: none; appearance: none; flex: none; display: inline-grid; place-content: center; width: 13px; height: 13px; margin: 0; padding: 0;
-  border: 1px solid var(--line-3); border-radius: 3px; background: var(--bg); cursor: pointer; transition: background .12s, border-color .12s; }
-input[type=checkbox]:hover { border-color: var(--muted); }
+  border: 1px solid color-mix(in srgb, var(--muted) 80%, transparent); border-radius: 3px; background: var(--raised); cursor: pointer; transition: background .12s, border-color .12s; }
+input[type=checkbox]:hover { border-color: var(--text-2); }
 input[type=checkbox]:checked { background: var(--green); border-color: var(--green); }
 input[type=checkbox]:checked::after { content: ""; width: 3px; height: 7px; margin-top: -2px; border: solid var(--bg); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
 input[type=checkbox]:focus-visible { outline: 1px solid var(--line-3); outline-offset: 1px; }
