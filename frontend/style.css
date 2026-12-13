@@ -592,12 +592,16 @@ body.resizing { cursor: row-resize; user-select: none; }
 /* every dropdown opens its list in the theme's colours, like the calendar's market menu
    (a transparent select lets the browser fall back to its own default list colours) */
 .field select { background-color: var(--bg); }
-/* Market / Limit for the ticket's SL and TP: both words shown, the one in use lit */
-.exec-sw { flex: none; display: flex; align-items: center; gap: 5px; margin-left: auto; padding: 0 10px; font-size: 11.5px; }
-.exec-sw button { color: var(--muted); }
-.exec-sw button:hover { color: var(--text-2); }
-.exec-sw button.on { color: var(--text); }
-.exec-sw i { font-style: normal; color: var(--faint); }
+/* the ticket's SL and TP, like the positions' TP / SL window: Market / Limit tabs, quick % chips and a slider over the price */
+/* underlined tabs like the window's, not the ticket's boxed ones (that look is the order's own Market / Limit) */
+.ticket .kindsel.tk-exec { height: auto; margin: 0; padding: 0; gap: 16px; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+.ticket .kindsel.tk-exec > button { flex: none; padding: 2px 0 7px; margin-bottom: -1px; border-bottom: 1px solid transparent; border-radius: 0; font-size: 11.5px; }
+.ticket .kindsel.tk-exec > button.active { background: none; border-bottom-color: var(--text); }
+.tk-quick .chips { margin: 0 0 2px; }
+.tk-quick.tp .chips button.on { border-color: var(--green); color: var(--green); }
+.tk-quick.sl .chips button.on { border-color: var(--red); color: var(--red); }
+.tk-quick.sl .pct-track input[type="range"] { --c: var(--red); }
+.tk-quick .chips button:disabled, .tk-quick input:disabled { opacity: .45; cursor: default; }
 select option, select optgroup { background-color: var(--surface); color: var(--text); }
 .field .unit { flex: none; padding-right: 10px; color: var(--muted); font-size: 11px; }
 .field .unit.link { color: var(--green); }
@@ -1627,6 +1631,7 @@ option { background: var(--surface); color: var(--text); }
 .tk-prot-btn[aria-expanded="true"] .tk-protection-arrow { transform: rotate(180deg); }
 .tk-prot-sec { display: flex; flex-direction: column; gap: 6px; }
 .ticket .tk-prot-sec > * { margin: 0; }
+.ticket .tk-prot-sec:not(.hidden) ~ .tk-prot-sec { margin-top: 10px; } /* SL and TP both open: a gap between them */
 /* Trailing SL under the SL, Scaled exits under the TP: on the left, in line with the fields' labels and at their size */
 .ticket .tk-prot-sec .trail-check { justify-content: flex-start; padding-left: 11px; }
 .ticket .tk-prot-sec .trail-check label { font-size: 11.5px; }

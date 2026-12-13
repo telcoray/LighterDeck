@@ -3823,9 +3823,21 @@ function syncExitEditor(id, m, ref, qty, write = false) {
   const set = levSet(m), leverage = (set && set.leverage) || m.default_leverage;
   const factor = usd ? qty : 100 * leverage / ref;
   const ready = ref > 0 && Number.isFinite(factor) && factor > 0 && !(usd && $("#tkUnit").value === "risk_usd");
-  el("Options").classList.toggle("hidden", trigger.disabled);
-  el("Limit").classList.toggle("hidden", el("Exec").value !== "limit"); // the limit price sits in the execution row, before its menu
-  for (const b of document.querySelectorAll(`.exec-sw[data-for="tk${id}Exec"] button`)) b.classList.toggle("on", b.dataset.v === el("Exec").value);
+  // Market / Limit on top, then the quick % (chips and slider), the price, and the limit price in Limit;
+  // with the TP handed over to scaled exits only the price row is left (disabled)
+  el("Tabs").classList.toggle("hidden", trigger.disabled);
+  el("Quick").classList.toggle("hidden", trigger.disabled);
+  el("Options").classList.toggle("hidden", trigger.disabled || el("Exec").value !== "limit");
+  for (const b of el("Tabs").querySelectorAll("button")) b.classList.toggle("active", b.dataset.v === el("Exec").value);
+  // the quick % is of the margin, leverage included, like the positions' TP / SL window: kept here for the chips and the slider
+  const pctOf = 100 * leverage / ref;
+  exitQuick[id] = ref > 0 && Number.isFinite(pctOf) ? { ref, direction, pctOf, dec: decimals(m) } : null;
+  const qp = exitQuick[id] && +trigger.value > 0 ? (+trigger.value - ref) * direction * pctOf : 0;
+  const slider = el("Pct");
+  slider.disabled = !exitQuick[id];
+  slider.value = Math.max(0, Math.min(100, qp || 0));
+  slider.style.setProperty("--p", slider.value + "%");
+  for (const b of el("Quick").querySelectorAll("[data-qpct]")) { b.disabled = !exitQuick[id]; b.classList.toggle("on", qp > 0 && Math.abs(+b.dataset.qpct - qp) < 0.05); }
   move.disabled = !ready;
   move.title = usd && !ready ? t("Per usare USD, imposta la size in USD, quantità o % capitale")
     : usd ? t("Stima lorda sulla quantità dell’ordine al prezzo di trigger") : t("Perdita o guadagno in % del margine, con la leva ({lev}x)", { lev: +(+leverage).toFixed(1) });
@@ -3862,6 +3874,17 @@ function syncExitEditor(id, m, ref, qty, write = false) {
     const gain = +trigger.value > 0 && value ? (id === "Tp" ? value > 0 : value < 0) : id === "Tp"; // empty: the exit's own colour
     show(ready && +trigger.value > 0 ? value : 0, gain);
   }
+}
+
+// the ticket's SL / TP from a % of the margin (chips, slider): the price, which then holds as if typed
+const exitQuick = { Sl: null, Tp: null };
+function setExitPct(id, pct) {
+  const q = exitQuick[id], trigger = $(`#tk${id}`);
+  if (!q) return;
+  trigger.value = pct > 0 ? +(q.ref + q.direction * pct / q.pctOf).toFixed(q.dec) : "";
+  exitAnchor[id].on = "price";
+  $(`#tk${id}Move`).setCustomValidity("");
+  updateTicketSummary();
 }
 
 // which of an exit's two numbers the trader set: "move" (the distance) or "price"
@@ -7195,8 +7218,10 @@ function wire() {
       updateTicketSummary();
     };
     $(`#tk${id}Exec`).onchange = updateTicketSummary;
-    // Market / Limit: a switch in place of the menu, which stays (hidden) as the value the rest reads
-    document.querySelector(`.exec-sw[data-for="tk${id}Exec"]`).onclick = (e) => {
+    // Market / Limit: tabs in place of the menu, which stays (hidden) as the value the rest reads
+    $(`#tk${id}Quick`).onclick = (e) => { const b = e.target.closest("[data-qpct]"); if (b) setExitPct(id, +b.dataset.qpct); };
+    $(`#tk${id}Pct`).oninput = (e) => setExitPct(id, +e.target.value);
+    $(`#tk${id}Tabs`).onclick = (e) => {
       const b = e.target.closest("[data-v]"), sel = $(`#tk${id}Exec`);
       if (!b || sel.value === b.dataset.v) return;
       sel.value = b.dataset.v;
