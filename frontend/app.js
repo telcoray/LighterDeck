@@ -6755,6 +6755,7 @@ function renderAutoPage() {
   // CTA's buttons; once they run there the page opens on the list, and the pitch shrinks to the badge by the title
   const pitch = !!info.public && !!info.browser_automations && !(Live.on && a.on);
   $("#axPitch").classList.toggle("hidden", !pitch);
+  $("#axHead").classList.toggle("hidden", pitch); // the hero already says where they run
   // the latency stays near the top: folded under the hero, which already shows it; open where there is no hero
   if (renderAutoPage.pitch !== pitch) { renderAutoPage.pitch = pitch; $("#axLat").open = !pitch; }
   $("#axCta").classList.toggle("hidden", pitch);
