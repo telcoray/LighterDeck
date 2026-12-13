@@ -95,7 +95,7 @@
   border: 1px solid #3a2a2a; border-radius: 8px; background: #16110f; color: #e8d6d0; font: 13px/1.5 system-ui, sans-serif; text-align: center; }
 .boot-stuck button { margin-left: 8px; padding: 4px 12px; border: 1px solid #555; border-radius: 5px; background: #222; color: #fff; cursor: pointer; }</style>
 <link rel="icon" href="favicon.svg?v=1" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=561">
+<link rel="stylesheet" href="style.css?v=562">
 </head>
 <body>
 
@@ -556,12 +556,49 @@
   <div class="page auto-page">
     <div class="page-head">
       <h1>Automazioni</h1>
+      <span class="ax-where hidden" id="axWhere"></span>
       <span class="muted" id="autoState"></span>
     </div>
-    <p class="ax-lede">Regole che lavorano sulle tue posizioni al posto tuo: spostano lo stop, chiudono a scaglioni, entrano su un evento, inseguono il prezzo. Le imposti dal ticket e dal calendario; qui le vedi tutte e le gestisci.</p>
 
-    <section class="ax-lat">
-      <div class="ax-lat-head"><b>Latenza</b><span class="muted">aggiornata ogni 10 secondi</span></div>
+    <!-- the pitch, for whoever hasn't got automations on the server yet: where they run and why that beats a VPS -->
+    <div id="axPitch" class="hidden">
+    <section class="ax-hero">
+      <div class="ax-hero-text">
+        <h2 id="axHeroTitle"></h2>
+        <p>Niente VPS da affittare, configurare e tenere accesa: il server c'è già, è a pochi millisecondi da Lighter e lavora anche quando chiudi la pagina.</p>
+        <div class="ax-hero-btns" id="axHeroBtns"></div>
+      </div>
+      <div class="ax-route" id="axRoute">
+        <div class="ax-leg deck"><span class="ax-from" id="axFromDeck">LighterDeck</span><span class="ax-bar"><i id="axBarDeck"></i></span><b id="axMsDeck">—</b></div>
+        <div class="ax-leg you"><span class="ax-from">Tu</span><span class="ax-bar"><i id="axBarYou"></i></span><b id="axMsYou">—</b></div>
+        <div class="ax-x" id="axX"></div>
+        <small>Andata e ritorno verso Lighter, misurata adesso</small>
+      </div>
+    </section>
+
+    <h2 class="ax-h">Una VPS tua o LighterDeck</h2>
+    <div class="ax-vs">
+      <div class="ax-vs-row head"><span></span><span>Una VPS tua a Tokyo</span><span>LighterDeck</span></div>
+      <div class="ax-vs-row"><span>Il server</span><span>Account AWS, un'istanza nella regione di Tokyo, accesso SSH</span><span>C'è già, accanto a Lighter</span></div>
+      <div class="ax-vs-row"><span>Il software</span><span>Un bot da scrivere o installare, aggiornare e riavviare</span><span>Trailing, uscite scalari, Chase, Iceberg e trade su evento, pronti nel ticket</span></div>
+      <div class="ax-vs-row"><span>La chiave API</span><span>Su un disco che proteggi tu</span><span>Una seconda chiave, cifrata, che cancelli quando vuoi</span></div>
+      <div class="ax-vs-row"><span>Manutenzione</span><span>Aggiornamenti, monitoraggio e riavvii a carico tuo</span><span>Ce ne occupiamo noi</span></div>
+      <div class="ax-vs-row"><span>Costo</span><span>Il canone del server, ogni mese</span><span>Nessun server da pagare</span></div>
+      <div class="ax-vs-row"><span>Per partire</span><span>Qualche ora, se sai come si fa</span><span>Una firma con il wallet</span></div>
+    </div>
+
+    <h2 class="ax-h">La tua chiave resta tua</h2>
+    <div class="ax-trust">
+      <div><b>Una chiave solo per le automazioni</b><p>Separata da quella del browser e cifrata sul server. La revochi da Lighter o da qui quando vuoi.</p></div>
+      <div><b>Un interruttore per fermare tutto</b><p>Con Auto spento nessuna regola invia ordini. Gli stop già su Lighter restano.</p></div>
+      <div><b>Parte solo quello che imposti tu</b><p>Il server usa la chiave solo per le regole che crei dal ticket e dal calendario. <a class="link" href="/security" target="_blank" rel="noopener">Come LighterDeck protegge la chiave →</a></p></div>
+    </div>
+    </div>
+
+    <p class="ax-lede" id="axLede">Regole che lavorano sulle tue posizioni al posto tuo: spostano lo stop, chiudono a scaglioni, entrano su un evento, inseguono il prezzo. Le imposti dal ticket e dal calendario; qui le vedi tutte e le gestisci.</p>
+
+    <details class="ax-lat" id="axLat">
+      <summary class="ax-lat-head"><b>Latenza in dettaglio</b><span class="muted">aggiornata ogni 10 secondi</span></summary>
       <div class="ax-lat-grid">
         <div class="ax-tile hero"><span class="k">Server LighterDeck → Lighter</span><b id="latWs">—</b><small>andata e ritorno sulla connessione aperta con Lighter</small></div>
         <div class="ax-tile"><span class="k">Risposta dell'API di Lighter</span><b id="latApi">—</b><small>dal server, mediana delle ultime richieste</small></div>
@@ -569,23 +606,24 @@
         <div class="ax-tile"><span class="k">Il tuo browser → LighterDeck</span><b id="latDeck">—</b><small>misurata adesso da questa pagina</small></div>
         <div class="ax-tile"><span class="k">I tuoi ordini market</span><b id="latFill">—</b><small id="latFillNote"></small></div>
       </div>
-      <p class="ax-why" id="latWhy"></p>
       <p class="ax-note" id="axNote">Oggi il motore controlla le regole ogni 3 secondi, gli ordini in lavorazione ogni secondo e il rapporto delle coppie ogni 2 secondi: la rete aggiunge solo pochi millisecondi.</p>
-    </section>
+    </details>
 
     <section class="ax-cta" id="axCta"></section>
 
+    <div id="axMine">
     <div class="ax-h-row"><h2 class="ax-h">Le tue automazioni</h2><span class="muted" id="myAutoCount"></span></div>
     <div class="ma-list" id="myAuto"></div>
+    </div>
 
     <h2 class="ax-h">Cosa puoi automatizzare</h2>
     <div class="ax-cards">
-      <div class="ax-card"><b>Trailing SL e breakeven</b><p>Lo stop segue il prezzo mentre la posizione guadagna e non torna mai indietro. Distanza in % di PnL, in % di prezzo, in $ o in ATR; può partire dopo un certo guadagno e passare prima a breakeven.</p><small>Ticket → Trailing SL, o il pulsante trailing nella riga della posizione</small></div>
-      <div class="ax-card"><b>Uscite scalari</b><p>Da 2 a 5 take-profit, ognuno con la sua quota della posizione. Dopo il TP1 lo stop può passare a breakeven.</p><small>Ticket → Uscite scalari</small></div>
-      <div class="ax-card"><b>Trade su evento</b><p>Entra all'uscita di un dato macro, oppure sulla rottura del range dei 15 minuti prima, con stop e target. Il range si vede sul grafico.</p><small>Calendario → ⚡ sull'evento</small></div>
-      <div class="ax-card"><b>Chase Limit</b><p>Un ordine limit, solo maker, che segue il miglior prezzo del book finché non viene eseguito, fino al prezzo massimo che scegli.</p><small>Ticket → Avanzate → Chase Limit</small></div>
-      <div class="ax-card"><b>Iceberg</b><p>Mostra nel book solo una fetta dell'ordine alla volta e la rinnova man mano che viene eseguita.</p><small>Ticket → Avanzate → Iceberg</small></div>
-      <div class="ax-card deck-card"><b>SL/TP sul rapporto di una coppia</b><p>Lighter non fa scattare ordini su un rapporto: LighterDeck lo controlla e chiude entrambe le gambe.</p><small>Tabella Coppie, sotto il grafico</small></div>
+      <div class="ax-card"><b>Trailing SL e breakeven</b><em class="ax-runs">Sul server, 24/7</em><p>Lo stop segue il prezzo mentre la posizione guadagna e non torna mai indietro. Distanza in % di PnL, in % di prezzo, in $ o in ATR; può partire dopo un certo guadagno e passare prima a breakeven.</p><small>Ticket → Trailing SL, o il pulsante trailing nella riga della posizione</small></div>
+      <div class="ax-card"><b>Uscite scalari</b><em class="ax-runs">Sul server, 24/7</em><p>Da 2 a 5 take-profit, ognuno con la sua quota della posizione. Dopo il TP1 lo stop può passare a breakeven.</p><small>Ticket → Uscite scalari</small></div>
+      <div class="ax-card"><b>Trade su evento</b><em class="ax-runs">Sul server, 24/7</em><p>Entra all'uscita di un dato macro, oppure sulla rottura del range dei 15 minuti prima, con stop e target. Il range si vede sul grafico.</p><small>Calendario → ⚡ sull'evento</small></div>
+      <div class="ax-card"><b>Chase Limit</b><em class="ax-runs">Sul server, 24/7</em><p>Un ordine limit, solo maker, che segue il miglior prezzo del book finché non viene eseguito, fino al prezzo massimo che scegli.</p><small>Ticket → Avanzate → Chase Limit</small></div>
+      <div class="ax-card"><b>Iceberg</b><em class="ax-runs">Sul server, 24/7</em><p>Mostra nel book solo una fetta dell'ordine alla volta e la rinnova man mano che viene eseguita.</p><small>Ticket → Avanzate → Iceberg</small></div>
+      <div class="ax-card deck-card"><b>SL/TP sul rapporto di una coppia</b><em class="ax-runs">Sul server, 24/7</em><p>Lighter non fa scattare ordini su un rapporto: LighterDeck lo controlla e chiude entrambe le gambe.</p><small>Tabella Coppie, sotto il grafico</small></div>
       <div class="ax-card"><b>Interruttore Auto</b><p>Un solo interruttore accende o spegne tutte le automazioni: spento, nessuna regola invia ordini. Gli stop già su Lighter restano.</p><small>Qui sopra, o Auto in alto</small></div>
     </div>
 
@@ -955,17 +993,17 @@
   })();
 </script>
 <script src="vendor/lightweight-charts-5.2.1.standalone.production.js"></script>
-<script src="sync.js?v=561"></script>
-<script src="i18n.js?v=561"></script>
-<script src="i18n-zh.js?v=561"></script>
-<script src="i18n-ko.js?v=561"></script>
-<script src="formulas.js?v=561"></script>
-<script src="paper.js?v=561"></script>
-<script src="live.js?v=561"></script>
-<script src="indicators.js?v=561"></script>
-<script src="drawings.js?v=561"></script>
-<script src="bubbles.js?v=561"></script>
-<script src="app.js?v=561"></script>
-<script src="picker.js?v=561"></script>
+<script src="sync.js?v=562"></script>
+<script src="i18n.js?v=562"></script>
+<script src="i18n-zh.js?v=562"></script>
+<script src="i18n-ko.js?v=562"></script>
+<script src="formulas.js?v=562"></script>
+<script src="paper.js?v=562"></script>
+<script src="live.js?v=562"></script>
+<script src="indicators.js?v=562"></script>
+<script src="drawings.js?v=562"></script>
+<script src="bubbles.js?v=562"></script>
+<script src="app.js?v=562"></script>
+<script src="picker.js?v=562"></script>
 </body>
 </html>

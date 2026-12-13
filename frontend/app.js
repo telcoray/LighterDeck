@@ -6652,17 +6652,26 @@ function renderLatency() {
   $("#latFillNote").textContent = took.length ? t("dall'invio all'esecuzione, mediana degli ultimi {n}: comprende il ritardo che Lighter dà al tuo tipo di conto", { n: took.length })
     : t("compare dopo il primo ordine market con la chiave in questo browser");
   if (lat.fast) $("#axNote").textContent = t("Il motore reagisce a ogni cambio del miglior prezzo nel book dei mercati con una regola attiva, cioè ogni pochi millisecondi; il conto si rilegge ogni 3 secondi e uno stop si sposta al massimo una volta al secondo.");
-  if (lat.ws === null) { $("#latWhy").textContent = ""; return; } // the first ping comes within 10 seconds
-  const ms = lat.ws < 10 ? lat.ws.toFixed(1) : Math.round(lat.ws);
-  // "why so low" only where it is low: a deck run far from Lighter says how far it is instead
-  let why = lat.ws >= 50 ? t("Il server di questo LighterDeck è a {ms} ms da Lighter: più è vicino ai server di Lighter, prima partono gli ordini automatici.", { ms })
-    : lat.loc
-    ? t("Il server di LighterDeck sta a {loc}, accanto ai server di Lighter. Un ordine automatico parte da lì e arriva a Lighter senza passare dal tuo computer né dalla tua connessione.", { loc: esc(lat.loc) })
-    : t("Il server di LighterDeck sta accanto ai server di Lighter. Un ordine automatico parte da lì e arriva a Lighter senza passare dal tuo computer né dalla tua connessione.");
-  if (lat.ws < 50 && lat.you !== null && lat.ws && lat.you / lat.ws >= 2) {
-    why += "<br>" + t("Dalla tua connessione lo stesso viaggio richiede {you} ms: <b>{x} volte</b> tanto.", { you: Math.round(lat.you), x: Math.round(lat.you / lat.ws) });
-  }
-  $("#latWhy").innerHTML = why;
+  renderWhere();
+}
+// where the automations run, measured: the badge next to the title, and the hero's two trips to Lighter
+const msTxt = (v) => (v < 10 ? v.toFixed(1) : String(Math.round(v)));
+const nearLighter = () => lat.ws !== null && lat.ws < 50; // a deck run far from Lighter makes no "next door" claim
+function renderWhere() {
+  const where = $("#axWhere");
+  where.classList.toggle("hidden", lat.ws === null);
+  if (lat.ws !== null) where.textContent = (lat.loc ? lat.loc + " · " : "") + t("{ms} ms da Lighter", { ms: msTxt(lat.ws) });
+  $("#axHeroTitle").textContent = lat.ws !== null && !nearLighter() ? t("Le tue automazioni girano sul server di LighterDeck.")
+    : lat.loc ? t("Le tue automazioni girano a {loc}, accanto a Lighter.", { loc: lat.loc }) : t("Le tue automazioni girano accanto a Lighter.");
+  $("#axFromDeck").textContent = lat.loc ? `LighterDeck · ${lat.loc}` : "LighterDeck";
+  $("#axMsDeck").innerHTML = fmtMs(lat.ws);
+  $("#axMsYou").innerHTML = fmtMs(lat.you);
+  // bars to scale against the longer trip, with a sliver left so the short one still shows
+  const top = Math.max(lat.ws || 0, lat.you || 0) || 1;
+  $("#axBarDeck").style.width = lat.ws === null ? "0" : Math.max(2, (lat.ws / top) * 100) + "%";
+  $("#axBarYou").style.width = lat.you === null ? "0" : Math.max(2, (lat.you / top) * 100) + "%";
+  const x = lat.ws && lat.you !== null && nearLighter() ? Math.round(lat.you / lat.ws) : 0;
+  $("#axX").innerHTML = x >= 2 ? t("<b>{x}×</b> più vicino a Lighter di te", { x }) : "";
 }
 // the fastest of a few back-to-back requests: the first one also pays for opening the connection
 async function timeFetch(url, n = 4) {
@@ -6686,7 +6695,9 @@ async function loadServerLatency() {
 function renderFooterLatency() {
   const el = $("#sbLat");
   el.classList.toggle("hidden", lat.ws === null);
-  if (lat.ws !== null) el.textContent = t("Server → Lighter {ms} ms", { ms: lat.ws < 10 ? lat.ws.toFixed(1) : Math.round(lat.ws) });
+  if (lat.ws === null) return;
+  const ms = msTxt(lat.ws);
+  el.textContent = lat.loc && nearLighter() ? `${lat.loc} · ` + t("{ms} ms da Lighter", { ms }) : t("Server → Lighter {ms} ms", { ms });
 }
 let latBusy = false;
 async function measureLatency() {
@@ -6737,6 +6748,17 @@ function renderAutoPage() {
     btns = autoBtn() + `<button class="ghost" type="button" data-ax="key">${t("Gestisci la chiave")}</button>`;
   }
   $("#axCta").innerHTML = `<div class="ax-cta-text"><b>${title}</b><p>${text}</p></div>${btns ? `<div class="ax-cta-btns">${btns}</div>` : ""}`;
+  // the pitch for whoever could bring the automations to the server and hasn't yet: it takes the top, with the
+  // CTA's buttons; once they run there the page opens on the list, and the pitch shrinks to the badge by the title
+  const pitch = !!info.public && !!info.browser_automations && !(Live.on && a.on);
+  $("#axPitch").classList.toggle("hidden", !pitch);
+  // the latency stays near the top: folded under the hero, which already shows it; open where there is no hero
+  if (renderAutoPage.pitch !== pitch) { renderAutoPage.pitch = pitch; $("#axLat").open = !pitch; }
+  $("#axCta").classList.toggle("hidden", pitch);
+  $("#axLede").classList.toggle("hidden", pitch);
+  $("#axMine").classList.toggle("hidden", pitch && !myAutomations().length);
+  if (pitch) $("#axHeroBtns").innerHTML = `<button class="primary" type="button" data-ax="key">${Live.on ? t("Attiva le automazioni") : t("Collega una chiave")}</button>`
+    + (!Live.on && !Paper.on ? `<button class="ghost" type="button" data-ax="paper">${t("Provale in paper")}</button>` : "");
   markConfirm();
   renderMyAuto();
   renderLatency();
@@ -6855,6 +6877,10 @@ async function onMyAuto(e) {
 }
 
 function wireAutoPage() {
+  $("#axHeroBtns").addEventListener("click", (e) => {
+    if (e.target.closest('[data-ax="key"]')) openKeyDialog();
+    if (e.target.closest('[data-ax="paper"]')) { setPaper(true); toast(t("Paper trading: prezzi veri, soldi finti")); renderAutoPage(); }
+  });
   $("#axCta").addEventListener("click", (e) => {
     if (e.target.closest('[data-ax="key"]')) openKeyDialog();
     if (e.target.closest('[data-ax="armed"]')) toggleArmed();
