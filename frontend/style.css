@@ -671,6 +671,7 @@ body.dragging-line, body.dragging-line * { cursor: ns-resize !important; user-se
 .ev-form-row button[type="button"] { border: 1px solid var(--line-2); border-radius: 6px; color: var(--text-2); }
 .ev-del { margin-left: 6px; color: var(--muted); font-size: 10px; }
 .econ-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; font-size: 10.5px; }
+.econ-head .seg button { height: 22px; font-size: 10.5px; }
 /* account page */
 .ac-page .page-head .link { white-space: nowrap; text-decoration: none; }
 .ac-kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1px; margin-bottom: 16px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--line); }

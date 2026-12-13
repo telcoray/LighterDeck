@@ -5535,13 +5535,17 @@ function renderSessions() {
   $("#cpSessions").innerHTML = rows.map(row).join("");
 }
 
-// Trade sidebar: the next events that move the selected market; the Calendar page has everything
+// Trade sidebar: the next events that move the selected market, or all of them (high and medium impact);
+// the Calendar page has everything, from the card's title
+let econAll = load("econAll", false);
 function renderEcon() {
-  const m = activeMarket(), sym = m ? m.symbol : null;
-  $("#econMkt").textContent = sym ? t("Prossimi eventi per {sym}", { sym }) : "";
+  const m = activeMarket(), mk = m ? m.symbol : null, sym = econAll ? null : mk;
+  $("#econSym").textContent = mk || "—";
+  $("#econSym").classList.toggle("hidden", !mk);
+  for (const b of document.querySelectorAll("#econScope button")) b.classList.toggle("active", (b.dataset.scope === "all") === !sym);
   const now = Date.now() / 1000;
-  const keep = (e) => sym && eventFor(e, sym) && ["High", "Medium"].includes(impactFor(e, sym));
-  const list = events.filter((e) => e.ts > now - 3 * 3600 && keep(e)).slice(0, 12);
+  const keep = (e) => (!sym || eventFor(e, sym)) && ["High", "Medium"].includes(impactFor(e, sym));
+  const list = events.filter((e) => e.ts > now - 3 * 3600 && keep(e)).slice(0, sym ? 12 : 20);
   renderCalPage();
   let lastDay = "";
   $("#econList").innerHTML = list.map((e) => {
@@ -7291,7 +7295,13 @@ function wire() {
   $("#acPrev").onclick = () => { acc.month = shiftMonth(acc.month, -1); acc.day = null; renderPnlCalendar(); };
   $("#acNext").onclick = () => { acc.month = shiftMonth(acc.month, 1); acc.day = null; renderPnlCalendar(); };
   $("#acCal").onclick = (e) => { const b = e.target.closest("[data-day]"); if (b) showDayFills(b.dataset.day); };
-  $("#econOpen").onclick = () => { cp.scope = "mkt"; cp.market = activeMarket() && activeMarket().symbol; saveCp(); switchView("cal"); };
+  $("#econScope").onclick = (e) => {
+    const b = e.target.closest("[data-scope]");
+    if (!b) return;
+    econAll = b.dataset.scope === "all";
+    store("econAll", econAll);
+    renderEcon();
+  };
   // a country in the market hours: only its events (again: all of them)
   const pickCountry = (e) => {
     const r = e.target.closest("[data-cc]");

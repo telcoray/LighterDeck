@@ -1340,6 +1340,7 @@ const EN = {
   "Provale in paper": "Try them in paper",
   "Mostra posizioni e saldo": "Show positions and balance",
   "Nascondi posizioni e saldo": "Hide positions and balance",
+  "Prossimi eventi": "Next events",
 };
 
 // the text in the current language, or undefined when the dictionaries don't have it
