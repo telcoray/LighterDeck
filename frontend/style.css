@@ -10,7 +10,7 @@
   --chart-grid: #121418;
   --text: #e4e6ea;
   --text-2: #c3c7ce;
-  --muted: #9aa0aa;
+  --muted: #a7adb6;
   --faint: #6b717c;
   --green: #2bd9a4;
   --green-ink: #04140f;
@@ -38,7 +38,7 @@
   --chart-grid: #16120d;
   --text: #f4eee3;
   --text-2: #e6d3ad;
-  --muted: #bda67d;
+  --muted: #c8b38c;
   --faint: #7d6c51;
 }
 /* Fosforo: Grafite's background with phosphor-green text, like a classic terminal.
@@ -47,7 +47,7 @@
   /* one hue (156°, next to the trading green's 162°), only lightness changes */
   --text: #d8f8eb;
   --text-2: #87e8c1;
-  --muted: #4dc796;
+  --muted: #5bd3a2;
   --faint: #34795e;
   --line-3: #294c3e;
 }
@@ -63,7 +63,7 @@
   --chart-grid: #1b1b21;
   --text: #f3f3f3;
   --text-2: #c6c6c7;
-  --muted: #a9abae;
+  --muted: #b4b6b9;
   --faint: #6e7074;
   --green: #26e7a1;
   --green-ink: #05170f;
@@ -86,7 +86,7 @@
   --chart-grid: #121212;
   --text: #f4f4f4;
   --text-2: #ffa028;
-  --muted: #e08a1f;
+  --muted: #e8962e;
   --faint: #8c5a1e;
   --green: #3ddc4a;
   --green-ink: #031405;
@@ -110,7 +110,7 @@
   --chart-grid: #0f141b;
   --text: #ebf2fb;
   --text-2: #bcd3ef;
-  --muted: #8eabd0;
+  --muted: #9cb7d9;
   --faint: #586f8d;
 }
 * { box-sizing: border-box; }
