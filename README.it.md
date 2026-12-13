@@ -24,7 +24,16 @@ Terminale di trading per i perpetual di Lighter (lighter.xyz), su Lighter Core e
 
 ## Funzioni
 
-[Wiki del pannello ordini](docs/order-ticket.it.md) · Inventario e decisioni aperte per il ticket definitivo.
+- **Ordini avanzati**: TWAP, scale, Chase Limit, Iceberg, basket e ordini condizionati, eseguiti da un motore in Go accanto a Lighter
+- **SL / TP nativi**: inviati con l'entrata, come prezzo o come distanza in % o $, con trailing stop e uscite scalari
+- **Fino a quattro grafici**: ordini e alert da trascinare sul grafico, i tuoi eseguiti, entrata e liquidazione
+- **Un calendario eventi per ogni mercato**: dati macro, report energetici, trimestrali, scadenze delle opzioni e orari delle borse, e trade sulle uscite dei dati
+- **Pair trading**: grafici dello spread con bande di z-score, entrambe le gambe in un clic
+- **Paper trading**: la stessa schermata con soldi simulati sui prezzi veri, senza account
+- **La chiave resta tua**: gli ordini sono firmati nel tuo browser e vanno dritti a Lighter
+
+<details>
+<summary><b>Tutte le funzioni</b></summary>
 
 | Area | Cosa c'è |
 | --- | --- |
@@ -44,6 +53,8 @@ Terminale di trading per i perpetual di Lighter (lighter.xyz), su Lighter Core e
 | Storico | Trade raggruppati per ordine o come singoli fill, PnL realizzato calcolato da ogni fill |
 | Link | Ogni pagina ha il suo indirizzo (`/trade/WTI`, `/calendar`, `/markets`, `/account`…): condividi un mercato (l'anteprima del link mostra grafico, prezzo e variazione 24h di quel mercato), salva una pagina tra i preferiti, usa il tasto indietro del browser |
 | Aspetto | Sei temi, italiano, inglese, cinese e coreano, layout che funziona in finestre strette e sul telefono |
+
+</details>
 
 ```
 frontend/   pagina web (HTML/CSS/JS, TradingView Lightweight Charts)
@@ -194,6 +205,10 @@ misurata verso Lighter.
 
 Il calendario gratuito (Forex Factory) ha orari, impatto, previsto e precedente, ma **non il dato effettivo**.
 Le regole quindi reagiscono all'orario e al movimento del prezzo, non al numero pubblicato.
+
+## Note di progetto
+
+[Wiki del pannello ordini](docs/order-ticket.it.md): inventario e decisioni aperte per il ticket definitivo.
 
 ## Crediti
 

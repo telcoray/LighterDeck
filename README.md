@@ -24,7 +24,16 @@ A trading terminal for the perpetual futures on [Lighter](https://lighter.xyz), 
 
 ## Features
 
-[Order ticket design notes (Italian)](docs/order-ticket.it.md) · Inventory and open decisions for the final ticket.
+- **Advanced orders**: TWAP, scale, Chase Limit, Iceberg, basket and conditional orders, worked by an order engine in Go next to Lighter
+- **Native SL / TP**: sent with the entry, as a price or a distance in % or $, with trailing stops and scaled exits
+- **Up to four charts**: orders and alerts you drag on the chart, your fills, entry and liquidation
+- **An event calendar for each market**: macro data, energy reports, earnings, option expiries and exchange hours, and trades on the releases
+- **Pair trading**: spread charts with z-score bands, both legs in one click
+- **Paper trading**: the same screen with simulated money on live prices, no account needed
+- **Your key stays with you**: orders are signed in your browser and go straight to Lighter
+
+<details>
+<summary><b>All features</b></summary>
 
 | Area | What's there |
 | --- | --- |
@@ -44,6 +53,8 @@ A trading terminal for the perpetual futures on [Lighter](https://lighter.xyz), 
 | History | Trades grouped by order or as single fills, realized PnL worked out from each fill |
 | Links | Every page has its own address (`/trade/WTI`, `/calendar`, `/markets`, `/account`…): share a market (its link preview shows that market's chart, price and 24h change), bookmark a page, use the browser's back button |
 | Look | Six themes, English, Italian, Chinese and Korean, layout that works in narrow windows and on phones |
+
+</details>
 
 ```
 frontend/   web page (HTML/CSS/JS, TradingView Lightweight Charts)
@@ -193,6 +204,10 @@ its measured latency to Lighter.
 
 The free calendar (Forex Factory) has times, impact, forecast and previous values, but **not the actual figure**.
 Rules therefore react to the release time and to price movement, not to the published number.
+
+## Design notes
+
+[Order ticket design notes (Italian)](docs/order-ticket.it.md): inventory and open decisions for the final ticket.
 
 ## Credits
 
