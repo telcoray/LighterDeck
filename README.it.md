@@ -1,10 +1,24 @@
 <p align="center"><img src="docs/logo.svg" alt="LighterDeck" width="420"></p>
 
+<p align="center">
+  <a href="https://lighterdeck.xyz"><img src="https://img.shields.io/badge/provalo-lighterdeck.xyz-2bd9a4?style=flat-square&labelColor=0f141b" alt="provalo: lighterdeck.xyz"></a>
+  <a href="https://github.com/telcoray/LighterDeck/releases/latest"><img src="https://img.shields.io/github/v/release/telcoray/LighterDeck?style=flat-square&labelColor=0f141b&color=3c6296&label=release" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/telcoray/LighterDeck?style=flat-square&labelColor=0f141b&color=3c6296" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/engine-Go-00add8?style=flat-square&labelColor=0f141b" alt="Order engine in Go">
+  <img src="https://img.shields.io/badge/lingue-EN%20%C2%B7%20IT%20%C2%B7%20%E4%B8%AD%E6%96%87%20%C2%B7%20%ED%95%9C%EA%B5%AD%EC%96%B4-8eabd0?style=flat-square&labelColor=0f141b" alt="English, Italiano, 中文, 한국어">
+</p>
+
 # LighterDeck
 
 Terminale di trading per i perpetual di Lighter (lighter.xyz), su Lighter Core e Lighter Robinhood, con automazioni lato server.
 
 **Provalo su [lighterdeck.xyz](https://lighterdeck.xyz)**: grafici, calendario per mercato, funding e paper trading sui prezzi veri di Lighter, senza account. Per il trading reale collega lì un'API key di Lighter (resta nel tuo browser, che firma gli ordini) o avvia una tua copia (sotto).
+
+<p align="center"><a href="https://lighterdeck.xyz"><img src="docs/screenshots/trade.png" alt="La schermata Trade: quattro grafici e il ticket con SL e TP" width="100%"></a></p>
+<p align="center">
+  <img src="docs/screenshots/calendar.png" alt="Il calendario degli eventi che muovono ogni mercato" width="49%">
+  <img src="docs/screenshots/markets.png" alt="Tutti i mercati con prezzo, volume, open interest e funding" width="49%">
+</p>
 
 [Read in English](README.md)
 
@@ -36,7 +50,7 @@ frontend/   pagina web (HTML/CSS/JS, TradingView Lightweight Charts)
 backend/    FastAPI: dati Lighter, calendario, rischio, firma ordini (SDK ufficiale)
 engine/     il motore degli ordini in Go: tutte le automazioni, vicino a Lighter
 deploy/     servizi systemd, sito nginx per l'istanza pubblica, esempio di configurazione
-tools/      immagine di anteprima dei link (og.png), sessioni delle borse per le aperture (exchange_hours.json)
+tools/      immagine di anteprima dei link (og.png), anteprima social del repository (docs/social-preview.png), sessioni delle borse per le aperture (exchange_hours.json)
 ```
 
 ## In locale (sola lettura)

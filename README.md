@@ -1,10 +1,24 @@
 <p align="center"><img src="docs/logo.svg" alt="LighterDeck" width="420"></p>
 
+<p align="center">
+  <a href="https://lighterdeck.xyz"><img src="https://img.shields.io/badge/try_it-lighterdeck.xyz-2bd9a4?style=flat-square&labelColor=0f141b" alt="try it: lighterdeck.xyz"></a>
+  <a href="https://github.com/telcoray/LighterDeck/releases/latest"><img src="https://img.shields.io/github/v/release/telcoray/LighterDeck?style=flat-square&labelColor=0f141b&color=3c6296&label=release" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/telcoray/LighterDeck?style=flat-square&labelColor=0f141b&color=3c6296" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/engine-Go-00add8?style=flat-square&labelColor=0f141b" alt="Order engine in Go">
+  <img src="https://img.shields.io/badge/languages-EN%20%C2%B7%20IT%20%C2%B7%20%E4%B8%AD%E6%96%87%20%C2%B7%20%ED%95%9C%EA%B5%AD%EC%96%B4-8eabd0?style=flat-square&labelColor=0f141b" alt="English, Italiano, 中文, 한국어">
+</p>
+
 # LighterDeck
 
 A trading terminal for the perpetual futures on [Lighter](https://lighter.xyz), Lighter Core and Lighter Robinhood, with server-side automations.
 
 **Try it at [lighterdeck.xyz](https://lighterdeck.xyz)**: charts, the calendar per market, funding and paper trading on Lighter's live prices, no account needed. To trade for real, connect a Lighter API key there (it stays in your browser, which signs the orders) or run your own copy (below).
+
+<p align="center"><a href="https://lighterdeck.xyz"><img src="docs/screenshots/trade.png" alt="The Trade screen: four charts and the order ticket with its SL and TP" width="100%"></a></p>
+<p align="center">
+  <img src="docs/screenshots/calendar.png" alt="The calendar of the events that move each market" width="49%">
+  <img src="docs/screenshots/markets.png" alt="Every market with price, volume, open interest and funding" width="49%">
+</p>
 
 [Leggi in italiano](README.it.md) · The interface is available in English, Italian, Chinese (Simplified) and Korean (language menu in the top bar).
 
@@ -36,7 +50,7 @@ frontend/   web page (HTML/CSS/JS, TradingView Lightweight Charts)
 backend/    FastAPI: Lighter data, calendar, risk checks, order signing (official SDK)
 engine/     the order engine in Go: every automation, next to Lighter
 deploy/     systemd services, nginx site for the public instance, example configuration
-tools/      link preview card (og.png), exchange sessions for the market hours (exchange_hours.json)
+tools/      link preview card (og.png), the repository's social preview (docs/social-preview.png), exchange sessions for the market hours (exchange_hours.json)
 ```
 
 ## Run it locally
