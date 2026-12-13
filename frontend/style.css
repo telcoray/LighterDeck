@@ -1873,6 +1873,22 @@ svg.flag { display: inline-block; width: 1.2em; height: .8em; margin: 0 .05em 0 
 .ax-trust b { color: var(--text); font-weight: 500; font-size: 12.5px; }
 .ax-trust p { margin: 6px 0 0; color: var(--text-2); font-size: 11.5px; line-height: 1.5; }
 .ax-trust a { display: inline-block; margin-top: 4px; }
+/* a wide screen: the comparison and the trust points side by side, tighter spacing, the catalog on one row,
+   so the whole pitch fits a laptop-sized window without scrolling */
+@media (min-width: 1100px) {
+  .ax-pitch-cols { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(260px, 1fr); gap: 16px; align-items: start; margin-bottom: 18px; }
+  .ax-pitch-cols .ax-vs, .ax-pitch-cols .ax-trust { margin-bottom: 0; }
+  .ax-pitch-cols .ax-trust { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .ax-pitch-cols .ax-trust > div { padding: 10px 14px; }
+  .ax-pitch-cols .ax-trust p { margin-top: 3px; }
+  .ax-vs-row > span { padding: 8px 14px; }
+  .ax-hero { margin-bottom: 18px; padding: 18px 22px; }
+  .ax-hero h2 { font-size: 20px; }
+  .ax-hero p { margin-top: 8px; }
+  .ax-hero-btns { margin-top: 12px; }
+  #view-auto .ax-lat { margin-bottom: 18px; padding: 10px 16px; }
+  #view-auto .ax-cards { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+}
 @media (max-width: 860px) {
   .ax-hero { grid-template-columns: minmax(0, 1fr); padding: 18px; gap: 20px; }
   .ax-hero h2 { font-size: 19px; }
