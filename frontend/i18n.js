@@ -1341,7 +1341,6 @@ const EN = {
   "Mostra posizioni e saldo": "Show positions and balance",
   "Nascondi posizioni e saldo": "Hide positions and balance",
   "Prossimi eventi": "Next events",
-  "Size?": "Size?",
 };
 
 // the text in the current language, or undefined when the dictionaries don't have it
@@ -1391,6 +1390,3 @@ function setLang(id) {
   translateDom();
   onLangChange();
 }
-
-Object.assign(DICTS.zh, { "Size?": "数量?" });
-Object.assign(DICTS.ko, { "Size?": "수량?" });

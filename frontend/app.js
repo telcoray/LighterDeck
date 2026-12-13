@@ -3839,7 +3839,6 @@ function syncExitEditor(id, m, ref, qty, write = false) {
   slider.style.setProperty("--p", slider.value + "%");
   for (const b of el("Quick").querySelectorAll("[data-qpct]")) { b.disabled = !exitQuick[id]; b.classList.toggle("on", qp > 0 && Math.abs(+b.dataset.qpct - qp) < 0.05); }
   move.disabled = !ready;
-  move.placeholder = usd && !ready ? t("Size?") : "—"; // $ needs the order's quantity: say so instead of a bare dash
   move.title = usd && !ready ? t("Per usare USD, imposta la size in USD, quantità o % capitale")
     : usd ? t("Stima lorda sulla quantità dell’ordine al prezzo di trigger") : t("Perdita o guadagno in % del margine, con la leva ({lev}x)", { lev: +(+leverage).toFixed(1) });
   // the distance is shown signed (− a loss, + a gain); typed, its sign is ignored: an SL's distance goes the losing way, a TP's the winning way
