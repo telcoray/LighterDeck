@@ -4877,9 +4877,12 @@ function sltpShow(pct) {
   const out = $("#sltpUsd");
   out.textContent = price > 0 ? `${usd >= 0 ? "+" : "−"}${fusd(Math.abs(usd))}` : fusd(0); // no price yet: $0.00, muted
   out.className = "sltp-usd " + (!(price > 0) ? "zero" : usd >= 0 ? "up" : "down");
+  // one that would trigger at once can't be saved: Save is off and the slider dims, no warning needed
+  sltpPop.now = now;
+  $("#sltpPopSave").disabled = now;
+  $(".sltp-pop .pct-track").classList.toggle("blocked", now);
   $("#sltpInfo").innerHTML = !(price > 0) ? ""
-    : (now ? `<div class="warn">${t("Si attiverebbe subito: il prezzo è già oltre.")}</div>` : "")
-      + (pastLiq ? `<div class="warn">${t("Oltre la liquidazione ({price}): la posizione verrebbe liquidata prima.", { price: fp(p.liq, m) })}</div>` : "");
+    : (pastLiq ? `<div class="warn">${t("Oltre la liquidazione ({price}): la posizione verrebbe liquidata prima.", { price: fp(p.liq, m) })}</div>` : "");
   // the result line and its warnings make it taller: still inside the window
   const pop = $("#sltpPop"), over = pop.getBoundingClientRect().bottom - (innerHeight - 12);
   if (over > 0 && !pop.classList.contains("hidden")) pop.style.top = Math.max(12, parseFloat(pop.style.top) - over) + "px";
@@ -4890,6 +4893,7 @@ async function saveSltp(remove) {
   const k = sltpPop.k, cur = positionStops(p)[k], price = remove ? 0 : +$("#sltpPrice").value;
   const lim = sltpPop.exec === "limit", limit = lim ? +$("#sltpLimit").value || price : null;
   const curLim = cur && /limit/i.test(cur.type);
+  if (!remove && sltpPop.now) return; // it would trigger at once (Enter too)
   if (!price && !cur) return closeSltpPop();
   if (cur && price && price === cur.trigger_price && lim === curLim && (!lim || limit === cur.price)) return closeSltpPop(); // nothing changed
   const mid = p.market_id;
@@ -4911,7 +4915,7 @@ async function saveSltp(remove) {
         toast(t("Lighter non ha annullato il vecchio {kind} a {price}: annullalo da Ordini aperti.", { kind: k.toUpperCase(), price: fp(cur.trigger_price, byId[mid]) }), true);
     }, 5000);
   } catch (err) { $("#sltpPopError").textContent = err.message; $("#sltpPopError").classList.remove("hidden"); }
-  $("#sltpPopSave").disabled = false;
+  $("#sltpPopSave").disabled = !!sltpPop.now;
 }
 function wireSltpPop() {
   $("#sltpChips").onclick = (e) => { const b = e.target.closest("[data-sltppct]"); if (b) sltpSetPct(+b.dataset.sltppct); };
