@@ -4806,11 +4806,6 @@ function sltpMath(p) {
     pct: (price) => ((price / p.entry - 1) * lev * 100) / dir,
   };
 }
-// the position's breakeven, at the market's price step
-function sltpBe(p) {
-  const m = p && byId[p.market_id], be = m && breakEven(p, m);
-  return be ? +be.toFixed(decimals(m)) : null;
-}
 function openSltpPop(btn) {
   const [mid, k] = btn.dataset.psl.split(":");
   sltpPop.mid = +mid; sltpPop.k = k;
@@ -4820,10 +4815,8 @@ function openSltpPop(btn) {
   const pop = $("#sltpPop");
   pop.classList.toggle("sl", k === "sl");
   $("#sltpPopTitle").textContent = `${k === "tp" ? "Take profit" : "Stop loss"} · ${m.symbol}`;
-  // a TP: +25…+100%; a SL: breakeven (entry, fees and funding) and −25…−75%
-  $("#sltpChips").innerHTML = (k === "tp" ? [25, 50, 75, 100] : ["be", 25, 50, 75]).map((x) => x === "be"
-    ? `<button type="button" data-sltppct="be" title="${t("Pareggio: il prezzo d'ingresso più commissioni e funding")}">BE</button>`
-    : `<button type="button" data-sltppct="${x}">${k === "tp" ? "+" : "−"}${x}%</button>`).join("");
+  // a TP: +25…+100% of the margin; a SL: −25…−90% (at −100% the position is about at its liquidation)
+  $("#sltpChips").innerHTML = (k === "tp" ? [25, 50, 75, 100] : [25, 50, 75, 90]).map((x) => `<button type="button" data-sltppct="${x}">${k === "tp" ? "+" : "−"}${x}%</button>`).join("");
   $("#sltpPrice").value = cur ? cur.trigger_price : "";
   // an existing order keeps its own execution, its limit price too
   sltpPop.exec = cur ? (/limit/i.test(cur.type) ? "limit" : "market") : sltpExecPref[k] || "market";
@@ -4877,8 +4870,7 @@ function sltpShow(pct) {
   const sl = $("#sltpPct");
   sl.value = Math.max(0, Math.min(100, pct || 0));
   sl.style.setProperty("--p", sl.value + "%");
-  const be = sltpBe(p);
-  $$("#sltpChips button").forEach((b) => b.classList.toggle("on", price > 0 && (b.dataset.sltppct === "be" ? price === be : Math.abs(+b.dataset.sltppct - pct) < 0.05)));
+  $$("#sltpChips button").forEach((b) => b.classList.toggle("on", price > 0 && Math.abs(+b.dataset.sltppct - pct) < 0.05));
   const mark = prices[p.market_id] ? prices[p.market_id].mark : p.entry, long = p.size > 0;
   // a TP on the wrong side of the price, or a SL the price has already passed, would trigger at once
   const now = price > 0 && (k === "tp" ? (long ? price <= mark : price >= mark) : (long ? price >= mark : price <= mark));
@@ -4929,15 +4921,7 @@ async function saveSltp(remove) {
   $("#sltpPopSave").disabled = !!sltpPop.now;
 }
 function wireSltpPop() {
-  $("#sltpChips").onclick = (e) => {
-    const b = e.target.closest("[data-sltppct]");
-    if (!b) return;
-    if (b.dataset.sltppct !== "be") return sltpSetPct(+b.dataset.sltppct);
-    const be = sltpBe(sltpPos());
-    if (!be) return;
-    $("#sltpPrice").value = be;
-    sltpFromPrice();
-  };
+  $("#sltpChips").onclick = (e) => { const b = e.target.closest("[data-sltppct]"); if (b) sltpSetPct(+b.dataset.sltppct); };
   $("#sltpPct").oninput = (e) => sltpSetPct(+e.target.value);
   $("#sltpPctIn").oninput = (e) => sltpSetPct(+e.target.value, true);
   $("#sltpPrice").oninput = sltpFromPrice;
