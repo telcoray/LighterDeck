@@ -3842,9 +3842,9 @@ function syncExitEditor(id, m, ref, qty, write = false) {
   move.title = usd && !ready ? t("Per usare USD, imposta la size in USD, quantità o % capitale")
     : usd ? t("Stima lorda sulla quantità dell’ordine al prezzo di trigger") : t("Perdita o guadagno in % del margine, con la leva ({lev}x)", { lev: +(+leverage).toFixed(1) });
   // the distance is shown signed (− a loss, + a gain); typed, its sign is ignored: an SL's distance goes the losing way, a TP's the winning way
-  const typed = +move.value.replace(/[+−-]/g, "").replace(",", ".").trim();
+  const typed = +move.value.replace(/[+−\-%$\s]/g, "").replace(",", "."); // its sign and its unit (% or $) are only shown
   const show = (value, gain) => { // value: the distance's size; red or green, also while it is being typed
-    if (value !== undefined) move.value = value ? `${gain ? "+" : "−"}${Math.abs(value).toLocaleString(undefined, { maximumFractionDigits: 2, useGrouping: false })}` : "";
+    if (value !== undefined) move.value = value ? `${gain ? "+" : "−"}${usd ? "$" : ""}${Math.abs(value).toLocaleString(undefined, { maximumFractionDigits: 2, useGrouping: false })}${usd ? "" : "%"}` : "";
     move.classList.toggle("up", gain);
     move.classList.toggle("down", !gain);
   };
@@ -3855,7 +3855,7 @@ function syncExitEditor(id, m, ref, qty, write = false) {
   if ((write || anchor.on === "move") && ready) {
     if (write) anchor.on = "move";
     show(undefined, id === "Tp");
-    if (!move.value.trim()) { trigger.value = ""; anchor.price = ""; }
+    if (!move.value.replace(/[+−\-%$\s]/g, "")) { trigger.value = ""; anchor.price = ""; }
     else {
       const price = +(ref + direction * typed / factor).toFixed(decimals(m));
       if (!(typed > 0 && price > 0 && (price - ref) * direction > 0)) {
