@@ -95,7 +95,7 @@
   border: 1px solid #3a2a2a; border-radius: 8px; background: #16110f; color: #e8d6d0; font: 13px/1.5 system-ui, sans-serif; text-align: center; }
 .boot-stuck button { margin-left: 8px; padding: 4px 12px; border: 1px solid #555; border-radius: 5px; background: #222; color: #fff; cursor: pointer; }</style>
 <link rel="icon" href="favicon.svg?v=1" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=577">
+<link rel="stylesheet" href="style.css?v=578">
 </head>
 <body>
 
@@ -401,11 +401,11 @@
           <div class="sltp-rows">
             <div class="field"><label for="tkSl">Stop-loss</label><input id="tkSl" autocomplete="off" type="number" step="any" placeholder="—"><input id="tkSlMove" class="sltp-move down" type="text" inputmode="decimal" autocomplete="off" placeholder="—" aria-label="Perdita"><select id="tkSlUnit" class="hidden" aria-hidden="true" tabindex="-1"><option value="pct">%</option><option value="usd">$</option></select><span class="unit-seg" data-unit-for="tkSlUnit" role="radiogroup" aria-label="Unità del risultato"><button type="button" data-u="pct" role="radio">%</button><button type="button" data-u="usd" role="radio">$</button></span><span class="sltp-out" id="tkSlOut"></span></div>
             <div class="tk-exit-options" id="tkSlOptions">
-              <div class="field"><label for="tkSlExec">Esecuzione SL</label><input id="tkSlLimit" class="hidden" type="number" min="0" step="any" placeholder="Prezzo" aria-label="Prezzo limite SL"><select id="tkSlExec"><option value="market">Market</option><option value="limit">Limit</option></select></div>
+              <div class="field"><label for="tkSlExec">Esecuzione SL</label><input id="tkSlLimit" class="hidden" type="number" min="0" step="any" placeholder="Prezzo" aria-label="Prezzo limite SL"><select id="tkSlExec" class="hidden" tabindex="-1" aria-hidden="true"><option value="market">Market</option><option value="limit">Limit</option></select><span class="exec-sw" data-for="tkSlExec"><button type="button" data-v="market" class="on">Market</button><i>/</i><button type="button" data-v="limit">Limit</button></span></div>
             </div>
             <div class="field" id="tkTpField"><label for="tkTp">Take-profit</label><input id="tkTp" autocomplete="off" type="number" step="any" placeholder="—"><input id="tkTpMove" class="sltp-move up" type="text" inputmode="decimal" autocomplete="off" placeholder="—" aria-label="Guadagno"><select id="tkTpUnit" class="hidden" aria-hidden="true" tabindex="-1"><option value="pct">%</option><option value="usd">$</option></select><span class="unit-seg" data-unit-for="tkTpUnit" role="radiogroup" aria-label="Unità del risultato"><button type="button" data-u="pct" role="radio">%</button><button type="button" data-u="usd" role="radio">$</button></span><span class="sltp-out" id="tkTpOut"></span></div>
             <div class="tk-exit-options" id="tkTpOptions">
-              <div class="field"><label for="tkTpExec">Esecuzione TP</label><input id="tkTpLimit" class="hidden" type="number" min="0" step="any" placeholder="Prezzo" aria-label="Prezzo limite TP"><select id="tkTpExec"><option value="market">Market</option><option value="limit">Limit</option></select></div>
+              <div class="field"><label for="tkTpExec">Esecuzione TP</label><input id="tkTpLimit" class="hidden" type="number" min="0" step="any" placeholder="Prezzo" aria-label="Prezzo limite TP"><select id="tkTpExec" class="hidden" tabindex="-1" aria-hidden="true"><option value="market">Market</option><option value="limit">Limit</option></select><span class="exec-sw" data-for="tkTpExec"><button type="button" data-v="market" class="on">Market</button><i>/</i><button type="button" data-v="limit">Limit</button></span></div>
             </div>
           </div>
           <div class="checks trail-check solo-only basic-only">
@@ -998,17 +998,17 @@
   })();
 </script>
 <script src="vendor/lightweight-charts-5.2.1.standalone.production.js"></script>
-<script src="sync.js?v=577"></script>
-<script src="i18n.js?v=577"></script>
-<script src="i18n-zh.js?v=577"></script>
-<script src="i18n-ko.js?v=577"></script>
-<script src="formulas.js?v=577"></script>
-<script src="paper.js?v=577"></script>
-<script src="live.js?v=577"></script>
-<script src="indicators.js?v=577"></script>
-<script src="drawings.js?v=577"></script>
-<script src="bubbles.js?v=577"></script>
-<script src="app.js?v=577"></script>
-<script src="picker.js?v=577"></script>
+<script src="sync.js?v=578"></script>
+<script src="i18n.js?v=578"></script>
+<script src="i18n-zh.js?v=578"></script>
+<script src="i18n-ko.js?v=578"></script>
+<script src="formulas.js?v=578"></script>
+<script src="paper.js?v=578"></script>
+<script src="live.js?v=578"></script>
+<script src="indicators.js?v=578"></script>
+<script src="drawings.js?v=578"></script>
+<script src="bubbles.js?v=578"></script>
+<script src="app.js?v=578"></script>
+<script src="picker.js?v=578"></script>
 </body>
 </html>

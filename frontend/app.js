@@ -3820,6 +3820,7 @@ function syncExitEditor(id, m, ref, qty, write = false) {
   const ready = ref > 0 && Number.isFinite(factor) && factor > 0 && !(usd && $("#tkUnit").value === "risk_usd");
   el("Options").classList.toggle("hidden", trigger.disabled);
   el("Limit").classList.toggle("hidden", el("Exec").value !== "limit"); // the limit price sits in the execution row, before its menu
+  for (const b of document.querySelectorAll(`.exec-sw[data-for="tk${id}Exec"] button`)) b.classList.toggle("on", b.dataset.v === el("Exec").value);
   move.disabled = !ready;
   move.title = usd && !ready ? t("Per usare USD, imposta la size in USD, quantità o % capitale")
     : usd ? t("Stima lorda sulla quantità dell’ordine al prezzo di trigger") : t("Perdita o guadagno in % del margine, con la leva ({lev}x)", { lev: +(+leverage).toFixed(1) });
@@ -7188,6 +7189,14 @@ function wire() {
       updateTicketSummary();
     };
     $(`#tk${id}Exec`).onchange = updateTicketSummary;
+    // Market / Limit: a switch in place of the menu, which stays (hidden) as the value the rest reads
+    document.querySelector(`.exec-sw[data-for="tk${id}Exec"]`).onclick = (e) => {
+      const b = e.target.closest("[data-v]"), sel = $(`#tk${id}Exec`);
+      if (!b || sel.value === b.dataset.v) return;
+      sel.value = b.dataset.v;
+      sel.dispatchEvent(new Event("change"));
+      if (b.dataset.v === "limit") $(`#tk${id}Limit`).focus();
+    };
     $(`#tk${id}Limit`).oninput = updateTicketSummary;
     $(`#tk${id}`).oninput = () => {
       move.setCustomValidity("");

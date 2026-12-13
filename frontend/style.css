@@ -592,6 +592,12 @@ body.resizing { cursor: row-resize; user-select: none; }
 /* every dropdown opens its list in the theme's colours, like the calendar's market menu
    (a transparent select lets the browser fall back to its own default list colours) */
 .field select { background-color: var(--bg); }
+/* Market / Limit for the ticket's SL and TP: both words shown, the one in use lit */
+.exec-sw { flex: none; display: flex; align-items: center; gap: 5px; margin-left: auto; padding: 0 10px; font-size: 11.5px; }
+.exec-sw button { color: var(--muted); }
+.exec-sw button:hover { color: var(--text-2); }
+.exec-sw button.on { color: var(--text); }
+.exec-sw i { font-style: normal; color: var(--faint); }
 select option, select optgroup { background-color: var(--surface); color: var(--text); }
 .field .unit { flex: none; padding-right: 10px; color: var(--muted); font-size: 11px; }
 .field .unit.link { color: var(--green); }
