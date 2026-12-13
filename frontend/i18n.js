@@ -1341,6 +1341,7 @@ const EN = {
   "Mostra posizioni e saldo": "Show positions and balance",
   "Nascondi posizioni e saldo": "Hide positions and balance",
   "Prossimi eventi": "Next events",
+  "Pareggio: il prezzo d'ingresso più commissioni e funding": "Break-even: the entry price plus fees and funding",
 };
 
 // the text in the current language, or undefined when the dictionaries don't have it
