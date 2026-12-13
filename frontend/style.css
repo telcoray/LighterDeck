@@ -1996,10 +1996,10 @@ svg.flag { display: inline-block; width: 1.2em; height: .8em; margin: 0 .05em 0 
 
 /* positions hidden with the eye in the top bar: in the ticket and on the account card the values that speak of them are
    covered by dots, in their own place, so nothing on the page moves */
-body.pos-hidden :is(#accPos, #accUsed, #accLev, #accRoom, #accUpnl, #tkPosition, #tkPositionAfter, #tkEntry, #tkPosMargin, #tkAcct, #tkRoom):not(.hidden) { position: relative; }
-body.pos-hidden :is(#accPos, #accUsed, #accLev, #accRoom, #accUpnl, #tkPosition, #tkPositionAfter, #tkEntry, #tkPosMargin, #tkAcct, #tkRoom),
-body.pos-hidden :is(#accPos, #accUsed, #accLev, #accRoom, #accUpnl, #tkPosition, #tkPositionAfter, #tkEntry, #tkPosMargin, #tkAcct, #tkRoom) * { color: transparent !important; text-decoration: none !important; user-select: none; }
-body.pos-hidden :is(#accPos, #accUsed, #accLev, #accRoom, #accUpnl, #tkPosition, #tkPositionAfter, #tkEntry, #tkPosMargin, #tkAcct, #tkRoom)::after { content: "•••"; position: absolute; right: 0; top: 0; color: var(--muted); letter-spacing: 1px; }
+body.pos-hidden :is(#accPos, #accUsed, #accLev, #accRoom, #accUpnl, #tkPosition, #tkPositionAfter, #tkEntry, #tkPosMargin, #tkAcct, #tkRoom, #accEq, #accAvail, #tkAvailable):not(.hidden) { position: relative; }
+body.pos-hidden :is(#accPos, #accUsed, #accLev, #accRoom, #accUpnl, #tkPosition, #tkPositionAfter, #tkEntry, #tkPosMargin, #tkAcct, #tkRoom, #accEq, #accAvail, #tkAvailable),
+body.pos-hidden :is(#accPos, #accUsed, #accLev, #accRoom, #accUpnl, #tkPosition, #tkPositionAfter, #tkEntry, #tkPosMargin, #tkAcct, #tkRoom, #accEq, #accAvail, #tkAvailable) * { color: transparent !important; text-decoration: none !important; user-select: none; }
+body.pos-hidden :is(#accPos, #accUsed, #accLev, #accRoom, #accUpnl, #tkPosition, #tkPositionAfter, #tkEntry, #tkPosMargin, #tkAcct, #tkRoom, #accEq, #accAvail, #tkAvailable)::after { content: "•••"; position: absolute; right: 0; top: 0; color: var(--muted); letter-spacing: 1px; }
 body.pos-hidden :is(#accMgBar, #accMgTick, #accMgLegend) { visibility: hidden; }
 .pos-veil { padding: 10px 14px 12px; color: var(--muted); }
 #eyeBtn[data-off="true"] { color: var(--amber); }

@@ -249,7 +249,8 @@ function fcompact(v) {
 const fpct = (v, d = 2) => (v >= 0 ? "+" : "") + v.toFixed(d) + "%";
 const cls = (v) => (v >= 0 ? "up" : "down");
 
-// The eye in the top bar hides the open positions (a screenshot, a stream): shown() is what the page may show of them.
+// The eye in the top bar hides the open positions and the account's balance (a screenshot, a stream): shown() is
+// what the page may show of the positions.
 // What it does with them (closing, margin, alerts) still reads the account.
 let posHidden = load("posHidden", false);
 const shown = () => (posHidden || !account ? [] : account.positions);
@@ -261,13 +262,13 @@ function veil(box, text) {
   box.innerHTML = `<div class="pos-veil" style="min-height:${h}px">${text}</div>`;
 }
 function renderEye() {
-  const b = $("#eyeBtn"), any = !!account && account.positions.length > 0;
+  const b = $("#eyeBtn"), any = !!account; // it hides the balance too, so it is there with no position open
   b.classList.toggle("hidden", !any);
   document.body.classList.toggle("pos-hidden", posHidden);
   if (b.dataset.off === String(posHidden)) return;
   b.dataset.off = posHidden;
   b.innerHTML = EYE(posHidden);
-  b.title = posHidden ? t("Mostra tutte le posizioni aperte") : t("Nascondi tutte le posizioni aperte");
+  b.title = posHidden ? t("Mostra posizioni e saldo") : t("Nascondi posizioni e saldo");
   b.setAttribute("aria-label", b.title);
 }
 function toggleEye() {
@@ -1434,6 +1435,17 @@ class Panel {
       else if (s.trail_activate_pct) add({ price: at(s.trail_activate_pct), color: amber, lineStyle: 2, title: t("trailing da qui") });
       if (s.breakeven_at_pct && (!s.stop || (s.stop - pos.entry) * dir < 0)) add({ price: at(s.breakeven_at_pct), color: amber, lineStyle: 3, title: "BE" });
       this.trailPrices = [s.stop || (s.trail_activate_pct ? at(s.trail_activate_pct) : null), s.breakeven_at_pct ? at(s.breakeven_at_pct) : null].filter(Boolean);
+    }
+    // a hidden position keeps its levels' room on the price axis, unseen: a liquidation at 105.20 or an SL at
+    // 1,020 makes the axis wider than the candles' own prices, and without them it narrowed and the chart shifted
+    if (posHidden && account) {
+      const hp = account.positions.find((p) => p.market_id === m.id && p.size);
+      const ghost = (price) => { if (price) this.lines.push(this.series.createPriceLine({ price, color: "transparent", lineVisible: false, title: "",
+        axisLabelColor: "transparent", axisLabelTextColor: "transparent" })); };
+      if (hp && (chartEls.position || chartEls.pnl)) ghost(hp.entry);
+      if (hp && hp.liq && chartEls.liq) ghost(hp.liq);
+      if (hp && stops[m.id] && chartEls.stop) ghost(stops[m.id].stop);
+      if (chartEls.orders) for (const o of openOrders[m.id] || []) if (o.reduce_only && orderKind(o) !== "TWAP") ghost(o.trigger_price || o.price);
     }
     if (chartEls.alerts) {
       for (const a of alerts.filter((x) => x.market_id === m.id)) {

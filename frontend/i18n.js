@@ -1338,6 +1338,8 @@ const EN = {
   "Le tue automazioni girano accanto a Lighter.": "Your automations run next to Lighter.",
   "<b>{x}×</b> più vicino a Lighter di te": "<b>{x}×</b> closer to Lighter than you",
   "Provale in paper": "Try them in paper",
+  "Mostra posizioni e saldo": "Show positions and balance",
+  "Nascondi posizioni e saldo": "Hide positions and balance",
 };
 
 // the text in the current language, or undefined when the dictionaries don't have it
