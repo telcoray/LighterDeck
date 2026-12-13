@@ -1627,6 +1627,9 @@ option { background: var(--surface); color: var(--text); }
 .tk-prot-btn[aria-expanded="true"] .tk-protection-arrow { transform: rotate(180deg); }
 .tk-prot-sec { display: flex; flex-direction: column; gap: 6px; }
 .ticket .tk-prot-sec > * { margin: 0; }
+/* Trailing SL under the SL, Scaled exits under the TP: on the left, in line with the fields' labels and at their size */
+.ticket .tk-prot-sec .trail-check { justify-content: flex-start; padding-left: 11px; }
+.ticket .tk-prot-sec .trail-check label { font-size: 11.5px; }
 .tk-protection-summary { flex-basis: 100%; color: var(--text-2); font: 11px var(--mono); overflow-wrap: anywhere; }
 .tk-protection { display: flex; flex-direction: column; gap: 6px; }
 .ticket .tk-protection > * { margin: 0; }
