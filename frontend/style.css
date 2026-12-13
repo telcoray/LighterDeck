@@ -594,10 +594,10 @@ body.resizing { cursor: row-resize; user-select: none; }
 .field select { background-color: var(--bg); }
 /* the ticket's SL and TP, like the positions' TP / SL window: Market / Limit tabs, quick % chips and a slider over the price */
 /* underlined tabs like the window's, not the ticket's boxed ones (that look is the order's own Market / Limit) */
-.ticket .kindsel.tk-exec { height: auto; margin: 6px 0 0; padding: 0; gap: 16px; background: none; border: 0; border-radius: 0; } /* no full-width line: only the picked tab is underlined */
+.ticket .kindsel.tk-exec { height: 30px; align-items: flex-end; margin: 6px 0 0; padding: 0; gap: 16px; background: none; border: 0; border-radius: 0; } /* no full-width line: only the picked tab is underlined */
 .ticket .kindsel.tk-exec > button { flex: none; padding: 2px 0 7px; margin-bottom: -1px; border-bottom: 1px solid transparent; border-radius: 0; font-size: 11.5px; }
 .ticket .kindsel.tk-exec > button.active { background: none; border-bottom-color: var(--text); }
-.ticket .kindsel.tk-exec .tk-exec-limit { align-self: center; width: auto; min-width: 0; flex: 1; height: 26px; margin: -2px 0 4px; padding: 0 8px;
+.ticket .kindsel.tk-exec .tk-exec-limit { align-self: flex-end; /* the row keeps its height with or without it: nothing under it moves */ width: auto; min-width: 0; flex: 1; height: 26px; margin: 0 0 4px; padding: 0 8px;
   border: 1px solid var(--line-2); border-radius: 6px; background: var(--bg); color: var(--text); font-family: var(--mono); font-size: 11.5px; text-align: right; }
 .ticket .kindsel.tk-exec .tk-exec-limit:focus { border-color: var(--line-3); outline: 0; }
 .ticket .kindsel.tk-exec .tk-exec-limit.hidden { display: none; }
