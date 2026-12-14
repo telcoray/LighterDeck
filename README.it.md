@@ -26,7 +26,7 @@ Terminale di trading per i perpetual di Lighter (lighter.xyz), su Lighter Core e
 
 - **Ordini avanzati**: TWAP, scale, Chase Limit, Iceberg, basket e ordini condizionati, eseguiti da un motore in Go accanto a Lighter
 - **SL / TP nativi**: inviati con l'entrata, come prezzo o come distanza in % o $, con trailing stop e uscite scalari
-- **Fino a quattro grafici**: ordini e alert da trascinare sul grafico, i tuoi eseguiti, entrata e liquidazione
+- **Fino a quattro grafici**: ordini e alert da trascinare sul grafico, i tuoi eseguiti, entrata e liquidazione; indicatori, strumenti di disegno e grandi trade in Avanzato
 - **Un calendario eventi per ogni mercato**: dati macro, report energetici, trimestrali, scadenze delle opzioni e orari delle borse, e trade sulle uscite dei dati
 - **Pair trading**: grafici dello spread con bande di z-score, entrambe le gambe in un clic
 - **Paper trading**: la stessa schermata con soldi simulati sui prezzi veri, senza account
@@ -37,12 +37,12 @@ Terminale di trading per i perpetual di Lighter (lighter.xyz), su Lighter Core e
 
 | Area | Cosa c'è |
 | --- | --- |
-| Grafici | 1, 2 o 4 grafici (affiancati o sovrapposti) nel tuo fuso orario, legenda OHLC, volumi, linee di entry, liquidazione, ordini aperti (SL/TP/limit, trascinabili per spostarli) e dello stop gestito che si muove sul grafico, prezzo mark, eventi macro, i tuoi fill (frecce di acquisto e vendita, dettagli al passaggio del mouse), alert di prezzo; ognuno si accende o spegne da **Elementi**. Click destro su un prezzo per un limit, SL/TP del ticket, SL/TP della posizione o un alert; click destro su una linea per annullare quell'ordine, togliere l'alert, fermare il trailing o chiudere la posizione |
+| Grafici | 1, 2 o 4 grafici (affiancati o sovrapposti) nel tuo fuso orario, legenda OHLC, volumi, linee di entry, liquidazione, ordini aperti (SL/TP/limit, trascinabili per spostarli) e dello stop gestito che si muove sul grafico, prezzo mark, eventi macro, i tuoi fill (frecce di acquisto e vendita, dettagli al passaggio del mouse), alert di prezzo; ognuno si accende o spegne da **Elementi**. Click destro su un prezzo per un limit, SL/TP del ticket, SL/TP della posizione o un alert; click destro su una linea per annullare quell'ordine, togliere l'alert, fermare il trailing o chiudere la posizione. **Avanzato**, grafico per grafico, aggiunge gli indicatori (SMA, EMA, Bollinger, VWAP, RSI, MACD, ATR e Funding, con i tuoi pagamenti di funding), gli strumenti di disegno (trendline, linea orizzontale e verticale, rettangolo, Fibonacci, righello), i grandi trade e le liquidazioni come cerchi sulle candele, e l'etichetta della posizione aperta sulla linea d'entrata con il PnL e le maniglie di TP / SL da trascinare |
 | Mercati | Prezzi live di tutti i perpetual, mark/index, funding (cliccandolo: tasso orario su settimana, mese e anno, conto alla rovescia, quanto paga la tua posizione e storico 24H/1W/1M), open interest, il funding delle ultime 6 ore (quante ore sopra lo 0,01% e quanto rende al giorno su $1.000 al lato che incassa) nella pagina Mercati (con le schede e le categorie del selettore dei mercati), order book con spread (entrambi i lati, solo bid o solo ask; size in coin o USD; raggruppamento dei prezzi per mercato), gli ultimi trade di Lighter in un pannello a sé (acquisti/vendite, size minima, solo liquidazioni), preferiti, selettore dei mercati con ricerca e categorie (si allarga trascinando il bordo o la colonna dei mercati); badge di contesto nella barra del mercato e su ogni grafico: un evento ad alto impatto entro un'ora, funding insolito (e se la tua posizione lo paga), la borsa del sottostante chiusa o in chiusura, la tua posizione vicina alla liquidazione |
 | Ordini | Market e limit, e sotto **Avanzati**: ordini condizionati (un prezzo di attivazione, poi market o limit), TWAP (quello di Lighter, oppure passivo / medio / aggressivo con ordini limite gestiti dal motore), scale, Chase Limit e Iceberg (gestiti dal motore), Basket (ordini market su più mercati in un solo invio) e RFQ. Post-only, reduce-only, size in USD / quantità / % capitale / rischio $ allo stop con uno slider, la leva su una rotella tra Long e Short, Cross o Isolated. Un riepilogo con margine, commissioni, liquidazione stimata, slippage massimo (cliccalo per cambiarlo) e il risultato in $ al TP e allo SL; prezzo limite, SL, TP e trailing in anteprima sul grafico mentre compili il ticket; ordini e chiusure totali confermati con un secondo click, senza finestre |
 | Protezione | SL/TP nativi inviati insieme all'entrata (OTO/OTOCO), ognuno come prezzo o come distanza in % del margine (leva compresa) o in $, eseguiti a market o come stop-limit; una distanza scritta resta fissa mentre il prezzo si muove; uscite scalari (da 2 a 5 livelli di take-profit, ognuno chiude la sua quota della posizione, stop a breakeven quando si esegue TP1); TP e SL nella tabella posizioni, da aggiungere o modificare lì; chiusura parziale 25/50/75/100%, reverse, leva e cross/isolated |
 | Posizioni | Size con la sua unità, valore, margine con la leva, entry, mark, liquidazione, PnL in $ e in % del margine, funding da quando è aperta, TP / SL (una finestrella con valori pronti, uno slider e il risultato in $) e trailing SL; il nome del mercato apre il suo grafico |
-| Pair trading | Grafici spread di un mercato diviso un altro (cerca "ETH/BTC", la tab **Spread** o **÷ Spread**), con bande dello z-score; la tab Spread ordina le coppie classiche da quella più tirata. Sul grafico spread il ticket compra un mercato e vende l'altro per lo stesso valore in dollari, controlla prima entrambe le gambe e, se la seconda fallisce, propone di chiudere la prima. La coppia compare come una riga sola (sue quantità, rapporto d'entrata e attuale, PnL combinato, funding, liquidazione più vicina), si chiude con un click e ha SL/TP sul rapporto |
+| Pair trading | Grafici spread di un mercato diviso un altro (cerca "ETH/BTC", la tab **Spread** o **÷ Spread**), con bande dello z-score; la tab Spread ordina le coppie classiche da quella più tirata. Sul grafico spread il ticket compra un mercato e vende l'altro per lo stesso valore in dollari, controlla prima entrambe le gambe e, se la seconda fallisce, propone di chiudere la prima. La coppia compare come una riga sola (sue quantità, rapporto d'entrata e attuale, PnL combinato, funding, liquidazione più vicina), si chiude con un click e ha SL/TP sul rapporto. La legenda mostra l'hedge ratio β, la correlazione e l'half-life; Avanzato aggiunge un pannello dello z-score, e le gambe si possono pesare con β invece che 50/50 |
 | Alert | Alert di prezzo dal click destro sul grafico o con il tasto A, come linee trascinabili; messaggio, suono e notifica del browser quando il prezzo li raggiunge, con LighterDeck aperto |
 | Paper trading | La stessa schermata con soldi simulati sui prezzi veri: esecuzioni market e limit, SL/TP, uscite scalari, trailing stop, funding orario e liquidazione girano nel browser, e il tempo in cui eri via viene rigiocato dalle candele. Sempre attivo su lighterdeck.xyz, un interruttore sul tuo deck |
 | Tastiera | B / S lato, M / L tipo di ordine, Invio per inviare, F chiude, H chiude metà, R reverse, C annulla i limit (gli ultimi quattro vanno premuti due volte), A alert al prezzo sotto il mouse, U dettagli del funding, 1–9 e 0 caricano i preferiti nel grafico selezionato, Shift+1–4 selezionano il grafico, [ ] o Ctrl con le frecce il timeframe (tra quelli nella barra), / cerca, ? l'elenco completo; ogni tasto compare anche nel suggerimento del suo bottone |
@@ -52,7 +52,8 @@ Terminale di trading per i perpetual di Lighter (lighter.xyz), su Lighter Core e
 | Account | Una pagina per tutti, paper compreso: equity, PnL di oggi, margine disponibile, leva e margine usato; curva del PnL senza depositi e prelievi (o dell'equity con i movimenti segnati), statistiche del periodo (rendimento, massimo drawdown, giorno migliore e peggiore, giorni verdi e rossi, volume), calendario del PnL dove un click mostra i trade del giorno, PnL realizzato e funding per mercato |
 | Storico | Trade raggruppati per ordine o come singoli fill, PnL realizzato calcolato da ogni fill |
 | Link | Ogni pagina ha il suo indirizzo (`/trade/WTI`, `/calendar`, `/markets`, `/account`…): condividi un mercato (l'anteprima del link mostra grafico, prezzo e variazione 24h di quel mercato), salva una pagina tra i preferiti, usa il tasto indietro del browser |
-| Aspetto | Sei temi, italiano, inglese, cinese e coreano, layout che funziona in finestre strette e sul telefono |
+| Aspetto | Sei temi, italiano, inglese, cinese e coreano, layout che funziona in finestre strette e sul telefono. Preferiti su una riga o a capo, nel tuo ordine o per variazione 24h; una campanella tiene le ultime 50 notifiche; un occhio nasconde posizioni e saldo dallo schermo |
+| I tuoi dispositivi | Con una API key di Lighter le preferenze (preferiti, indicatori, disegni, alert, tema, lingua, impostazioni del ticket) ti seguono sugli altri dispositivi, cifrate con una chiave ricavata dall'API key, così il server non può leggerle |
 
 </details>
 
@@ -152,6 +153,11 @@ una scelta, a un clic sotto il ticket, ricordata in ogni browser. `LD_VAULT_KEY`
 dal repository) permette inoltre di affidare al server, cifrata, una seconda API key per le automazioni
 che devono funzionare a pagina chiusa.
 
+`INTEGRATOR_ACCOUNT_INDEX` (facoltativo) attribuisce gli ordini inviati dal deck a un tuo account partner di Lighter.
+Gli account Standard sono attribuiti a fee zero. Gli account Plus e Advanced pagano una fee integratore
+(`INTEGRATOR_TAKER_FEE_BPS` e `INTEGRATOR_MAKER_FEE_BPS`, 1 bp ciascuna di default, al massimo 10) solo dopo averla
+approvata una volta con una firma del wallet, che possono revocare su Lighter in qualsiasi momento.
+
 Le automazioni girano nel motore degli ordini di LighterDeck, scritto in Go (`engine/`). Reagisce al book dei mercati
 con una regola attiva (il canale `order_book` di Lighter, un aggiornamento ogni pochi millisecondi), sposta uno stop al
 massimo una volta al secondo e firma gli ordini con il firmatario Go ufficiale di Lighter. Il server lo avvia, gli passa
@@ -176,6 +182,7 @@ misurata verso Lighter.
 
 ## Sicurezza
 
+- Funzionano entrambi i tipi di API key di Lighter, quelle originali e quelle ECDSA, nel browser, nel server e nel motore Go.
 - La API key di Lighter può aprire e chiudere posizioni e prelevare verso il **tuo** wallet,
   ma non trasferire fondi ad altri (serve la firma del wallet). Usa un indice di API key
   dedicato (es. 5), non quello usato dall'app web.

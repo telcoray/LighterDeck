@@ -26,7 +26,7 @@ A trading terminal for the perpetual futures on [Lighter](https://lighter.xyz), 
 
 - **Advanced orders**: TWAP, scale, Chase Limit, Iceberg, basket and conditional orders, worked by an order engine in Go next to Lighter
 - **Native SL / TP**: sent with the entry, as a price or a distance in % or $, with trailing stops and scaled exits
-- **Up to four charts**: orders and alerts you drag on the chart, your fills, entry and liquidation
+- **Up to four charts**: orders and alerts you drag on the chart, your fills, entry and liquidation; indicators, drawing tools and big trades in Advanced
 - **An event calendar for each market**: macro data, energy reports, earnings, option expiries and exchange hours, and trades on the releases
 - **Pair trading**: spread charts with z-score bands, both legs in one click
 - **Paper trading**: the same screen with simulated money on live prices, no account needed
@@ -37,12 +37,12 @@ A trading terminal for the perpetual futures on [Lighter](https://lighter.xyz), 
 
 | Area | What's there |
 | --- | --- |
-| Charts | 1, 2 or 4 charts (side by side or stacked) in your own time zone, 14 timeframes, OHLC legend, volume, entry, liquidation, open orders (SL/TP/limit, draggable to move them) and the managed stop moving on the chart, mark price, macro events, your fills (buy and sell arrows, details on hover), price alerts; each one can be turned on or off from **Elements**. Right-click a price for a limit, the ticket's SL/TP, the position's SL/TP or an alert; right-click a line to cancel that order, remove the alert, stop the trailing or close the position |
+| Charts | 1, 2 or 4 charts (side by side or stacked) in your own time zone, 14 timeframes, OHLC legend, volume, entry, liquidation, open orders (SL/TP/limit, draggable to move them) and the managed stop moving on the chart, mark price, macro events, your fills (buy and sell arrows, details on hover), price alerts; each one can be turned on or off from **Elements**. Right-click a price for a limit, the ticket's SL/TP, the position's SL/TP or an alert; right-click a line to cancel that order, remove the alert, stop the trailing or close the position. **Advanced**, chart by chart, adds indicators (SMA, EMA, Bollinger, VWAP, RSI, MACD, ATR and Funding, with your own funding payments), drawing tools (trend line, horizontal and vertical line, rectangle, Fibonacci, ruler), big trades and liquidations as circles on the candles, and the open position's tag on its entry line with its PnL and TP / SL handles to drag |
 | Markets | Live prices for every perpetual, mark/index, funding (click it for the hourly rate over a week, month and year, the next funding countdown, what your position pays and the 24H/1W/1M history), open interest, the funding of the last 6 hours (how many hours past 0.01%, and what the side that collects gets a day on $1,000) on the Markets page (with the market picker's tabs and categories), order book with spread (both sides, bids or asks; size in coin or USD; price grouping per market), Lighter's latest trades in their own panel (buys/sells, minimum size, liquidations only), market picker with search and categories (drag its edge or its market column to widen them); context badges in the market bar and on each chart: a high-impact event in the next hour, unusual funding (and whether your position pays it), the underlying exchange closed or about to close, your position close to liquidation |
 | Orders | Market and limit, and under **Advanced**: conditional orders (a trigger price, then market or limit), TWAP (Lighter's own, or passive / mid / aggressive with limit orders worked by the engine), scale, Chase Limit and Iceberg (worked by the engine), Basket (market orders on several markets in one send) and RFQ. Post-only, reduce-only, size in USD / quantity / % of equity / $ risk to the stop with a slider, the leverage on a wheel between Long and Short, Cross or Isolated. A summary with margin, fees, estimated liquidation, the max slippage (click it to change it) and the result in $ at the TP and at the SL; limit price, SL, TP and trailing previewed on the chart while you fill in the ticket; orders and full closes confirmed with a second click, no pop-ups |
 | Protection | Native SL/TP sent together with the entry (OTO/OTOCO), each set as a price or as a distance in % of margin (leverage included) or in $, and executed at market or as a stop-limit; a typed distance holds while the price moves; scaled exits (2 to 5 take-profit levels, each closing its share of the position, stop to breakeven once TP1 fills); TP and SL shown in the positions table and set or changed from there; partial close 25/50/75/100%, reverse, leverage and cross/isolated |
 | Positions | Size with its unit, value, margin with the leverage, entry, mark, liquidation, PnL in $ and % of margin, funding since it opened, TP / SL (a small window with presets, a slider and the result in $) and trailing SL; the market name opens its chart |
-| Pair trading | Spread charts of one market over another (search "ETH/BTC", the **Spread** tab or **÷ Spread**), with z-score bands; the Spread tab ranks classic pairs by how stretched they are. On a spread chart the ticket buys one market and sells the other for the same dollar value, checking both legs first and offering to close the first if the second fails. The pair shows as one row (its own quantities, entry and current ratio, combined PnL, funding, nearer liquidation), closes in one click, and has an SL/TP on the ratio |
+| Pair trading | Spread charts of one market over another (search "ETH/BTC", the **Spread** tab or **÷ Spread**), with z-score bands; the Spread tab ranks classic pairs by how stretched they are. On a spread chart the ticket buys one market and sells the other for the same dollar value, checking both legs first and offering to close the first if the second fails. The pair shows as one row (its own quantities, entry and current ratio, combined PnL, funding, nearer liquidation), closes in one click, and has an SL/TP on the ratio. The legend shows the hedge ratio β, the correlation and the half-life; Advanced adds a z-score pane, and the legs can be weighted by β instead of 50/50 |
 | Alerts | Price alerts from a chart's right-click or the A key, as lines you can drag; a toast, a sound and a browser notification when the price reaches them, while LighterDeck is open |
 | Paper trading | The same screen with simulated money on live prices: market and limit fills, SL/TP, scaled exits, trailing stop, hourly funding and liquidation run in the browser, and the time you were away is replayed from candles. Always on at lighterdeck.xyz, one switch on your own deck |
 | Keyboard | B / S side, M / L order type, Enter to send, F close, H close half, R reverse, C cancel limits (the last four need a second press), A alert at the pointer, U funding details, 1–9 and 0 load your favourites into the selected chart, Shift+1–4 select the chart, [ ] or Ctrl with the arrows the timeframe (among those in the toolbar), / search, ? the full list; each key also shows in its button's tooltip |
@@ -52,7 +52,8 @@ A trading terminal for the perpetual futures on [Lighter](https://lighter.xyz), 
 | Account | A page for everyone, paper included: equity, today's PnL, available margin, leverage and margin used; a PnL curve that leaves out deposits and withdrawals (or the equity curve with them marked), period stats (return, max drawdown, best and worst day, green and red days, volume), a PnL calendar where a click shows that day's trades, realized PnL and funding per market |
 | History | Trades grouped by order or as single fills, realized PnL worked out from each fill |
 | Links | Every page has its own address (`/trade/WTI`, `/calendar`, `/markets`, `/account`…): share a market (its link preview shows that market's chart, price and 24h change), bookmark a page, use the browser's back button |
-| Look | Six themes, English, Italian, Chinese and Korean, layout that works in narrow windows and on phones |
+| Look | Six themes, English, Italian, Chinese and Korean, layout that works in narrow windows and on phones. Favourites in one row or wrapped, in your order or sorted by 24h change; a bell keeps the last 50 notifications; an eye hides your positions and balance from the screen |
+| Your devices | With a Lighter API key, preferences (favourites, indicators, drawings, alerts, theme, language, ticket defaults) follow you to your other devices, encrypted with a key made from the API key so the server can't read them |
 
 </details>
 
@@ -151,6 +152,11 @@ and is remembered per browser. `LD_VAULT_KEY` (a secret of your own, kept off th
 visitors hand a second API key to the server, encrypted, for the automations that must run with the page
 closed.
 
+`INTEGRATOR_ACCOUNT_INDEX` (optional) attributes the orders sent through the deck to a Lighter partner account of yours.
+Standard accounts are attributed at zero fee. Plus and Advanced accounts pay an integrator fee
+(`INTEGRATOR_TAKER_FEE_BPS` and `INTEGRATOR_MAKER_FEE_BPS`, 1 bp each by default, at most 10) only after approving it
+once with a wallet signature, which they can revoke on Lighter at any time.
+
 The automations run in LighterDeck's order engine, written in Go (`engine/`). It reacts to the order book of the
 markets with an active rule (Lighter's `order_book` channel, an update every few milliseconds), moves a stop at most
 once a second, and signs its orders with Lighter's official Go signer. The server starts it, sends it the keys over a
@@ -175,6 +181,7 @@ its measured latency to Lighter.
 
 ## Security
 
+- Both kinds of Lighter API key work, the original ones and the ECDSA ones, in the browser, the server and the Go engine.
 - A Lighter API key can open and close positions and withdraw to **your own** wallet, but it
   can't transfer funds to anyone else (that needs the wallet's signature). Use a dedicated API key
   index (e.g. 5), not the one the web app uses.

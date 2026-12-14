@@ -6,6 +6,83 @@
  },
  "releases": [
   {
+   "v": "0.10.0",
+   "date": "2026-12-14",
+   "intro": "Charts get an Advanced mode with indicators, drawing tools, funding and big trades, orders reach Lighter faster over its websocket, the ticket has its own SL and TP buttons, and your preferences follow your API key to your other devices.",
+   "tags": [
+    "Indicators",
+    "Drawing tools",
+    "Faster orders",
+    "SL / TP",
+    "Advanced TWAP",
+    "Prefs sync",
+    "ECDSA keys"
+   ],
+   "groups": [
+    {
+     "h": "Charts",
+     "items": [
+      "**Simple or Advanced, chart by chart.** Simple keeps the candles, orders and positions. Advanced adds indicators: SMA, EMA, Bollinger and VWAP on the candles, RSI, MACD and ATR in panes of their own, set up from the new Indicators menu.",
+      "**Drawing tools:** trend line, horizontal and vertical line, rectangle, Fibonacci retracement and a ruler (price, %, bars and time), kept per market.",
+      "**A Funding indicator:** the market's hourly funding as bars, and your own funding payments on that market added up over time.",
+      "**Big trades and liquidations** as circles on the candles, as big as their dollars. Minimum size, colours and circle size are in the Indicators menu.",
+      "**Your position on its entry line,** as TradingView shows a trade: side, size, PnL, a close button and TP / SL handles you drag to a price.",
+      "The four layouts sit in one menu, and a tap selects a chart on a tablet."
+     ]
+    },
+    {
+     "h": "Pairs",
+     "items": [
+      "**Hedge ratio, correlation and half-life** of every spread in its legend, and a z-score pane under it in Advanced.",
+      "**Legs weighted by β:** $1 of the first market against $β of the second, offered when the two move together enough."
+     ]
+    },
+    {
+     "h": "Orders and automations",
+     "items": [
+      "**Faster orders.** They go over Lighter's websocket (REST as the fallback), with the next nonce ready in advance; scale orders and pairs go in one batch, and fills show at once.",
+      "**Advanced TWAP:** passive, mid or aggressive, with limit orders worked by the engine.",
+      "**Chase** can show only part of its size at a time. **Iceberg** refills its slice after partial fills and, post-only, rests at the top of the book. Both stay within 3% of the index price.",
+      "Moving a partly filled order keeps what is left to fill.",
+      "**Managed stops share the account's transaction budget,** Chase included, so several stops together stay within Lighter's rate limit."
+     ]
+    },
+    {
+     "h": "Ticket and TP / SL",
+     "items": [
+      "**Separate SL and TP buttons in the ticket,** each with tabs, quick % buttons and a slider, in $ by default, with a Market / Limit switch. Trailing SL and scaled exits sit on the left.",
+      "The position's TP / SL window is narrower, opens TP and SL in the same place, and offers stops at −25, −50, −75 and −90%."
+     ]
+    },
+    {
+     "h": "Account and keys",
+     "items": [
+      "**Your preferences follow your API key** to your other devices: favourites, indicators, drawings, alerts, theme, language and ticket defaults. They are encrypted with a key made from the API key, so the server can't read them. A phone keeps its charts Simple.",
+      "**ECDSA API keys** from Lighter work everywhere: in the browser, on the server and in the engine.",
+      "**Partner attribution.** Orders sent through LighterDeck are marked as coming from it. On Standard accounts this costs nothing. On Plus and Advanced accounts a small integrator fee can apply: you see it and approve it once with a wallet signature, and you can revoke it on Lighter at any time."
+     ]
+    },
+    {
+     "h": "Around the screen",
+     "items": [
+      "**A bell in the top bar** keeps the last 50 notifications, with the time.",
+      "**An eye hides your positions and balance** wherever they show, and the charts don't move when it does.",
+      "**Funding history** goes back three months, shows each open position's funding since it opened, and loads older payments on request.",
+      "The favourites bar can be sorted by 24h change, and back to your own order with a second click.",
+      "The Automations page opens with where they run: next to Lighter in Tokyo, and how fast.",
+      "Checkboxes in the theme's colours, slightly lighter muted text, and no pile of trade bubbles after the computer wakes up."
+     ]
+    },
+    {
+     "h": "For your own deck",
+     "items": [
+      "`INTEGRATOR_ACCOUNT_INDEX` with `INTEGRATOR_TAKER_FEE_BPS` and `INTEGRATOR_MAKER_FEE_BPS` turn on partner attribution (see the README).",
+      "`deploy/update.sh` posts to Discord the changes whose commit carries a `Discord:` line, and a release's notes when one comes with the deploy."
+     ]
+    }
+   ]
+  },
+  {
    "v": "0.9.0",
    "date": "2026-12-03",
    "intro": "LighterDeck now trades on Lighter Robinhood as well as Lighter Core, automations run in a new order engine written in Go and turn on with one wallet signature, pairs work with the key in your browser, and the positions table, the TP / SL window and the first visit got a thorough going-over.",
