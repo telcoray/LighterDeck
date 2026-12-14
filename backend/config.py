@@ -30,6 +30,15 @@ MAX_NOTIONAL_USD = _env("MAX_NOTIONAL_USD", None, float)
 MAX_ORDERS_PER_DAY = _env("MAX_ORDERS_PER_DAY", None, int)
 MAX_SLIPPAGE_PCT = _env("MAX_SLIPPAGE_PCT", 0.5, float)  # worst-price margin for stop orders
 
+# Optional Lighter Partner Attribution / Integrator fee (1 bp = 100 ticks; 1e6 = 100%; perp max 10 bps = 1000).
+# Unset or 0 disables integrator attribution. Non-zero fees apply only to paid tiers (Plus / Advanced);
+# Standard accounts are attributed with 0 fee so Lighter never rejects with 21520.
+INTEGRATOR_ACCOUNT_INDEX = _env("INTEGRATOR_ACCOUNT_INDEX", 0, int) or 0
+INTEGRATOR_TAKER_FEE_BPS = max(0.0, min(10.0, _env("INTEGRATOR_TAKER_FEE_BPS", 1.0, float))) if INTEGRATOR_ACCOUNT_INDEX else 0.0
+INTEGRATOR_MAKER_FEE_BPS = max(0.0, min(10.0, _env("INTEGRATOR_MAKER_FEE_BPS", 1.0, float))) if INTEGRATOR_ACCOUNT_INDEX else 0.0
+INTEGRATOR_TAKER_FEE_TICKS = int(round(INTEGRATOR_TAKER_FEE_BPS * 100))
+INTEGRATOR_MAKER_FEE_TICKS = int(round(INTEGRATOR_MAKER_FEE_BPS * 100))
+
 DATA_DIR = Path(_env("DATA_DIR", str(Path(__file__).resolve().parent.parent / "data")))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 CREDENTIALS_FILE = DATA_DIR / "credentials.json"

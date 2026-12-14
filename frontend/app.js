@@ -8650,6 +8650,61 @@ function wireKeyDialog() {
       toast(t("Automazioni disattivate: la chiave è stata cancellata dal server"));
     } catch (err) { toast(err.message, true); }
   };
+  // one-time Lighter Partner Attribution / integrator fee approval modal (Plus/Advanced accounts)
+  Live.setApprovalPrompt((cfg) => new Promise((resolve) => {
+    const veil = $("#intVeil"), modal = $("#intModal"), errBox = $("#intError"), btn = $("#intApprove"), wlist = $("#intWallets");
+    const feeParts = [];
+    if (cfg.taker_bps > 0) feeParts.push(`${cfg.taker_bps} bp taker`);
+    if (cfg.maker_bps > 0) feeParts.push(`${cfg.maker_bps} bp maker`);
+    $("#intDesc").textContent = t(
+      "Per inviare ordini su un account Plus/Advanced tramite LighterDeck, Lighter richiede una firma wallet una tantum (senza gas) per autorizzare la fee integratore ({fees}). Puoi revocarla in qualsiasi momento su Lighter.",
+      { fees: feeParts.join(" · ") }
+    );
+    errBox.classList.add("hidden");
+    wlist.classList.add("hidden");
+    btn.disabled = false;
+    btn.textContent = t("Approva con wallet");
+    veil.classList.remove("hidden");
+    modal.classList.remove("hidden");
+    const finish = (ok) => {
+      veil.classList.add("hidden");
+      modal.classList.add("hidden");
+      resolve(ok);
+    };
+    const run = async (provider) => {
+      errBox.classList.add("hidden");
+      btn.disabled = true;
+      btn.textContent = t("Collegamento al wallet…");
+      try {
+        await Live.approveIntegrator({
+          provider,
+          step: (s) => { btn.textContent = t(s === "sign" ? "Firma nel wallet…" : "Registrazione su Lighter…"); },
+        });
+        toast(t("Fee integratore approvata"));
+        finish(true);
+      } catch (e) {
+        errBox.textContent = e && e.code === 4001 ? t("Firma rifiutata nel wallet") : (e && e.message) || String(e);
+        errBox.classList.remove("hidden");
+        btn.disabled = false;
+        btn.textContent = t("Approva con wallet");
+      }
+    };
+    $("#intClose").onclick = $("#intCancel").onclick = veil.onclick = () => finish(false);
+    btn.onclick = () => {
+      const list = [...walletProviders.values()];
+      if (list.length === 0) return run(null); // same-account L2 or shows helpful error
+      if (list.length === 1) return run(list[0].provider);
+      wlist.innerHTML = list.map((w, i) =>
+        `<button type="button" class="chip" data-wallet="${i}">${w.info.icon ? `<img src="${esc(w.info.icon)}" alt="">` : ""}${esc(w.info.name)}</button>`).join("");
+      wlist.classList.toggle("hidden");
+    };
+    wlist.onclick = (e) => {
+      const b = e.target.closest("[data-wallet]");
+      if (!b) return;
+      wlist.classList.add("hidden");
+      run([...walletProviders.values()][+b.dataset.wallet].provider);
+    };
+  }));
   $("#keyRemove").onclick = () => showKeyConfirm(true);
   $("#keyCancel").onclick = () => showKeyConfirm(false);
   $("#keyConfirmBtn").onclick = async () => {

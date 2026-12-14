@@ -25,6 +25,7 @@ const Live = (() => {
   let nonce = null, queue = Promise.resolve();
   let auth = { token: null, until: 0 };
   let fees = null, feesAt = 0; // this account's own rates (its plan, not the market's listing)
+  let approvedInt = null, zeroIntTried = false, approvalPrompt = null;
   const orders = {};        // market -> { at, list }
   const logs = [];
   let seq = 0, changed = false;
@@ -325,9 +326,88 @@ const Live = (() => {
     return run;
   }
 
+  // ---------- Lighter Partner Attribution / Integrator fees ----------
+  const integratorCfg = () => (info && info.integrator && info.integrator.account_index > 0 ? info.integrator : null);
+  const isPaidTier = () => {
+    const t = fees && fees.tier != null ? String(fees.tier).trim().toLowerCase() : "";
+    return !!t && !t.startsWith("standard") && t !== "0";
+  };
+  const intApprovedFor = (reqTaker, reqMaker) => {
+    if (!approvedInt) return false;
+    if (approvedInt.expiry > 0 && approvedInt.expiry <= Date.now()) return false;
+    return approvedInt.maxTaker >= reqTaker && approvedInt.maxMaker >= reqMaker;
+  };
+  function integratorArgs() {
+    const cfg = integratorCfg();
+    if (!cfg || !intApprovedFor(0, 0)) return [0, 0, 0];
+    if (!isPaidTier()) return [cfg.account_index, 0, 0]; // Standard: zero-fee volume tracking (avoids 21520)
+    return [cfg.account_index, Math.min(cfg.taker_fee, approvedInt.maxTaker), Math.min(cfg.maker_fee, approvedInt.maxMaker)];
+  }
+  function needsIntegratorApproval() {
+    const cfg = integratorCfg();
+    if (!cfg || !cred || !isPaidTier()) return false;
+    if (!(cfg.taker_fee > 0 || cfg.maker_fee > 0)) return false;
+    return !intApprovedFor(cfg.taker_fee, cfg.maker_fee);
+  }
+  async function ensureZeroFeeAttribution() {
+    const cfg = integratorCfg();
+    if (!cfg || !cred || zeroIntTried || intApprovedFor(0, 0) || isPaidTier()) return;
+    zeroIntTried = true;
+    try {
+      const expiry = Date.now() + 365 * 24 * 3600 * 1000;
+      await send((n) => sign("SignApproveIntegrator", cfg.account_index, 0, 0, 0, 0, expiry, 0, n));
+      approvedInt = { maxTaker: 0, maxMaker: 0, expiry };
+    } catch {}
+  }
+  async function approveIntegrator({ provider, step = () => {} }) {
+    const cfg = integratorCfg();
+    if (!cfg || !cred) err(t("Configurazione integratore non attiva"));
+    const expiry = Date.now() + 365 * 24 * 3600 * 1000;
+    const taker = cfg.taker_fee || 0, maker = cfg.maker_fee || 0;
+    // Same account or zero-fee approval needs only an L2 signature (no wallet popup).
+    if ((taker === 0 && maker === 0) || cred.account_index === cfg.account_index) {
+      await send((n) => sign("SignApproveIntegrator", cfg.account_index, taker, maker, 0, 0, expiry, 0, n));
+      approvedInt = { maxTaker: taker, maxMaker: maker, expiry };
+      return true;
+    }
+    if (!provider) err(t("Collega il wallet del browser per approvare la fee"));
+    const addresses = await provider.request({ method: "eth_requestAccounts" });
+    const owner = String((await get("account", { by: "index", value: cred.account_index })).accounts[0].l1_address || "").toLowerCase();
+    const address = (addresses || []).find((a) => a.toLowerCase() === owner);
+    if (!address) err(t("Nel wallet scegli {addr}: è l'indirizzo di questo conto Lighter", { addr: owner.slice(0, 6) + "…" + owner.slice(-4) }));
+    const { nonce: n } = await get("nextNonce", { account_index: cred.account_index, api_key_index: cred.api_key_index });
+    const tx = sign("SignApproveIntegrator", cfg.account_index, taker, maker, 0, 0, expiry, 0, n);
+    if (!tx.messageToSign) err(t("Firma non riuscita"));
+    step("sign");
+    const msg = "0x" + [...new TextEncoder().encode(tx.messageToSign)].map((b) => b.toString(16).padStart(2, "0")).join("");
+    let sig;
+    try {
+      sig = await provider.request({ method: "personal_sign", params: [msg, address] });
+    } catch (e) {
+      err(e && e.code === 4001 ? t("Firma rifiutata nel wallet") : (e && e.message) || String(e));
+    }
+    step("register");
+    const txInfo = JSON.parse(tx.txInfo);
+    txInfo.L1Sig = sig;
+    const r = await fetch(`${net.url}/api/v1/sendTx`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ tx_type: tx.txType, tx_info: JSON.stringify(txInfo) }) });
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok || body.code !== 200) err(body.message || `sendTx: ${r.status}`);
+    nonce = n + 1;
+    approvedInt = { maxTaker: taker, maxMaker: maker, expiry };
+    note(`LighterDeck integrator approved (${cfg.taker_bps} / ${cfg.maker_bps} bps)`, "info");
+    return true;
+  }
+  async function ensureIntegratorApproved() {
+    if (!needsIntegratorApproval()) return;
+    if (!approvalPrompt) return;
+    const ok = await approvalPrompt(integratorCfg());
+    if (!ok) err(t("Approva la fee di LighterDeck nel wallet per inviare ordini su account Plus/Advanced"));
+  }
+
   // ---------- orders, as the server's lighter_api.py builds them ----------
   const createOrder = (m, o) => send((n) => sign("SignCreateOrder", m.id, o.coi, o.base, o.price, o.isAsk ? 1 : 0, o.type, o.tif,
-    o.reduce ? 1 : 0, o.trigger || 0, o.expiry, 0, 0, 0, 0, 0, 0, n), o.type === MARKET ? { coi: o.coi, sym: m.symbol } : null);
+    o.reduce ? 1 : 0, o.trigger || 0, o.expiry, ...integratorArgs(), 0, 0, 0, n), o.type === MARKET ? { coi: o.coi, sym: m.symbol } : null);
 
   function marketOrder(m, size, ref, reduce = false, slip = SLIP) {
     const isAsk = size < 0, worst = roundPrice(m, ref * (isAsk ? 1 - slip : 1 + slip));
@@ -357,7 +437,7 @@ const Live = (() => {
       const o = list[0];
       return createOrder(m, { coi: c, base: o.BaseAmount, price: o.Price, isAsk, type: o.Type, tif, reduce: false, expiry: o.OrderExpiry });
     }
-    return send((n) => sign("SignCreateGroupedOrders", list.length === 3 ? OTOCO : OTO, list, 0, 0, 0, 0, 0, 0, n),
+    return send((n) => sign("SignCreateGroupedOrders", list.length === 3 ? OTOCO : OTO, list, ...integratorArgs(), 0, 0, 0, n),
       kind === "market" ? { coi: c, sym: m.symbol } : null);
   }
 
@@ -381,7 +461,7 @@ const Live = (() => {
   const modifyOrder = async (m, oi, size, price, trigger = 0) => {
     const i = await signIndex(m, oi);
     return send((n) => sign("SignModifyOrder", m.id, i, sizeInt(m, size),
-      priceInt(m, roundPrice(m, price)), trigger ? priceInt(m, roundPrice(m, trigger)) : 0, 0, 0, 0, 0, 0, 0, n, 0));
+      priceInt(m, roundPrice(m, price)), trigger ? priceInt(m, roundPrice(m, trigger)) : 0, ...integratorArgs(), 0, 0, 0, n, 0));
   };
   // Lighter answers "accepted" at once and applies the cancel a moment later, when it can still refuse it:
   // the outcome is read back and written to Executions, with Lighter's reason when it failed
@@ -427,6 +507,12 @@ const Live = (() => {
       initial: a.cross_initial_margin_requirement != null ? +a.cross_initial_margin_requirement : null,
       maintenance: a.cross_maintenance_margin_requirement != null ? +a.cross_maintenance_margin_requirement : null };
     refreshFees();
+    const cfg = integratorCfg();
+    if (cfg) {
+      const hit = (a.approved_integrators || []).find((x) => x.account_index === cfg.account_index && (!x.approval_expiry || x.approval_expiry > Date.now()));
+      approvedInt = hit ? { maxTaker: +(hit.max_perps_taker_fee || 0), maxMaker: +(hit.max_perps_maker_fee || 0), expiry: +(hit.approval_expiry || 0) } : null;
+      if (!approvedInt && fees) ensureZeroFeeAttribution();
+    }
     // a change is a position opened, closed or resized (not its PnL or value, which move on every read):
     // each change makes the page read the open orders again
     const shape = (list) => JSON.stringify(list.map((p) => [p.market_id, p.size, p.entry, p.leverage, p.cross]));
@@ -591,16 +677,20 @@ const Live = (() => {
       return { ok: true, size: pl.size, armed: auto.armed };
     }
     if (o.kind === "scale") { // several limits in one batch
-      const base = coi(), tif = o.post_only ? POST_ONLY : GTT, isAsk = pl.side < 0 ? 1 : 0, reduce = o.reduce_only ? 1 : 0;
+      if (!o.reduce_only) await ensureIntegratorApproved();
+      const base = coi(), tif = o.post_only ? POST_ONLY : GTT, isAsk = pl.side < 0 ? 1 : 0, reduce = o.reduce_only ? 1 : 0, ia = integratorArgs();
       await sendBatch(pl.scale_levels.map((x, i) => (n) => sign("SignCreateOrder", m.id, base + i,
-        sizeInt(m, x.qty), priceInt(m, roundPrice(m, x.price)), isAsk, LIMIT, tif, reduce, 0, -1, 0, 0, 0, 0, 0, 0, n)));
+        sizeInt(m, x.qty), priceInt(m, roundPrice(m, x.price)), isAsk, LIMIT, tif, reduce, 0, -1, ...ia, 0, 0, 0, n)));
       note(`scale ${o.side} ${pl.size} ${m.symbol}, ${pl.scale_levels.length} orders`, "warning");
       return { ok: true, size: pl.size, armed: auto.armed };
     }
     if (o.reduce_only) {
       if (o.kind === "limit") await limitOrder(m, signed, o.price, true, o.post_only);
       else await marketOrder(m, signed, pl.ref, true, pl.slippage_bps / 10000);
-    } else await entry(m, signed, o.kind, pl.worst, o.sl_price, o.tp_price, pl.slippage_bps / 10000, o.post_only, o.sl_limit_price, o.tp_limit_price);
+    } else {
+      await ensureIntegratorApproved();
+      await entry(m, signed, o.kind, pl.worst, o.sl_price, o.tp_price, pl.slippage_bps / 10000, o.post_only, o.sl_limit_price, o.tp_limit_price);
+    }
     note(`${o.kind} ${o.side} ${pl.size} ${m.symbol} @ ~${pl.ref}` + (o.sl_price ? ` SL ${o.sl_price}` : "") + (o.tp_price ? ` TP ${o.tp_price}` : ""), "warning");
     // the order is on Lighter; the server's engine takes over what follows it
     const after = [];
@@ -623,10 +713,11 @@ const Live = (() => {
     const lev = (id) => (acc && acc.settings && acc.settings[id] && acc.settings[id].leverage) || mkt(id).default_leverage || 1;
     const need = plans.reduce((s, p, i) => s + p.notional / lev(legs[i].market_id), 0);
     if (acc && need > acc.available) err(t("Margine insufficiente per il basket: servono {need}, disponibili {have}", { need: need.toFixed(2), have: acc.available.toFixed(2) }));
-    const before = legs.map((x) => (position(x.market_id) || {}).size || 0), base = coi();
+    await ensureIntegratorApproved();
+    const before = legs.map((x) => (position(x.market_id) || {}).size || 0), base = coi(), ia = integratorArgs();
     await sendBatch(legs.map((x, i) => {
       const m = mkt(x.market_id), pl = plans[i], signed = pl.size * pl.side;
-      return (n) => sign("SignCreateOrder", m.id, base + i, sizeInt(m, signed), priceInt(m, roundPrice(m, pl.worst)), signed < 0 ? 1 : 0, MARKET, IOC, 0, 0, 0, 0, 0, 0, 0, 0, 0, n);
+      return (n) => sign("SignCreateOrder", m.id, base + i, sizeInt(m, signed), priceInt(m, roundPrice(m, pl.worst)), signed < 0 ? 1 : 0, MARKET, IOC, 0, 0, 0, ...ia, 0, 0, 0, n);
     }));
     let read = false;
     for (let i = 0; i < 6; i++) {
@@ -693,11 +784,12 @@ const Live = (() => {
     const lev = (id) => (acc && acc.settings && acc.settings[id] && acc.settings[id].leverage) || mkt(id).default_leverage || 1;
     const need = plans.reduce((s, p, i) => s + p.notional / lev(legs[i].market_id), 0);
     if (acc && need > acc.available) err(t("Margine insufficiente per le due gambe: servono {need}, disponibili {have}", { need: need.toFixed(2), have: acc.available.toFixed(2) }));
-    const base = coi();
+    await ensureIntegratorApproved();
+    const base = coi(), ia = integratorArgs();
     await sendBatch(legs.map((o, i) => {
       const m = mkt(o.market_id), pl = plans[i], signed = pl.size * pl.side;
       return (n) => sign("SignCreateOrder", m.id, base + i, sizeInt(m, signed), priceInt(m, roundPrice(m, pl.worst)),
-        signed < 0 ? 1 : 0, MARKET, IOC, 0, 0, 0, 0, 0, 0, 0, 0, 0, n);
+        signed < 0 ? 1 : 0, MARKET, IOC, 0, 0, 0, ...ia, 0, 0, 0, n);
     }));
     const done = legs.map((o, i) => ({ market_id: o.market_id, symbol: mkt(o.market_id).symbol, side: o.side, size: plans[i].size, price: plans[i].ref }));
     note(`pair: long ${done[0].size} ${done[0].symbol} / short ${done[1].size} ${done[1].symbol}`, "warning");
@@ -750,9 +842,9 @@ const Live = (() => {
       toClose.push({ key, m, size, signed, isAsk, worst });
     }
     if (toClose.length) {
-      const base = coi();
+      const base = coi(), ia = integratorArgs();
       await sendBatch(toClose.map((x, i) => (n) => sign("SignCreateOrder", x.m.id, base + i,
-        sizeInt(x.m, x.signed), priceInt(x.m, x.worst), x.isAsk ? 1 : 0, MARKET, IOC, 1, 0, 0, 0, 0, 0, 0, 0, 0, n)));
+        sizeInt(x.m, x.signed), priceInt(x.m, x.worst), x.isAsk ? 1 : 0, MARKET, IOC, 1, 0, 0, ...ia, 0, 0, 0, n)));
       for (const x of toClose) p[`${x.key}_qty`] = +(p[`${x.key}_qty`] - x.size).toFixed(x.m.size_decimals);
     }
     const left = list.filter((x) => x.id !== id || (f < 0.999 && x.long_qty > 0 && x.short_qty > 0));
@@ -1080,6 +1172,8 @@ const Live = (() => {
     cred = acc = null;
     fees = null;
     feesAt = 0;
+    approvedInt = null;
+    zeroIntTried = false;
     nonce = null;
     auth = { token: null, until: 0 };
     for (const k in orders) delete orders[k];
@@ -1088,7 +1182,9 @@ const Live = (() => {
 
   return {
     on: false,
-    route, connect, restore, disconnect, autoOn, autoCreate, autoOff, createKey,
+    route, connect, restore, disconnect, autoOn, autoCreate, autoOff, createKey, approveIntegrator,
+    setApprovalPrompt: (fn) => { approvalPrompt = fn; },
+    needsIntegratorApproval,
     auto: () => auto,
     saved: () => { try { return !!(sessionStorage.getItem(STORE) || localStorage.getItem(STORE)); } catch { return false; } },
     info: () => (cred ? { account_index: cred.account_index, api_key_index: cred.api_key_index } : null),

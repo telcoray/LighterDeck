@@ -19,10 +19,13 @@ import (
 
 // Config holds what the client needs from the environment.
 type Config struct {
-	URL            string  // https://mainnet.zklighter.elliot.ai
-	MaxSlippagePct float64 // worst-price margin for stop orders (MAX_SLIPPAGE_PCT, default 0.5)
-	MaxNotional    float64 // MAX_NOTIONAL_USD on the deck's own key; 0 = no cap
-	MaxOrdersDay   int     // MAX_ORDERS_PER_DAY on the deck's own key; 0 = no cap
+	URL                string  // https://mainnet.zklighter.elliot.ai
+	MaxSlippagePct     float64 // worst-price margin for stop orders (MAX_SLIPPAGE_PCT, default 0.5)
+	MaxNotional        float64 // MAX_NOTIONAL_USD on the deck's own key; 0 = no cap
+	MaxOrdersDay       int     // MAX_ORDERS_PER_DAY on the deck's own key; 0 = no cap
+	IntegratorAccount  int64   // INTEGRATOR_ACCOUNT_INDEX; 0 = disabled
+	IntegratorTakerFee uint32  // INTEGRATOR_TAKER_FEE_TICKS (1 bp = 100)
+	IntegratorMakerFee uint32  // INTEGRATOR_MAKER_FEE_TICKS (1 bp = 100)
 }
 
 // Client is the shared, keyless side: markets, public data, the HTTP connection.

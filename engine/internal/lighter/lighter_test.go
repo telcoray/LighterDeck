@@ -67,6 +67,7 @@ func (f *fakeServer) handler() http.Handler {
 	mux.HandleFunc("/api/v1/account", func(w http.ResponseWriter, r *http.Request) {
 		write(w, `{"code":200,"accounts":[{"collateral":"1000.5","available_balance":"800","total_asset_value":"1020.25",
 			"cross_asset_value":"1020.25","cross_initial_margin_requirement":"50","cross_maintenance_margin_requirement":null,
+			"approved_integrators":[{"account_index":9999,"max_perps_taker_fee":100,"max_perps_maker_fee":100,"approval_expiry":0}],
 			"positions":[
 			 {"market_id":1,"symbol":"BTC","position":"0.01000","sign":-1,"initial_margin_fraction":"20.00","margin_mode":0,
 			  "avg_entry_price":"100000.0","position_value":"1000","unrealized_pnl":"-5","realized_pnl":"1","liquidation_price":"150000","allocated_margin":"0"},
@@ -490,6 +491,32 @@ func TestBothECDSAAndSchnorrKeysSign(t *testing.T) {
 	}
 	if len(f.txs) != 2 {
 		t.Fatalf("expected 2 signed txs (ECDSA + Schnorr), got %d", len(f.txs))
+	}
+}
+
+func TestIntegratorAttributes(t *testing.T) {
+	f, tr := setup(t)
+	ctx := context.Background()
+	tr.c.Cfg.IntegratorAccount = 9999
+	tr.c.Cfg.IntegratorTakerFee = 100
+	tr.c.Cfg.IntegratorMakerFee = 100
+	// Before Account() reads approved_integrators, orders send without integrator attributes.
+	if _, err := tr.MarketOrder(ctx, 1, 0.01, 100000, false); err != nil {
+		t.Fatal(err)
+	}
+	if f.txs[0]["L2TxAttributes"] != nil {
+		t.Fatalf("unapproved should not attach integrator: %v", f.txs[0])
+	}
+	// After Account() reads approved_integrators (account_index=9999, tier=premium), orders carry 9999 + 100/100.
+	if _, err := tr.Account(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tr.MarketOrder(ctx, 1, 0.01, 100000, false); err != nil {
+		t.Fatal(err)
+	}
+	attrs, _ := f.txs[1]["L2TxAttributes"].(map[string]any)
+	if num(attrs["1"]) != 9999 || num(attrs["2"]) != 100 || num(attrs["3"]) != 100 {
+		t.Fatalf("expected integrator 9999 with 100/100 fees in L2TxAttributes, got: %v", f.txs[1])
 	}
 }
 

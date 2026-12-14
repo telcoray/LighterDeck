@@ -62,10 +62,13 @@ func main() {
 	}
 
 	client := lighter.NewClient(lighter.Config{
-		URL:            env("LIGHTER_URL", "https://mainnet.zklighter.elliot.ai"),
-		MaxSlippagePct: envFloat("MAX_SLIPPAGE_PCT", 0.5),
-		MaxNotional:    envFloat("MAX_NOTIONAL_USD", 0),
-		MaxOrdersDay:   int(envFloat("MAX_ORDERS_PER_DAY", 0)),
+		URL:                env("LIGHTER_URL", "https://mainnet.zklighter.elliot.ai"),
+		MaxSlippagePct:     envFloat("MAX_SLIPPAGE_PCT", 0.5),
+		MaxNotional:        envFloat("MAX_NOTIONAL_USD", 0),
+		MaxOrdersDay:       int(envFloat("MAX_ORDERS_PER_DAY", 0)),
+		IntegratorAccount:  int64(envFloat("INTEGRATOR_ACCOUNT_INDEX", 0)),
+		IntegratorTakerFee: uint32(envFloat("INTEGRATOR_TAKER_FEE_TICKS", 0)),
+		IntegratorMakerFee: uint32(envFloat("INTEGRATOR_MAKER_FEE_TICKS", 0)),
 	})
 	for {
 		err := client.LoadMarkets(ctx)

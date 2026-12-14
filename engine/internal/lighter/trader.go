@@ -64,12 +64,22 @@ type Trader struct {
 	fees   *Fees
 	feesAt time.Time
 
+	intMu  sync.Mutex
+	intApp integratorApproval
+
 	coiMu   sync.Mutex
 	lastCOI int64
 
 	dayMu sync.Mutex
 	day   string
 	dayN  int
+}
+
+type integratorApproval struct {
+	approved bool
+	maxTaker uint32
+	maxMaker uint32
+	expiry   int64
 }
 
 func NewTrader(c *Client, caps bool) *Trader { return &Trader{c: c, caps: caps} }
@@ -87,6 +97,9 @@ func (t *Trader) SetKey(account int64, keyIndex int, privateKey string) error {
 	t.feesMu.Lock()
 	t.fees, t.feesAt = nil, time.Time{}
 	t.feesMu.Unlock()
+	t.intMu.Lock()
+	t.intApp = integratorApproval{}
+	t.intMu.Unlock()
 	if privateKey == "" {
 		t.tx, t.account, t.keyIndex = nil, 0, 0
 		return nil
@@ -265,6 +278,12 @@ func (t *Trader) Account(ctx context.Context) (*Account, error) {
 				Liq        flex   `json:"liquidation_price"`
 				Margin     flex   `json:"allocated_margin"`
 			} `json:"positions"`
+			ApprovedIntegrators []struct {
+				AccountIndex     int64  `json:"account_index"`
+				MaxPerpsTakerFee uint32 `json:"max_perps_taker_fee"`
+				MaxPerpsMakerFee uint32 `json:"max_perps_maker_fee"`
+				ApprovalExpiry   int64  `json:"approval_expiry"`
+			} `json:"approved_integrators"`
 		} `json:"accounts"`
 	}
 	if err := t.c.get(ctx, "/api/v1/account", url.Values{"by": {"index"}, "value": {fmt.Sprint(account)}}, "", &data); err != nil {
@@ -301,6 +320,19 @@ func (t *Trader) Account(ctx context.Context) (*Account, error) {
 		out.Positions = append(out.Positions, Position{MarketID: p.MarketID, Symbol: p.Symbol, Size: size,
 			Entry: dp(float64(p.Entry)), Value: float64(p.Value), Upnl: float64(p.Upnl), Rpnl: float64(p.Rpnl),
 			Liq: dp(float64(p.Liq)), Margin: float64(p.Margin), Leverage: lev, Cross: p.MarginMode == 0})
+	}
+	if cfgIdx := t.c.Cfg.IntegratorAccount; cfgIdx > 0 {
+		var app integratorApproval
+		nowMs := time.Now().UnixMilli()
+		for _, a := range acc.ApprovedIntegrators {
+			if a.AccountIndex == cfgIdx && (a.ApprovalExpiry == 0 || a.ApprovalExpiry > nowMs) {
+				app = integratorApproval{approved: true, maxTaker: a.MaxPerpsTakerFee, maxMaker: a.MaxPerpsMakerFee, expiry: a.ApprovalExpiry}
+				break
+			}
+		}
+		t.intMu.Lock()
+		t.intApp = app
+		t.intMu.Unlock()
 	}
 	out.Fees = t.feeRates(ctx)
 	return out, nil
@@ -607,9 +639,42 @@ func expiry(e int64) int64 {
 	return e
 }
 
+func (t *Trader) integratorAttrs() *lgtypes.L2TxAttributes {
+	idx := t.c.Cfg.IntegratorAccount
+	if idx <= 0 {
+		return nil
+	}
+	t.intMu.Lock()
+	app := t.intApp
+	t.intMu.Unlock()
+	if !app.approved || (app.expiry > 0 && app.expiry <= time.Now().UnixMilli()) {
+		return nil
+	}
+	attr := &lgtypes.L2TxAttributes{IntegratorAccountIndex: &idx}
+	t.feesMu.Lock()
+	fees := t.fees
+	t.feesMu.Unlock()
+	paid := false
+	if fees != nil && fees.Tier != nil {
+		s := strings.ToLower(strings.TrimSpace(fmt.Sprint(fees.Tier)))
+		paid = s != "" && !strings.HasPrefix(s, "standard") && s != "0"
+	}
+	if paid {
+		if tk := min(t.c.Cfg.IntegratorTakerFee, app.maxTaker); tk > 0 {
+			attr.IntegratorTakerFee = &tk
+		}
+		if mk := min(t.c.Cfg.IntegratorMakerFee, app.maxMaker); mk > 0 {
+			attr.IntegratorMakerFee = &mk
+		}
+	}
+	return attr
+}
+
 func (t *Trader) createOrder(ctx context.Context, what string, o *lgtypes.CreateOrderTxReq) error {
 	o.OrderExpiry = expiry(o.OrderExpiry)
+	attrs := t.integratorAttrs()
 	return t.send(ctx, what, func(tx *lgclient.TxClient, ops *lgtypes.TransactOpts) (txtypes.TxInfo, error) {
+		ops.TxAttributes = attrs
 		return tx.GetCreateOrderTransaction(o, ops)
 	})
 }
@@ -708,7 +773,9 @@ func (t *Trader) Entry(ctx context.Context, marketID int, size float64, kind str
 	for _, o := range orders {
 		o.OrderExpiry = expiry(o.OrderExpiry)
 	}
+	attrs := t.integratorAttrs()
 	return coi, t.send(ctx, label, func(tx *lgclient.TxClient, ops *lgtypes.TransactOpts) (txtypes.TxInfo, error) {
+		ops.TxAttributes = attrs
 		return tx.GetCreateGroupedOrdersTransaction(&lgtypes.CreateGroupedOrdersTxReq{GroupingType: group, Orders: orders}, ops)
 	})
 }
@@ -739,7 +806,9 @@ func (t *Trader) StopOrder(ctx context.Context, marketID int, posSize, trigger f
 }
 
 func (t *Trader) modify(ctx context.Context, what string, req *lgtypes.ModifyOrderTxReq) error {
+	attrs := t.integratorAttrs()
 	return t.send(ctx, what, func(tx *lgclient.TxClient, ops *lgtypes.TransactOpts) (txtypes.TxInfo, error) {
+		ops.TxAttributes = attrs
 		return tx.GetModifyOrderTransaction(req, ops)
 	})
 }

@@ -58,7 +58,10 @@ class GoHost:
     async def _spawn(self):
         env = {**os.environ, "ENGINE_TOKEN": self.token, "ENGINE_STDIN_WATCH": "1", "DATA_DIR": str(config.DATA_DIR),
                "LIGHTER_URL": config.LIGHTER_URL, "MAX_SLIPPAGE_PCT": str(config.MAX_SLIPPAGE_PCT),
-               "MAX_NOTIONAL_USD": str(config.MAX_NOTIONAL_USD or 0), "MAX_ORDERS_PER_DAY": str(config.MAX_ORDERS_PER_DAY or 0)}
+               "MAX_NOTIONAL_USD": str(config.MAX_NOTIONAL_USD or 0), "MAX_ORDERS_PER_DAY": str(config.MAX_ORDERS_PER_DAY or 0),
+               "INTEGRATOR_ACCOUNT_INDEX": str(config.INTEGRATOR_ACCOUNT_INDEX or 0),
+               "INTEGRATOR_TAKER_FEE_TICKS": str(config.INTEGRATOR_TAKER_FEE_TICKS or 0),
+               "INTEGRATOR_MAKER_FEE_TICKS": str(config.INTEGRATOR_MAKER_FEE_TICKS or 0)}
         env.pop("LIGHTER_API_PRIVATE_KEY", None)  # keys go over the local connection, never in its environment
         self.proc = await asyncio.create_subprocess_exec(
             str(self.binary), stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,

@@ -260,6 +260,13 @@ async def info(request: Request):
         "network": "testnet" if "testnet" in config.LIGHTER_URL else "robinhood" if "api.rh.lighter" in config.LIGHTER_URL else "mainnet",
         "network_sites": config.NETWORK_SITES,
         "ws_url": config.LIGHTER_WS, "lighter_url": config.LIGHTER_URL,
+        "integrator": {
+            "account_index": config.INTEGRATOR_ACCOUNT_INDEX,
+            "taker_fee": config.INTEGRATOR_TAKER_FEE_TICKS,
+            "maker_fee": config.INTEGRATOR_MAKER_FEE_TICKS,
+            "taker_bps": config.INTEGRATOR_TAKER_FEE_BPS,
+            "maker_bps": config.INTEGRATOR_MAKER_FEE_BPS,
+        } if config.INTEGRATOR_ACCOUNT_INDEX else None,
         "limits": {**risk.limits, "hard_cap_usd": config.MAX_NOTIONAL_USD,
                    "max_orders_per_day": config.MAX_ORDERS_PER_DAY},
         "markets": sorted((m.to_dict() for m in api.markets.values()), key=lambda m: -m["volume_usd"]),
