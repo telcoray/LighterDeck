@@ -2393,8 +2393,26 @@ async function loadFundingHistory() {
   fundView.chart.timeScale().fitContent();
 }
 
+// the 24h change a favourite shows in the bar (a spread: its ratio's), null when not known yet
+function favChange(s) {
+  const pr = pairOf(s);
+  if (pr) {
+    const [pa, pb] = [prices[pr[0].id], prices[pr[1].id]];
+    return pa && pb ? ((1 + pa.change / 100) / (1 + pb.change / 100) - 1) * 100 : null;
+  }
+  const p = bySymbol[s] && prices[bySymbol[s].id];
+  return p ? p.change : null;
+}
+// the sort button: the bar ordered by 24h change, best first (unknown ones last), without touching the user's
+// own order, which comes back with a second click. Remembered on this device.
+let tickerByChange = load("tickerByChange", false);
 // the favourites as the bar shows them: the number keys follow this order (1 is the first, 0 the tenth)
-const shownFavs = () => favs.filter((s) => bySymbol[s] || pairOf(s));
+const shownFavs = () => {
+  const list = favs.filter((s) => bySymbol[s] || pairOf(s));
+  if (!tickerByChange) return list;
+  const key = (s) => favChange(s) ?? -Infinity;
+  return list.sort((a, b) => key(b) - key(a));
+};
 
 function renderTicker() {
   if (tickerDrag) return; // don't rebuild the row under the pointer
@@ -2406,7 +2424,7 @@ function renderTicker() {
     if (pr) { // a spread: its ratio and the ratio's 24h change, as in the market bar
       const [pa, pb] = [prices[pr[0].id], prices[pr[1].id]];
       const xa = pa && (pa.last || pa.mark), xb = pb && (pb.last || pb.mark), r = xa && xb ? xa / xb : null;
-      const chg = pa && pb ? ((1 + pa.change / 100) / (1 + pb.change / 100) - 1) * 100 : null;
+      const chg = favChange(s);
       return `<button class="tk${active === s ? " active" : ""}" data-sym="${esc(s)}"${key}>
         <span class="pair-ico">${ico(pr[0].symbol, "xs")}${ico(pr[1].symbol, "xs")}</span><b>${esc(s)}</b><span class="num">${r ? fp(r, { price_decimals: ratioDecimals(r) }) : "—"}</span>
         <span class="chg ${chg !== null ? cls(chg) : ""}">${chg !== null ? fpct(chg) : ""}</span></button>`;
@@ -2417,7 +2435,19 @@ function renderTicker() {
       ${ico(s, "xs")}<b>${s}</b><span class="num">${p ? fp(p.last || p.mark, m) : "—"}</span>
       <span class="chg ${p ? cls(p.change) : ""}">${p ? fpct(p.change) : ""}</span></button>`;
   }).join("");
+  updateTickerSort();
   updateTickerArrows();
+}
+
+function updateTickerSort() {
+  const b = $("#tickerSort");
+  b.classList.toggle("hidden", shownFavs().length < 2);
+  b.classList.toggle("on", tickerByChange);
+  $(".ticker").classList.toggle("has-sort", !b.classList.contains("hidden"));
+  const label = t(tickerByChange ? "Torna al tuo ordine" : "Ordina per variazione 24h");
+  b.title = label;
+  b.setAttribute("aria-label", label);
+  b.setAttribute("aria-pressed", tickerByChange);
 }
 
 // favourites row wider than the screen: the mouse wheel scrolls it sideways, and an arrow shows on each side
@@ -2452,6 +2482,11 @@ function updateTickerFold() {
 
 function wireTickerScroll() {
   const box = $("#ticker");
+  $("#tickerSort").onclick = () => {
+    tickerByChange = !tickerByChange;
+    store("tickerByChange", tickerByChange);
+    renderTicker();
+  };
   $("#tickerFold").onclick = () => {
     tickerOneRow = $(".ticker").classList.contains("wrap");
     store("tickerOneRow", tickerOneRow);
@@ -2596,7 +2631,7 @@ function wireTickerDrag() {
   };
   box.addEventListener("pointerdown", (e) => {
     const el = e.target.closest(".tk");
-    if (!el || e.button !== 0) return;
+    if (!el || e.button !== 0 || tickerByChange) return; // sorted by change: the user's order isn't on screen to move
     const d = tickerDrag = { el, x0: e.clientX, y0: e.clientY, left0: el.offsetLeft, top0: el.offsetTop, moved: false, id: e.pointerId,
       touch: e.pointerType !== "mouse", lifted: false };
     if (d.touch) d.timer = setTimeout(() => {

@@ -1747,6 +1747,16 @@ option { background: var(--surface); color: var(--text); }
 .tk-fold:hover svg { border-color: var(--line-3); }
 .ticker:not(.wrap) .tk-fold path { transform: rotate(180deg); transform-box: fill-box; transform-origin: center; } /* only the chevron turns, not its box */
 .ticker.has-fold .tk-arrow.right { right: 32px; }
+/* the sort-by-change button, before the fold arrow; lit while the bar is sorted */
+.tk-sort { flex: none; margin-left: auto; margin-top: 2px; display: flex; align-items: center; color: var(--text-2); }
+.tk-sort + .tk-fold { margin-left: 4px; }
+.tk-sort svg { box-sizing: content-box; padding: 4px; border: 1px solid var(--line-2); border-radius: 4px; background: var(--raised); }
+.tk-sort:hover { color: var(--text); }
+.tk-sort:hover svg { border-color: var(--line-3); }
+.tk-sort.on { color: var(--blue); }
+.tk-sort.on svg { border-color: var(--blue); }
+.ticker.has-sort .tk-arrow.right { right: 32px; }
+.ticker.has-sort.has-fold .tk-arrow.right { right: 58px; }
 
 /* "Create a key with my wallet" above the paste steps, then a divider */
 .key-create { margin-bottom: 14px; }

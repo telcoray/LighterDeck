@@ -392,6 +392,8 @@ const EN = {
   "Changelog": "Changelog",
   "Riduci a una riga": "Fold to one row",
   "Mostra tutti i preferiti": "Show every favourite",
+  "Ordina per variazione 24h": "Sort by 24h change",
+  "Torna al tuo ordine": "Back to your order",
   "Annualizzato": "Annualized",
   "Lato che incassa": "Side that collects",
   "Al giorno su $1.000": "Per day on $1,000",
