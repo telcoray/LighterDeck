@@ -916,7 +916,17 @@ const Live = (() => {
   async function waitListed(p) {
     for (let i = 0; i < 60; i++) { // into a block, then listed on the account: usually seconds, up to a minute or so
       const list = await get("apikeys", { account_index: p.account_index, api_key_index: p.api_key_index }).catch(() => null);
-      if (list && (list.api_keys || []).some((x) => x.api_key_index === p.api_key_index && String(x.public_key).toLowerCase() === p.pub)) {
+      const hit = list && (list.api_keys || []).find((x) => x.api_key_index === p.api_key_index &&
+        (p.ecdsa ? !!x.public_key : String(x.public_key).toLowerCase().replace(/^0x/, "") === p.pub));
+      if (hit) {
+        if (p.ecdsa) {
+          // For ECDSA keys /apikeys returns the derived address rather than the raw compressed pubkey:
+          // prove this exact key is active by sending an auth token signed with it.
+          const tok = window.CreateAuthToken(Math.floor((Date.now() + 10 * 60000) / 1000), p.api_key_index, p.account_index);
+          const ok = tok && tok.authToken && await fetch(`${net.url}/api/v1/accountActiveOrders?account_index=${p.account_index}&market_id=0`,
+            { headers: { authorization: tok.authToken } }).then((r) => r.ok).catch(() => false);
+          if (!ok) { await new Promise((ok) => setTimeout(ok, 1500)); continue; }
+        }
         await new Promise((ok) => setTimeout(ok, 2000)); // a moment more before the first signed request
         return { api_key_index: p.api_key_index, key: p.key };
       }
@@ -930,7 +940,9 @@ const Live = (() => {
   async function createKey({ account_index, api_key_index, provider, address, step = () => {}, purpose = "browser" }) {
     await loadSigner();
     if (pendingKey && pendingKey.account_index === account_index && pendingKey.purpose === purpose) { step("register"); return waitListed(pendingKey); }
-    const k = window.GenerateAPIKey();
+    // Lighter Core supports ECDSA keys (ChangeECDSAPubKey); Robinhood Chain currently uses Schnorr (ChangePubKey).
+    const ecdsa = net.chain !== 466324;
+    const k = ecdsa ? window.GenerateAPIKey() : window.GenerateSchnorrAPIKey();
     if (!k || k.error) err(k ? k.error : t("Impossibile generare la chiave"));
     const hex0x = (s) => (s.startsWith("0x") ? s : "0x" + s);
     const made = window.CreateClient(net.url, k.privateKey, net.chain, api_key_index, account_index);
@@ -938,7 +950,7 @@ const Live = (() => {
     const { nonce: n } = await get("nextNonce", { account_index, api_key_index });
     // registering on an index in use would replace the key there: one that has sent anything is looked up first
     if (n > 0 && (await keyIndexes(account_index)).includes(api_key_index)) err(t("Indice già usato da un'altra chiave: riprova"));
-    const tx = window.SignChangePubKey(hex0x(k.publicKey), 0, n, api_key_index, account_index);
+    const tx = (ecdsa ? window.SignChangeECDSAPubKey : window.SignChangePubKey)(hex0x(k.publicKey), 0, n, api_key_index, account_index);
     if (!tx || tx.error) err(tx ? tx.error : t("Firma non riuscita"));
     if (!tx.messageToSign) err(t("Firma non riuscita"));
     step("sign");
@@ -956,7 +968,7 @@ const Live = (() => {
       body: new URLSearchParams({ tx_type: tx.txType, tx_info: JSON.stringify(txInfo) }) });
     const body = await r.json().catch(() => ({}));
     if (!r.ok || body.code !== 200) err(body.message || `sendTx: ${r.status}`);
-    pendingKey = { account_index, api_key_index, purpose, key: k.privateKey, pub: hex0x(k.publicKey).slice(2).toLowerCase() };
+    pendingKey = { account_index, api_key_index, purpose, ecdsa, key: k.privateKey, pub: hex0x(k.publicKey).slice(2).toLowerCase() };
     return waitListed(pendingKey);
   }
 
@@ -1020,7 +1032,7 @@ const Live = (() => {
     const address = (addresses || []).find((a) => a.toLowerCase() === owner);
     if (!address) err(t("Nel wallet scegli {addr}: è l'indirizzo di questo conto Lighter", { addr: owner.slice(0, 6) + "…" + owner.slice(-4) }));
     const used = [...(await keyIndexes(account_index)), cred.api_key_index];
-    let api_key_index = 3; // 0-2 belong to Lighter's apps
+    let api_key_index = 4; // 0-3 belong to Lighter's apps
     while (used.includes(api_key_index)) api_key_index++;
     if (api_key_index > 254) err(t("Nessun indice libero per una nuova chiave"));
     const made = await createKey({ account_index, api_key_index, provider, address, step, purpose: "auto" });

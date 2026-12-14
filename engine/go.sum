@@ -22,8 +22,8 @@ github.com/decred/dcrd/crypto/blake256 v1.0.0 h1:/8DMNYp9SGi5f0w7uCm6d6M4OU2rGFK
 github.com/decred/dcrd/crypto/blake256 v1.0.0/go.mod h1:sQl2p6Y26YV+ZOcSTP6thNdn47hh8kt6rqSlvmrXFAc=
 github.com/decred/dcrd/dcrec/secp256k1/v4 v4.0.1 h1:YLtO71vCjJRCBcrPMtQ9nqBsqpA1m5sE92cU+pd5Mcc=
 github.com/decred/dcrd/dcrec/secp256k1/v4 v4.0.1/go.mod h1:hyedUtir6IdtD/7lIxGeCxkaw7y45JueMRL4DIyJDKs=
-github.com/elliottech/lighter-go v1.0.13 h1:a6WSHr0/aeDzq0M+N+zsV6MqMuGohJB3ePI+leTmHZE=
-github.com/elliottech/lighter-go v1.0.13/go.mod h1:MjOQMIBSfz6MbWiPoigLJGdM5HtK76uFOyIaf59uBdk=
+github.com/elliottech/lighter-go v1.0.16 h1:dsCkwSQWOg8d17L/+CTl7+/N548JT5oVpd2sM03D2EU=
+github.com/elliottech/lighter-go v1.0.16/go.mod h1:MjOQMIBSfz6MbWiPoigLJGdM5HtK76uFOyIaf59uBdk=
 github.com/elliottech/poseidon_crypto v0.0.15 h1:+f/YTnIFEWX1Xss75Ky7QRvhDpR372XAAMtpWxKvp+k=
 github.com/elliottech/poseidon_crypto v0.0.15/go.mod h1:/nFxH8V+3yk3eakI+Arlu5U8XwRXgydBvsiwfA/yYrg=
 github.com/ethereum/c-kzg-4844 v1.0.0 h1:0X1LBXxaEtYD9xsyj9B9ctQEZIpnvVDeoBx8aHEwTNA=

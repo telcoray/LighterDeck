@@ -470,6 +470,29 @@ func TestWSDropAfterAcceptConfirmedViaNonce(t *testing.T) {
 	}
 }
 
+func TestBothECDSAAndSchnorrKeysSign(t *testing.T) {
+	f, tr := setup(t)
+	ctx := context.Background()
+	// setup() uses GenerateAPIKey() (ECDSA in lighter-go v1.0.16+).
+	if _, err := tr.StopOrder(ctx, 1, 0.01, 99500, "sl"); err != nil {
+		t.Fatalf("ECDSA signing failed: %v", err)
+	}
+	// Legacy Schnorr keys must continue to work during transition and on Robinhood Chain.
+	skey, _, err := lgclient.GenerateSchnorrAPIKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tr.SetKey(123456, 4, skey); err != nil {
+		t.Fatalf("Schnorr SetKey failed: %v", err)
+	}
+	if _, err := tr.StopOrder(ctx, 1, 0.01, 99400, "sl"); err != nil {
+		t.Fatalf("Schnorr signing failed: %v", err)
+	}
+	if len(f.txs) != 2 {
+		t.Fatalf("expected 2 signed txs (ECDSA + Schnorr), got %d", len(f.txs))
+	}
+}
+
 func TestCaps(t *testing.T) {
 	_, tr := setup(t)
 	tr.c.Cfg.MaxNotional = 500

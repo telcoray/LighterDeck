@@ -15,13 +15,13 @@ leaves the browser.
 
 ## Build
 
-- source: lighter-go commit `aefa96848a105d82a6bbb55d3d05663293a71713`
-- Go 1.26.8, then gzip -9 -n
+- source: lighter-go `v1.0.16`
+- Go 1.27.4, then gzip -9 -n
 
 ```
 CGO_ENABLED=0 GOOS=js GOARCH=wasm go build -mod=readonly -trimpath -buildvcs=false -ldflags="-s -w" -o lighter-signer.wasm ./wasm/
 gzip -9 -n lighter-signer.wasm
 ```
 
-- sha256 of `lighter-signer.wasm`: `a6b66ca455ee3f2b88cd6520ee09139c04305d081c3cf326fc8c84d82df80e40`
+- sha256 of `lighter-signer.wasm`: `eab3efa8d9dc820aa469075ce4a128faf0dbc1e44bbf5c3a6481576d3cb7da3e`
 - `wasm_exec.js` from the same Go release (`$GOROOT/lib/wasm/wasm_exec.js`)
