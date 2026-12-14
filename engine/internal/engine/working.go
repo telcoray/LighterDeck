@@ -305,13 +305,21 @@ func (e *Engine) chase(ctx context.Context, r *Rule) (bool, error) {
 		oi := *st.OrderIndex
 		return true, e.io(func() error { return e.api.CancelOrder(ctx, mid, oi) })
 	}
-	if !st.Expiring && target != st.Price && now-st.Moved >= FastModifyEvery {
+	if !st.Expiring && target != st.Price && now >= e.rateUntil && now-st.Moved >= e.trailEvery() {
 		if err := e.priceGuard(mid, side, target); err != nil {
 			return true, err
 		}
 		st.Moved = now
 		oi, size := *st.OrderIndex, st.Done+st.Remaining // the whole order: Lighter keeps what already filled
 		if err := e.io(func() error { return e.api.ModifyOrder(ctx, mid, oi, size, target) }); err != nil {
+			if rateLimited(err) {
+				first := e.now() >= e.rateUntil
+				e.rateUntil = e.now() + RateLimitPause
+				if first {
+					e.note(fmt.Sprintf("%s: Lighter's limit on transactions reached; pausing modifies for %.0f s", e.describe(r), RateLimitPause), "warning", r)
+				}
+				return true, nil
+			}
 			return true, err
 		}
 		st.Price = target

@@ -54,12 +54,28 @@ func (e *Engine) trailDistance(ctx context.Context, r *Rule, best, leverage floa
 	return 0, nil
 }
 
-// trailEvery: how often one managed stop may move, so that together they stay within the account's budget
-// (lock held)
+// paidTier reports whether the account is on a paid tier (Plus, Advanced/Premium, Builder),
+// which has much higher tx rate limits than Standard (40 tx/min).
+func (e *Engine) paidTier() bool {
+	if e.account == nil || e.account.Fees == nil || e.account.Fees.Tier == nil {
+		return false
+	}
+	t := strings.ToLower(strings.TrimSpace(fmt.Sprint(e.account.Fees.Tier)))
+	return t != "" && !strings.HasPrefix(t, "standard") && t != "0"
+}
+
+// trailEvery: how often one managed stop or chased order may move, so that together they stay within a
+// Standard account's 40 tx/min budget (2s x N <= 30 tx/min); paid tiers keep FastModifyEvery (1s). (lock held)
 func (e *Engine) trailEvery() float64 {
+	if e.paidTier() {
+		return FastModifyEvery
+	}
 	n := 0
 	for _, x := range e.rules {
-		if x.Enabled && x.Type == "managed_stop" && x.State.Stop != nil {
+		if !x.Enabled {
+			continue
+		}
+		if (x.Type == "managed_stop" && x.State.Stop != nil) || (x.Type == "chase" && x.State.Coi != 0) {
 			n++
 		}
 	}

@@ -344,3 +344,32 @@ func countLogs(r *rig, part string) int {
 	}
 	return n
 }
+
+func TestTrailEveryPaidTierAndChase(t *testing.T) {
+	r := newRig(t, true)
+	r.withPosition(1)
+	r.addStop(t, "trail_pct", 1.0)
+	r.quote(100.9, 101.1)
+	r.eng.React(ctx, 1) // places stop (N=1)
+	check(t, "standard with 1 stop: 2s", r.eng.trailEvery() == 2*FastModifyEvery, r.eng.trailEvery())
+
+	// Adding an active Chase on Standard shares the budget: N=2 -> 4s.
+	r.start(t, "chase", 1, 1.0)
+	r.eng.Work(ctx) // places chase order (Coi != 0)
+	check(t, "standard with 1 stop + 1 chase: 4s", r.eng.trailEvery() == 4, r.eng.trailEvery())
+
+	// Paid tiers (Advanced / Plus / Premium) stay at FastModifyEvery (1s).
+	for _, tier := range []string{"plus", "advanced", "advanced_3", "premium"} {
+		r.eng.SetAccount(&lighter.Account{
+			Positions: []lighter.Position{{MarketID: 1, Symbol: "BTC", Size: 1, Entry: 100}},
+			Fees:      &lighter.Fees{Tier: tier},
+		})
+		check(t, "paid tier "+tier+": 1s", r.eng.trailEvery() == FastModifyEvery, r.eng.trailEvery())
+	}
+	// Explicit "standard" tier still uses 2xN.
+	r.eng.SetAccount(&lighter.Account{
+		Positions: []lighter.Position{{MarketID: 1, Symbol: "BTC", Size: 1, Entry: 100}},
+		Fees:      &lighter.Fees{Tier: "standard"},
+	})
+	check(t, "explicit standard tier: 4s", r.eng.trailEvery() == 4, r.eng.trailEvery())
+}
