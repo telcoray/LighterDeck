@@ -101,7 +101,7 @@ const Live = (() => {
     for (const l of st.logs || []) { autoSeq = Math.max(autoSeq, l.seq); logs.push({ seq: ++seq, ts: l.ts, msg: l.msg, level: l.level }); }
     if (logs.length > 200) logs.splice(0, logs.length - 200);
     const was = JSON.stringify(auto);
-    auto = { on: !!st.on, api_key_index: st.api_key_index, armed: !!st.armed, stops: st.stops || {}, exits: st.exits || {}, working: st.working || {}, pairs: st.pairs || [] };
+    auto = { on: !!st.on, api_key_index: st.api_key_index, schnorr: !!st.schnorr, armed: !!st.armed, stops: st.stops || {}, exits: st.exits || {}, working: st.working || {}, pairs: st.pairs || [] };
     if (JSON.stringify(auto) !== was) changed = true;
   }
 
@@ -1029,11 +1029,20 @@ const Live = (() => {
 
   const keyIndexes = async (account_index) => ((await get("apikeys", { account_index, api_key_index: 255 })).api_keys || []).map((k) => k.api_key_index);
 
+  // Lighter is retiring its first keys, Schnorr (40 bytes; the ECDSA ones that replace them are 32). The old ones in
+  // use here: the browser's and the automations' on the server. Robinhood Chain still has only Schnorr.
+  const ecdsaNet = () => net.chain !== 466324;
+  function oldKeys() {
+    if (!cred || !ecdsaNet()) return {};
+    return { browser: String(cred.key).trim().replace(/^0x/i, "").length === 80 ? cred.api_key_index : null,
+      auto: auto.on && auto.schnorr ? auto.api_key_index : null };
+  }
+
   async function createKey({ account_index, api_key_index, provider, address, step = () => {}, purpose = "browser" }) {
     await loadSigner();
     if (pendingKey && pendingKey.account_index === account_index && pendingKey.purpose === purpose) { step("register"); return waitListed(pendingKey); }
     // Lighter Core supports ECDSA keys (ChangeECDSAPubKey); Robinhood Chain currently uses Schnorr (ChangePubKey).
-    const ecdsa = net.chain !== 466324;
+    const ecdsa = ecdsaNet();
     const k = ecdsa ? window.GenerateAPIKey() : window.GenerateSchnorrAPIKey();
     if (!k || k.error) err(k ? k.error : t("Impossibile generare la chiave"));
     const hex0x = (s) => (s.startsWith("0x") ? s : "0x" + s);
@@ -1185,6 +1194,8 @@ const Live = (() => {
     route, connect, restore, disconnect, autoOn, autoCreate, autoOff, createKey, approveIntegrator,
     setApprovalPrompt: (fn) => { approvalPrompt = fn; },
     needsIntegratorApproval,
+    oldKeys,
+    remembered: () => { try { return !!localStorage.getItem(STORE); } catch { return false; } },
     auto: () => auto,
     saved: () => { try { return !!(sessionStorage.getItem(STORE) || localStorage.getItem(STORE)); } catch { return false; } },
     info: () => (cred ? { account_index: cred.account_index, api_key_index: cred.api_key_index } : null),

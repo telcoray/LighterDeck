@@ -37,6 +37,7 @@ class Users:
         self.api, self.feed, self.calendar, self.book = api, feed, calendar, book
         self.go = go  # engine_go.GoHost: the engines run in the Go engine
         self.engines = {}   # account -> Engine
+        self.schnorr = set()  # accounts whose key is of Lighter's old type: the page asks to replace it
         self._tasks = {}    # account -> its engine's loop
         self._tokens = {}   # auth token -> (account, api key index, valid until)
         self._lock = asyncio.Lock()
@@ -80,6 +81,9 @@ class Users:
                 log.warning("#%s automations not started: %s", account, e)
 
     async def _run(self, account, sealed):
+        # 40 bytes is a Schnorr key, 32 an ECDSA one (as Lighter's signer tells them apart)
+        old = len(self._open(account, sealed).strip().removeprefix("0x")) == 80
+        (self.schnorr.add if old else self.schnorr.discard)(account)
         if self.go:  # the Go engine signs with the key: it gets it decrypted, over its local connection
             engine = await self.go.start_user(account, sealed["api_key_index"], self._open(account, sealed), self._dir(account))
             self.engines[account] = engine
@@ -97,13 +101,13 @@ class Users:
         if key_index == browser_key_index:
             raise ValueError("same key")
         async with self._lock:
+            api = UserAPI(self.api, account, key_index)
+            await api.connect(private_key)  # ValueError when Lighter doesn't accept it: a key already here keeps working
+            await api.close()
             await self.turn_off(account, keep_rules=True)
             d = self._dir(account)
             d.mkdir(parents=True, exist_ok=True)
             sealed = self._seal(account, key_index, private_key)
-            api = UserAPI(self.api, account, key_index)
-            await api.connect(private_key)  # ValueError when Lighter doesn't accept it: nothing is kept
-            await api.close()
             f = d / "key.json"
             f.write_text(json.dumps(sealed))
             try:

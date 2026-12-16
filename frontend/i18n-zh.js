@@ -824,3 +824,16 @@ Object.assign(DICTS.zh, { "No VPS to rent, set up and keep running: the server i
 Object.assign(DICTS.zh, { "Show positions and balance": "显示持仓和余额", "Hide positions and balance": "隐藏持仓和余额" });
 Object.assign(DICTS.zh, { "Next events": "即将发布" });
 Object.assign(DICTS.zh, { "Sort by 24h change": "按 24 小时涨跌幅排序", "Back to your order": "恢复你的顺序" });
+Object.assign(DICTS.zh, {
+  "Replace": "更换",
+  "Create the new key": "创建新密钥",
+  "New API key": "新的 API 密钥",
+  "Lighter is retiring Schnorr keys, like your API key {keys}: create a new one, then delete the old one.": "Lighter 正在淘汰 Schnorr 密钥，你的 API 密钥 {keys} 就是这种类型：请创建新密钥，然后删除旧密钥。",
+  "Key #{n} is a Schnorr key, a type Lighter is retiring. Create a new one: it takes its place here, then you delete the old one on Lighter.": "密钥 #{n} 是 Lighter 正在淘汰的 Schnorr 类型。创建新密钥后，它会在这里取代旧密钥，然后请在 Lighter 上删除旧密钥。",
+  "The new key is in place. Now delete the old one ({keys}) on Lighter.": "新密钥已生效。现在请在 Lighter 上删除旧密钥（{keys}）。",
+  "New key active: now delete the old one, #{n}, on Lighter's API keys page": "新密钥已启用：现在请在 Lighter 的 API keys 页面删除旧密钥 #{n}",
+  "This wallet isn't the one of account #{acc}: pick the other one in the wallet": "此钱包不属于账户 #{acc}：请在钱包中选择另一个地址",
+  "This key is a Schnorr key, a type Lighter is retiring. Replace it here: trailing stops, rules and Auto stay as they are.": "此密钥是 Lighter 正在淘汰的 Schnorr 类型。在这里更换即可：追踪止损、规则和 Auto 均保持不变。",
+  "Replace with my wallet": "用钱包更换",
+  "Replace the key": "更换密钥",
+});

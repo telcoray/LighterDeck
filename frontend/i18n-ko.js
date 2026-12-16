@@ -824,3 +824,16 @@ Object.assign(DICTS.ko, { "No VPS to rent, set up and keep running: the server i
 Object.assign(DICTS.ko, { "Show positions and balance": "포지션과 잔고 보기", "Hide positions and balance": "포지션과 잔고 숨기기" });
 Object.assign(DICTS.ko, { "Next events": "다음 이벤트" });
 Object.assign(DICTS.ko, { "Sort by 24h change": "24시간 변동률순 정렬", "Back to your order": "내 순서로 돌아가기" });
+Object.assign(DICTS.ko, {
+  "Replace": "교체",
+  "Create the new key": "새 키 만들기",
+  "New API key": "새 API 키",
+  "Lighter is retiring Schnorr keys, like your API key {keys}: create a new one, then delete the old one.": "Lighter가 Schnorr 키 지원을 종료할 예정이며, 회원님의 API 키 {keys}가 이 유형입니다. 새 키를 만든 다음 이전 키를 삭제하세요.",
+  "Key #{n} is a Schnorr key, a type Lighter is retiring. Create a new one: it takes its place here, then you delete the old one on Lighter.": "키 #{n}는 Lighter가 종료할 예정인 Schnorr 유형입니다. 새 키를 만들면 여기서 이전 키를 대체하며, 그다음 Lighter에서 이전 키를 삭제하면 됩니다.",
+  "The new key is in place. Now delete the old one ({keys}) on Lighter.": "새 키가 적용되었습니다. 이제 Lighter에서 이전 키({keys})를 삭제하세요.",
+  "New key active: now delete the old one, #{n}, on Lighter's API keys page": "새 키가 활성화되었습니다. 이제 Lighter의 API keys 페이지에서 이전 키 #{n}를 삭제하세요",
+  "This wallet isn't the one of account #{acc}: pick the other one in the wallet": "이 지갑은 계정 #{acc}의 지갑이 아닙니다. 지갑에서 다른 주소를 선택하세요",
+  "This key is a Schnorr key, a type Lighter is retiring. Replace it here: trailing stops, rules and Auto stay as they are.": "이 키는 Lighter가 종료할 예정인 Schnorr 유형입니다. 여기서 교체하세요. 트레일링 스탑, 규칙, Auto는 그대로 유지됩니다.",
+  "Replace with my wallet": "지갑으로 교체",
+  "Replace the key": "키 교체",
+});

@@ -1138,6 +1138,10 @@ button.pill:hover { border-color: var(--line-3); color: var(--text); }
 .key-ok svg { flex: none; margin-top: 1px; }
 .key-ok b { display: block; font-weight: 600; margin-bottom: 2px; }
 .key-ok span { color: var(--text-2); font-size: 12px; line-height: 1.45; }
+.key-old { padding: 10px 12px; margin-bottom: 12px; border: 1px solid color-mix(in srgb, var(--amber) 40%, transparent); border-radius: var(--r); background: color-mix(in srgb, var(--amber) 8%, transparent); }
+.key-old p { margin: 0; color: var(--text); font-size: 12px; line-height: 1.5; }
+.key-old .ghost { width: 100%; margin-top: 10px; }
+.oldkey-bar { background: color-mix(in srgb, var(--amber) 8%, var(--bg)); }
 .key-facts { display: grid; grid-template-columns: auto 1fr; gap: 7px 16px; margin: 0 0 12px; font-size: 12px; }
 .key-facts dt { color: var(--muted); white-space: nowrap; }
 .key-facts dd { margin: 0; text-align: right; font-family: var(--mono); color: var(--text); }

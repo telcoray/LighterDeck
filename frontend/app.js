@@ -6679,6 +6679,7 @@ function onTick(msg) {
       msg.logs = Live.logs(logSeq);
       msg.armed = !!a.armed;
       document.body.classList.toggle("browser-auto", !!a.on);
+      renderOldKeys();
       if (Live.tick()) { fetchOpenOrders(true).catch(() => {}); if (!$("#btab-trades").classList.contains("hidden")) loadTrades(); }
     } else if (Paper.on) {
       const moved = Paper.tick();
@@ -7902,6 +7903,11 @@ async function createWithWallet(provider) {
     $("#keyAccount").value = "";
     await $("#keyFind").onclick();
     if ($("#keyAccount").value === "") throw new Error(t("Nessun account Lighter per questo wallet"));
+    if (replacingKey) { // the new key is for the account connected now, not for the wallet's richest one
+      const mine = Live.info().account_index, list = await api("/accounts_for_address?address=" + encodeURIComponent(address));
+      if (!list.some((a) => a.index === mine)) throw new Error(t("Questo wallet non è quello del conto #{acc}: scegli l'altro nel wallet", { acc: mine }));
+      $("#keyAccount").value = mine;
+    }
     const account_index = +$("#keyAccount").value;
     const used = await api("/api_keys?account_index=" + account_index).catch(() => []);
     let api_key_index = 3;
@@ -7934,7 +7940,44 @@ async function useWallet(provider) {
   }
 }
 
+// ---------- API keys of Lighter's old type (Schnorr) ----------
+// A strip under the welcome bar (closed, it comes back after a week) and a note in the key dialog. The new key takes
+// the old one's place without disconnecting, so trailing stops and rules stay; only then is the old one to delete.
+let replacingKey = false, keysToDelete = [], oldKeysShown = "";
+function renderOldKeys(force = false) {
+  const old = Live.on ? Live.oldKeys() : {}, list = [old.browser, old.auto].filter((n) => n != null);
+  const open = list.length > 0 && Date.now() - load("oldKeyLater", 0) > 7 * 86400000;
+  const now = JSON.stringify([list, open, LANG, keysToDelete]);
+  if (!force && now === oldKeysShown) return;
+  oldKeysShown = now;
+  const keys = list.map((n) => "#" + n).join(", ");
+  $("#oldKeyBar").classList.toggle("hidden", !open);
+  $("#oldKeyBarText").textContent = t("Lighter sta abbandonando le chiavi Schnorr, come la tua API key {keys}: creane una nuova, poi elimina la vecchia.", { keys });
+  // the browser's key first; the automations' has its own button, in its box
+  $("#keyOld").classList.toggle("hidden", old.browser == null);
+  $("#keyOldText").textContent = t("La chiave #{n} è di tipo Schnorr, che Lighter sta abbandonando. Creane una nuova: prende il suo posto qui, poi elimini la vecchia su Lighter.", { n: old.browser });
+  $("#keyOldDone").classList.toggle("hidden", !keysToDelete.length);
+  $("#keyOldDoneText").textContent = t("La nuova chiave è al suo posto. Ora elimina la vecchia ({keys}) su Lighter.", { keys: keysToDelete.map((n) => "#" + n).join(", ") });
+}
+function keyReplaced(n) {
+  if (!keysToDelete.includes(n)) keysToDelete.push(n);
+  toast(t("Nuova chiave attiva: ora elimina la vecchia #{n} dalla pagina API keys di Lighter", { n }), "ok"); // stays in the bell
+  renderOldKeys(true);
+}
+// the form for a new key while the old one stays connected, until the new one is accepted
+function replaceBrowserKey() {
+  replacingKey = true;
+  $("#keyConnected").classList.add("hidden");
+  $("#keyForm").classList.remove("hidden");
+  $("#keyTitle").textContent = t("Nuova API key");
+  $("#keyAccount").value = Live.info().account_index;
+  $("#keyIndex").value = $("#keyPrivate").value = "";
+  $("#keyRemember").checked = Live.remembered();
+  keyReady();
+}
+
 function openKeyDialog(justConnected = false) {
+  replacingKey = false;
   const browser = !!info.public, on = browser ? Live.on : info.trading;
   $("#keyModal").classList.toggle("browser", browser);
   $("#keyTerms").required = browser;
@@ -7952,6 +7995,7 @@ function openKeyDialog(justConnected = false) {
     renderKeyEquity();
     $("#keyEnvNote").classList.toggle("hidden", browser || info.credentials !== "env");
     renderKeyAuto();
+    renderOldKeys(true);
     $("#keyRemove").classList.toggle("hidden", !browser && info.credentials === "env");
     showKeyConfirm(false);
   }
@@ -7992,6 +8036,7 @@ function keyReady() {
 // the terms accepted when a key was connected (terms.html); a new date asks again
 const TERMS_VERSION = "2026-11-03";
 
+const KEY_AUTO_NOTE = $("#keyAutoNote").textContent; // as written in index.html
 // automations on the server for a browser key: on with key #N, or the form to hand one over
 function renderKeyAuto() {
   const show = !!info.public && !!info.browser_automations && Live.on, a = Live.auto();
@@ -7999,14 +8044,18 @@ function renderKeyAuto() {
   if (!show) return;
   $("#keyAutoState").textContent = a.on ? t("attive · API key #{n}", { n: a.api_key_index }) : t("spente");
   $("#keyAutoState").className = a.on ? "up" : "muted";
-  $("#keyAutoForm").classList.toggle("hidden", !!a.on);
+  const old = a.on && Live.oldKeys().auto != null; // on with a key to replace: the same form, for the new one
+  $("#keyAutoForm").classList.toggle("hidden", !!a.on && !old);
   // with a wallet in the browser the key is made with it, and pasting one is folded; without, pasting is the way
-  const wallet = !a.on && walletProviders.size > 0;
+  const wallet = (!a.on || old) && walletProviders.size > 0;
   $("#keyAutoCreate").classList.toggle("hidden", !wallet);
   $("#keyAutoWallets").classList.add("hidden");
   autoPasteOpen(!wallet);
   $("#keyAutoOff").classList.toggle("hidden", !a.on);
-  $("#keyAutoNote").classList.toggle("hidden", !!a.on); // why a second key is needed: only until there is one
+  $("#keyAutoNote").classList.toggle("hidden", !!a.on && !old); // why a second key is needed: only until there is one
+  $("#keyAutoNote").textContent = old ? t("Questa chiave è di tipo Schnorr, che Lighter sta abbandonando. Sostituiscila qui: trailing, regole e Auto restano come sono.") : t(KEY_AUTO_NOTE);
+  $("#keyAutoCreateBtn").textContent = t(old ? "Sostituisci con il wallet" : "Attiva con il wallet");
+  $("#keyAutoSubmit").textContent = t(old ? "Sostituisci la chiave" : "Attiva le automazioni");
   $("#keyAutoError").classList.add("hidden");
 }
 
@@ -8014,8 +8063,9 @@ function autoPasteOpen(open) {
   $("#keyAutoForm").classList.toggle("folded", !open);
   $("#keyAutoPasteBtn").setAttribute("aria-expanded", String(open));
 }
-function autoTurnedOn() {
+function autoTurnedOn(replaced = null) {
   $("#keyAutoPrivate").value = "";
+  if (replaced != null) { renderKeyAuto(); return keyReplaced(replaced); }
   document.body.classList.add("browser-auto");
   renderKeyAuto();
   if ($("#keyModal").classList.contains("hidden")) return toast(t("Automazioni attive: accendi Auto per farle partire"));
@@ -8034,19 +8084,20 @@ function autoTurnedOn() {
 }
 // the automations' key made with the wallet: one signature, nothing to copy
 async function autoWithWallet(provider) {
-  const btn = $("#keyAutoCreateBtn"), box = $("#keyAutoError");
+  const btn = $("#keyAutoCreateBtn"), box = $("#keyAutoError"), replaced = Live.oldKeys().auto, label = btn.textContent;
   box.classList.add("hidden");
   btn.disabled = true;
   btn.textContent = t("Collegamento al wallet…");
   try {
     await Live.autoCreate({ provider, step: (s) => { btn.textContent = t(s === "sign" ? "Firma nel wallet…" : s === "auto" ? "Verifica in corso…" : "Registrazione su Lighter…"); } });
-    autoTurnedOn();
+    btn.textContent = label;
+    autoTurnedOn(replaced);
   } catch (e) {
+    btn.textContent = label;
     box.textContent = e && e.code === 4001 ? t("Richiesta rifiutata nel wallet") : (e && e.message) || String(e);
     box.classList.remove("hidden");
   } finally {
     btn.disabled = false;
-    btn.textContent = t("Attiva con il wallet");
   }
 }
 
@@ -8080,6 +8131,8 @@ function keyError(msg) {
 // the browser key connected or removed: live with it; without it, paper where the site has no live trading
 function browserKeyChanged() {
   document.body.classList.toggle("browser-key", Live.on);
+  if (!Live.on) keysToDelete = [];
+  renderOldKeys(true);
   setPaper(!Live.on && !liveFirst());
 }
 
@@ -8539,6 +8592,9 @@ function wireKeyDialog() {
       `<button type="button" class="chip" data-wallet="${i}">${w.info.icon ? `<img src="${esc(w.info.icon)}" alt="">` : ""}${esc(w.info.name)}</button>`).join("");
     $("#keyWallets").classList.toggle("hidden");
   };
+  $("#oldKeyBarBtn").onclick = () => openKeyDialog();
+  $("#oldKeyBarClose").onclick = () => { store("oldKeyLater", Date.now()); renderOldKeys(true); };
+  $("#keyOldBtn").onclick = replaceBrowserKey;
   $("#keyCreateBtn").onclick = () => {
     const list = [...walletProviders.values()];
     if (!list.length) { // no wallet: the line under the button says so; the paste fields are the way left
@@ -8592,7 +8648,7 @@ function wireKeyDialog() {
   $("#keyForm").onsubmit = async (e) => {
     e.preventDefault();
     keyError("");
-    const btn = $("#keySubmit");
+    const btn = $("#keySubmit"), replaced = replacingKey ? Live.oldKeys().browser : null;
     btn.disabled = true;
     btn.textContent = t("Verifica in corso…");
     // one try: the key stays in this browser (checked with Lighter from here) or goes to this deck's server
@@ -8630,6 +8686,7 @@ function wireKeyDialog() {
       }
       $("#keyPrivate").value = "";
       openKeyDialog(true);
+      if (replaced != null && Live.oldKeys().browser == null) keyReplaced(replaced);
     } catch (err) {
       keyError(err.message);
     } finally {
@@ -8662,18 +8719,19 @@ function wireKeyDialog() {
   };
   $("#keyAutoForm").onsubmit = async (e) => {
     e.preventDefault();
-    const btn = $("#keyAutoSubmit"), box = $("#keyAutoError");
+    const btn = $("#keyAutoSubmit"), box = $("#keyAutoError"), replaced = Live.oldKeys().auto, label = btn.textContent;
     btn.disabled = true;
     btn.textContent = t("Verifica in corso…");
     try {
       await Live.autoOn(+$("#keyAutoIndex").value, $("#keyAutoPrivate").value.trim());
-      autoTurnedOn();
+      btn.textContent = label;
+      autoTurnedOn(replaced);
     } catch (err) {
+      btn.textContent = label;
       box.textContent = err.message;
       box.classList.remove("hidden");
     } finally {
       btn.disabled = false;
-      btn.textContent = t("Attiva le automazioni");
     }
   };
   $("#keyAutoOff").onclick = async (e) => {

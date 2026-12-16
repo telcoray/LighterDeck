@@ -1630,7 +1630,7 @@ async def visitor_status(request: Request, after: int = 0):
     eng = users.engines.get(account)
     if not eng:
         return {"on": False}
-    return {"on": True, "api_key_index": eng.api.api_key_index, "armed": eng.armed, "stops": eng.market_stops(),
+    return {"on": True, "api_key_index": eng.api.api_key_index, "schnorr": account in users.schnorr, "armed": eng.armed, "stops": eng.market_stops(),
             "exits": eng.exit_plans(), "working": eng.working(), "pairs": _visitor_pairs(account),
             "logs": [l for l in eng.logs if l["seq"] > after]}
 

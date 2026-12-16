@@ -1343,6 +1343,17 @@ const EN = {
   "Mostra posizioni e saldo": "Show positions and balance",
   "Nascondi posizioni e saldo": "Hide positions and balance",
   "Prossimi eventi": "Next events",
+  "Sostituisci": "Replace",
+  "Crea la nuova chiave": "Create the new key",
+  "Nuova API key": "New API key",
+  "Lighter sta abbandonando le chiavi Schnorr, come la tua API key {keys}: creane una nuova, poi elimina la vecchia.": "Lighter is retiring Schnorr keys, like your API key {keys}: create a new one, then delete the old one.",
+  "La chiave #{n} è di tipo Schnorr, che Lighter sta abbandonando. Creane una nuova: prende il suo posto qui, poi elimini la vecchia su Lighter.": "Key #{n} is a Schnorr key, a type Lighter is retiring. Create a new one: it takes its place here, then you delete the old one on Lighter.",
+  "La nuova chiave è al suo posto. Ora elimina la vecchia ({keys}) su Lighter.": "The new key is in place. Now delete the old one ({keys}) on Lighter.",
+  "Nuova chiave attiva: ora elimina la vecchia #{n} dalla pagina API keys di Lighter": "New key active: now delete the old one, #{n}, on Lighter's API keys page",
+  "Questo wallet non è quello del conto #{acc}: scegli l'altro nel wallet": "This wallet isn't the one of account #{acc}: pick the other one in the wallet",
+  "Questa chiave è di tipo Schnorr, che Lighter sta abbandonando. Sostituiscila qui: trailing, regole e Auto restano come sono.": "This key is a Schnorr key, a type Lighter is retiring. Replace it here: trailing stops, rules and Auto stay as they are.",
+  "Sostituisci con il wallet": "Replace with my wallet",
+  "Sostituisci la chiave": "Replace the key",
 };
 
 // the text in the current language, or undefined when the dictionaries don't have it
