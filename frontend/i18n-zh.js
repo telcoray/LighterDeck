@@ -879,6 +879,7 @@ Object.assign(DICTS.zh, {
   "connected": "已连接",
   "Disconnect from this browser": "从此浏览器断开",
   "Disconnect the key from this browser? You go back to paper trading. Automations on the server stay as they are.": "从此浏览器断开密钥？你将回到模拟交易。服务器上的自动化保持不变。",
+  "Confirm: disconnect": "确认：断开",
   "Delete the key from the server": "从服务器删除密钥",
   "Confirm: delete the key": "确认：删除密钥",
   "Manage keys": "管理密钥",

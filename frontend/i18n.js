@@ -213,6 +213,7 @@ const EN = {
   "attive": "on",
   "Scollega da questo browser": "Disconnect from this browser",
   "Scollegare la chiave da questo browser? Torni al paper trading. Le automazioni sul server restano come sono.": "Disconnect the key from this browser? You go back to paper trading. Automations on the server stay as they are.",
+  "Conferma: scollega": "Confirm: disconnect",
   "Cancella la chiave dal server": "Delete the key from the server",
   "Conferma: cancella la chiave": "Confirm: delete the key",
   "attive · API key #{n}": "on · API key #{n}",

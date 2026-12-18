@@ -879,6 +879,7 @@ Object.assign(DICTS.ko, {
   "connected": "연결됨",
   "Disconnect from this browser": "이 브라우저에서 연결 해제",
   "Disconnect the key from this browser? You go back to paper trading. Automations on the server stay as they are.": "이 브라우저에서 키 연결을 해제할까요? 모의 거래로 돌아갑니다. 서버의 자동화는 그대로 유지됩니다.",
+  "Confirm: disconnect": "확인: 연결 해제",
   "Delete the key from the server": "서버에서 키 삭제",
   "Confirm: delete the key": "확인: 키 삭제",
   "Manage keys": "키 관리",
