@@ -102,7 +102,7 @@
   border: 1px solid #3a2a2a; border-radius: 8px; background: #16110f; color: #e8d6d0; font: 13px/1.5 system-ui, sans-serif; text-align: center; }
 .boot-stuck button { margin-left: 8px; padding: 4px 12px; border: 1px solid #555; border-radius: 5px; background: #222; color: #fff; cursor: pointer; }</style>
 <link rel="icon" href="favicon.svg?v=1" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=610">
+<link rel="stylesheet" href="style.css?v=611">
 </head>
 <body>
 
@@ -602,7 +602,7 @@
          in (no key on the server yet) or the server's state with its switch -->
     <section class="ax-hero" id="axHero">
       <div class="ax-hero-text">
-        <h2 id="axHeroTitle"></h2>
+        <h2 id="axHeroTitle">Le tue automazioni girano accanto a Lighter.</h2>
         <p class="ax-lede" id="axLede">Regole che lavorano sulle tue posizioni al posto tuo: spostano lo stop, chiudono a scaglioni, entrano su un evento, inseguono il prezzo. Le imposti dal ticket e dal calendario; qui le vedi tutte e le gestisci.</p>
         <p class="ax-pitch-only">Niente VPS da affittare, configurare e tenere accesa: il server c'è già, è a pochi millisecondi da Lighter e lavora anche quando chiudi la pagina.</p>
         <div class="ax-hero-btns ax-pitch-only" id="axHeroBtns"></div>
@@ -667,10 +667,10 @@
       <div class="ax-card"><b>Trade su evento</b><p>Entra all'uscita di un dato macro, oppure sulla rottura del range dei 15 minuti prima, con stop e target. Il range si vede sul grafico.</p><small>Calendario → ⚡ sull'evento</small></div>
       <div class="ax-card"><b>Chase Limit</b><p>Un ordine limit, solo maker, che segue il miglior prezzo del book finché non viene eseguito, fino al prezzo massimo che scegli.</p><small>Ticket → Avanzate → Chase Limit</small></div>
       <div class="ax-card"><b>Iceberg</b><p>Mostra nel book solo una fetta dell'ordine alla volta e la rinnova man mano che viene eseguita.</p><small>Ticket → Avanzate → Iceberg</small></div>
-      <div class="ax-card deck-card"><b>SL/TP sul rapporto di una coppia</b><p>Lighter non fa scattare ordini su un rapporto: LighterDeck lo controlla e chiude entrambe le gambe.</p><small>Tabella Coppie, sotto il grafico</small></div>
+      <div class="ax-card deck-card hidden"><b>SL/TP sul rapporto di una coppia</b><p>Lighter non fa scattare ordini su un rapporto: LighterDeck lo controlla e chiude entrambe le gambe.</p><small>Tabella Coppie, sotto il grafico</small></div>
     </div>
 
-    <div id="autoOps">
+    <div id="autoOps" class="hidden">
     <h2 class="ax-h">Le tue regole</h2>
     <div class="auto-grid">
       <div>

@@ -2242,3 +2242,5 @@ body:not(.charts-adv) :is(#indBtn, #indMenu, #drawBar) { display: none !importan
 .notif-item time { grid-column: 2; margin-top: 2px; font-size: 10.5px; color: var(--muted); font-family: var(--mono); }
 .notif-empty { margin: 0; padding: 18px 12px; text-align: center; font-size: 12px; color: var(--muted); }
 @media (max-width: 860px) { .notif-btn { flex: none; } .notif-menu { width: min(340px, calc(100vw - 16px)); } }
+/* the Automations page before app.js has drawn it (a reload on /automations): its frame, not its blanks */
+html.booting #view-auto :is(#axCta, #axHeroBtns, #axMine, .ax-runs-note) { visibility: hidden; }
