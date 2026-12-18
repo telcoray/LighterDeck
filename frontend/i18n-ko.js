@@ -872,6 +872,8 @@ Object.assign(DICTS.ko, {
   "Needed to trade on your Lighter account. It stays in this browser only.": "내 Lighter 계정으로 거래하는 데 필요합니다. 이 브라우저에만 남습니다.",
   "Manage": "관리",
   "encrypted on the server": "서버에 암호화됨",
+  "Delete the key from the server": "서버에서 키 삭제",
+  "Confirm: delete the key": "확인: 키 삭제",
   "Manage keys": "키 관리",
   "Encrypted on the server, works even with the page closed.": "서버에 암호화되어 페이지를 닫아도 작동합니다.",
   "Not active": "비활성",

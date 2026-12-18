@@ -205,6 +205,8 @@ const EN = {
   "Chiave privata": "Private key",
   "Attiva le automazioni": "Turn automations on",
   "Disattiva e cancella la chiave dal server": "Turn off and delete the key from the server",
+  "Cancella la chiave dal server": "Delete the key from the server",
+  "Conferma: cancella la chiave": "Confirm: delete the key",
   "attive · API key #{n}": "on · API key #{n}",
   "spente": "off",
   "Conferma: disattiva e cancella": "Confirm: turn off and delete",

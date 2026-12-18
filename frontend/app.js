@@ -6574,7 +6574,7 @@ async function toggleArmed(quiet = false) { // quiet: the switch in the top bar'
   const next = !info.armed;
   if (next && !askConfirm("armed", t("Conferma"))) return;
   // the click shows at once: the switches say what is happening until the server answers, then a toast says it's done
-  const btns = $$('#armedBtn, [data-ax="armed"], #autoDoneArm');
+  const btns = $$('#armedBtn, [data-ax="armed"], #autoDoneArm, #keyAutoArm');
   toggleArmed.busy = true;
   for (const b of btns) {
     b.classList.add("b-busy");
@@ -6602,6 +6602,7 @@ function renderArmed(armed) {
   b.classList.toggle("b-arm", !armed);
   $("span", b).textContent = armed ? t("Spegni") : t("Accendi"); // in the panel, beside "Auto on / off": the action
   $("span", b).dataset.ck = "armed";
+  renderKeyAutoArm();
   markConfirm();
   $("#autoState").textContent = armed ? t("Le automazioni sono attive: il server può inviare ordini.") : t("Interruttore generale spento: nessuna regola invia ordini.");
   // trailing controls say whether they're running
@@ -8158,12 +8159,22 @@ function renderKeyAuto() {
   $("#keyAutoCreate").classList.toggle("hidden", !wallet);
   $("#keyAutoWallets").classList.add("hidden");
   autoPasteOpen(!wallet);
-  $("#keyAutoOff").classList.toggle("hidden", !a.on);
+  $("#keyAutoBtns").classList.toggle("hidden", !a.on); // Auto on / off, and deleting the key: two things, two buttons
+  renderKeyAutoArm();
   $("#keyAutoNote").classList.toggle("hidden", !!a.on && !old); // why a second key is needed: only until there is one
   $("#keyAutoNote").textContent = old ? t("Questa chiave è di tipo Schnorr, che Lighter sta abbandonando. Sostituiscila qui: trailing, regole e Auto restano come sono.") : t(KEY_AUTO_NOTE);
   $("#keyAutoCreateBtn").textContent = t(old ? "Sostituisci con il wallet" : "Attiva con il wallet");
   $("#keyAutoSubmit").textContent = t(old ? "Sostituisci la chiave" : "Attiva le automazioni");
   $("#keyAutoError").classList.add("hidden");
+}
+
+// the dialog's Auto switch: brake when on, arm when off, like the panel's
+function renderKeyAutoArm() {
+  const b = $("#keyAutoArm");
+  if (!b) return;
+  b.classList.toggle("b-brake", !!info.armed);
+  b.classList.toggle("b-arm", !info.armed);
+  $("span", b).textContent = info.armed ? t("Spegni Auto") : t("Accendi Auto");
 }
 
 function autoPasteOpen(open) {
@@ -8840,8 +8851,9 @@ function wireKeyDialog() {
       btn.disabled = false;
     }
   };
+  $("#keyAutoArm").onclick = () => toggleArmed(true); // the dialog shows the new state: no toast over it
   $("#keyAutoOff").onclick = async (e) => {
-    if (!askConfirm("autoOff", t("Conferma: disattiva e cancella"))) return;
+    if (!askConfirm("autoOff", t("Conferma: cancella la chiave"))) return;
     try {
       await Live.autoOff();
       document.body.classList.remove("browser-auto");

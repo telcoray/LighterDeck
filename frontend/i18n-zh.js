@@ -872,6 +872,8 @@ Object.assign(DICTS.zh, {
   "Needed to trade on your Lighter account. It stays in this browser only.": "用于在你的 Lighter 账户上交易。只保存在此浏览器中。",
   "Manage": "管理",
   "encrypted on the server": "在服务器上加密",
+  "Delete the key from the server": "从服务器删除密钥",
+  "Confirm: delete the key": "确认：删除密钥",
   "Manage keys": "管理密钥",
   "Encrypted on the server, works even with the page closed.": "在服务器上加密，页面关闭也能运行。",
   "Not active": "未启用",
