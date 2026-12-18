@@ -8462,7 +8462,7 @@ async function renderKeyDevices() {
         inp.placeholder = defLabel;
         nameEl.replaceWith(inp);
         btn.classList.add("hidden");
-        inp.focus();
+        inp.focus({ preventScroll: true });
         inp.select();
         let done = false;
         const finish = async (save) => {
