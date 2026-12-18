@@ -1670,6 +1670,7 @@ async def visitor_key_off(request: Request):
 
 class DevicePingReq(BaseModel):
     agent: str = ""
+    device_id: str = ""
 
 
 class DeviceLabelReq(BaseModel):
@@ -1680,13 +1681,13 @@ class DeviceLabelReq(BaseModel):
 async def visitor_devices(request: Request):
     account, _ = await visitor(request)
     eng = users.engines.get(account)
-    return {"devices": users.devices_get(account), "auto_key": eng.api.api_key_index if eng else None}
+    return {"devices": users.devices_list(account), "auto_key": eng.api.api_key_index if eng else None}
 
 
 @app.post("/api/u/devices/ping")
 async def visitor_devices_ping(request: Request, req: DevicePingReq):
     account, key_index = await visitor(request)
-    return {"ok": True, "device": users.devices_ping(account, key_index, req.agent)}
+    return {"ok": True, "device": users.devices_ping(account, key_index, req.agent, req.device_id)}
 
 
 @app.patch("/api/u/devices/{key_index}")
@@ -1694,7 +1695,28 @@ async def visitor_devices_rename(request: Request, key_index: int, req: DeviceLa
     account, _ = await visitor(request)
     if not 0 <= key_index <= 254:
         raise HTTPException(400, L("Indice API key non valido", "Invalid API key index"))
-    return {"devices": users.devices_rename(account, key_index, req.label)}
+    users.devices_rename(account, key_index, req.label)
+    return {"devices": users.devices_list(account)}
+
+
+class AccountPrefsReq(BaseModel):
+    keys: dict = {}
+
+
+@app.get("/api/u/prefs")
+async def visitor_prefs_get(request: Request):
+    account, _ = await visitor(request)
+    return {"keys": users.prefs_get(account)}
+
+
+@app.put("/api/u/prefs")
+async def visitor_prefs_put(request: Request, req: AccountPrefsReq):
+    account, _ = await visitor(request)
+    try:
+        users.prefs_put(account, req.keys)
+    except ValueError:
+        raise HTTPException(413, L("Preferenze troppo grandi", "Preferences too large"))
+    return {"ok": True}
 
 
 @app.post("/api/u/armed")

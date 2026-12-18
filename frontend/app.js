@@ -8322,6 +8322,16 @@ async function renderKeyDevices() {
       : idx <= 3 ? t("app di Lighter") : t("non usata su LighterDeck");
 
     infoEl.append(nameEl, subEl);
+    if (dev.conflict) {
+      row.classList.add("conflict");
+      const warnEl = document.createElement("span");
+      warnEl.className = "key-dev-warn";
+      const agents = Array.isArray(dev.conflict_agents) && dev.conflict_agents.length ? dev.conflict_agents.join(", ") : "";
+      warnEl.textContent = agents
+        ? t("Usata su più dispositivi ({list}) — meglio una chiave per dispositivo", { list: agents })
+        : t("Usata su più dispositivi — meglio una chiave per dispositivo");
+      infoEl.append(warnEl);
+    }
     row.append(idEl, infoEl);
 
     if (can_rename && !isAuto) {

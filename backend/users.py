@@ -192,11 +192,12 @@ class Users:
         tmp.write_text(json.dumps(data, separators=(",", ":")))
         tmp.replace(f)
 
-    def devices_ping(self, account, key_index, agent=""):
+    def devices_ping(self, account, key_index, agent="", device_id=""):
         k = str(int(key_index))
         data = self.devices_get(account)
         cur = data.get(k) if isinstance(data.get(k), dict) else {}
         ag = self._clean(agent, 48)
+        did = self._clean(device_id, 32)
         now = int(time.time())
         cur["last_seen"] = now
         if "first_seen" not in cur:
@@ -205,9 +206,70 @@ class Users:
             cur["agent"] = ag
             if not cur.get("label"):
                 cur["label"] = self._clean(ag, 32)
+        if did:
+            seen = cur.get("seen_by") if isinstance(cur.get("seen_by"), dict) else {}
+            seen[did] = {"agent": ag or cur.get("agent") or "Browser", "at": now}
+            # keep active devices from the last 7 days (max 5)
+            cutoff = now - 7 * 86400
+            items = [(d, v) for d, v in seen.items() if isinstance(v, dict) and v.get("at", 0) >= cutoff]
+            items.sort(key=lambda x: x[1].get("at", 0), reverse=True)
+            cur["seen_by"] = dict(items[:5])
         data[k] = cur
         self._devices_save(account, data)
-        return cur
+        return self._device_view(cur, now)
+
+    @staticmethod
+    def _device_view(cur, now=None):
+        if not isinstance(cur, dict):
+            return {}
+        now = now or int(time.time())
+        out = {k: v for k, v in cur.items() if k != "seen_by"}
+        seen = cur.get("seen_by")
+        if isinstance(seen, dict):
+            recent = [v for v in seen.values() if isinstance(v, dict) and now - v.get("at", 0) <= 86400]
+            if len(recent) > 1:
+                out["conflict"] = True
+                agents = []
+                for v in recent:
+                    a = v.get("agent") or "Browser"
+                    if a not in agents:
+                        agents.append(a)
+                out["conflict_agents"] = agents
+        return out
+
+    def devices_list(self, account):
+        now = int(time.time())
+        return {k: self._device_view(v, now) for k, v in self.devices_get(account).items()}
+
+    # ---------- cross-device preferences per account (encrypted with VAULT_KEY at rest) ----------
+    @staticmethod
+    def _prefs_file(account):
+        return DEVICES_DIR / f"{int(account)}.prefs.json"
+
+    def prefs_get(self, account):
+        f = self._prefs_file(account)
+        if not f.exists():
+            return {}
+        try:
+            sealed = json.loads(f.read_text())
+            plain = self._aes().decrypt(base64.b64decode(sealed["nonce"]), base64.b64decode(sealed["data"]),
+                                        f"{int(account)}:prefs".encode())
+            obj = json.loads(plain.decode())
+            return obj.get("keys", {}) if isinstance(obj, dict) else {}
+        except Exception:
+            return {}
+
+    def prefs_put(self, account, keys):
+        raw = json.dumps({"v": 1, "keys": keys}, separators=(",", ":")).encode()
+        if len(raw) > 256 * 1024:
+            raise ValueError("too large")
+        nonce = os.urandom(12)
+        ct = self._aes().encrypt(nonce, raw, f"{int(account)}:prefs".encode())
+        DEVICES_DIR.mkdir(parents=True, exist_ok=True)
+        f = self._prefs_file(account)
+        tmp = f.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"nonce": base64.b64encode(nonce).decode(), "data": base64.b64encode(ct).decode()}, separators=(",", ":")))
+        tmp.replace(f)
 
     def devices_rename(self, account, key_index, label=""):
         k = str(int(key_index))

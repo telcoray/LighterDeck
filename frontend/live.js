@@ -1115,7 +1115,18 @@ const Live = (() => {
     auto = { on: false };
     autoSeq = 0;
     await pollAuto().catch(() => {});
-    if (info.browser_automations && cred) server("/devices/ping", { method: "POST", body: JSON.stringify({ agent: deviceAgent() }) }).catch(() => {});
+    if (info.browser_automations && cred) {
+      server("/devices/ping", { method: "POST", body: JSON.stringify({ agent: deviceAgent(), device_id: deviceId() }) })
+        .then((res) => {
+          const d = res && res.device;
+          keyConflict = d && d.conflict ? (d.conflict_agents || []) : null;
+          if (keyConflict && typeof toast === "function") {
+            toast(t("API key #{n} usata su più dispositivi: crea una chiave per dispositivo per evitare conflitti di nonce.", { n: cred.api_key_index }));
+          }
+        })
+        .catch(() => {});
+    }
+    if (window.Sync && Sync.now) Sync.now();
     clearInterval(autoTimer);
     autoTimer = setInterval(() => pollAuto().catch(() => {}), 3000);
   }
@@ -1185,6 +1196,7 @@ const Live = (() => {
     feesAt = 0;
     approvedInt = null;
     zeroIntTried = false;
+    keyConflict = null;
     nonce = null;
     auth = { token: null, until: 0 };
     for (const k in orders) delete orders[k];
@@ -1193,6 +1205,20 @@ const Live = (() => {
   function disconnect() {
     pause();
     try { localStorage.removeItem(STORE); sessionStorage.removeItem(STORE); } catch {}
+  }
+
+  let keyConflict = null;
+  function deviceId() {
+    const K = "ld.deviceId";
+    try {
+      let id = localStorage.getItem(K);
+      if (id && /^[a-f0-9]{16}$/.test(id)) return id;
+      const b = new Uint8Array(8);
+      crypto.getRandomValues(b);
+      id = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+      localStorage.setItem(K, id);
+      return id;
+    } catch { return ""; }
   }
 
   function deviceAgent() {
@@ -1232,7 +1258,7 @@ const Live = (() => {
   return {
     on: false,
     route, connect, restore, pause, disconnect, autoOn, autoCreate, autoOff, createKey, approveIntegrator,
-    listKeys, renameDevice,
+    listKeys, renameDevice, authToken: () => (cred ? token() : Promise.resolve(null)), conflict: () => keyConflict,
     setApprovalPrompt: (fn) => { approvalPrompt = fn; },
     needsIntegratorApproval,
     oldKeys,

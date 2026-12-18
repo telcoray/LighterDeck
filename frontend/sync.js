@@ -54,7 +54,7 @@ const Sync = (() => {
   const headers = () => { const t = read("ld.token"); return t ? { "x-token": t } : {}; };
 
   // the server's copy as { key: { at, v } } ({} when there is none yet)
-  async function pull(s) {
+  async function pullLegacy(s) {
     const r = await fetch(`/api/prefs/${s.id}`, { headers: headers(), cache: "no-store" });
     pulledAt = Date.now();
     if (r.status === 404) return {};
@@ -63,12 +63,29 @@ const Sync = (() => {
     const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(b.iv) }, s.key, unb64(b.data));
     return JSON.parse(new TextDecoder().decode(plain)).keys || {};
   }
-  async function push(s, entries) {
+  async function pushLegacy(s, entries) {
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const data = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, s.key, new TextEncoder().encode(JSON.stringify({ v: 1, keys: entries }))));
     const r = await fetch(`/api/prefs/${s.id}`, { method: "PUT", headers: { ...headers(), "Content-Type": "application/json" },
       body: JSON.stringify({ iv: b64(iv), data: b64(data) }), keepalive: data.length < 60000 });
     if (!r.ok) throw new Error(`prefs: ${r.status}`);
+  }
+  async function liveAuth() {
+    try { return window.Live && Live.on && Live.authToken ? await Live.authToken() : null; } catch { return null; }
+  }
+  async function pullAccount(tok) {
+    const r = await fetch("/api/u/prefs", { headers: { ...headers(), "X-Lighter-Auth": tok }, cache: "no-store" });
+    pulledAt = Date.now();
+    if (r.status === 404 || r.status === 401) return null; // unavailable: fall back to per-key prefs
+    if (!r.ok) throw new Error(`u/prefs: ${r.status}`);
+    const b = await r.json();
+    return (b && b.keys) || {};
+  }
+  async function pushAccount(tok, entries) {
+    const body = JSON.stringify({ keys: entries });
+    const r = await fetch("/api/u/prefs", { method: "PUT", headers: { ...headers(), "Content-Type": "application/json", "X-Lighter-Auth": tok },
+      body, keepalive: body.length < 60000 });
+    if (!r.ok) throw new Error(`u/prefs: ${r.status}`);
   }
 
   // this device's synced keys as { key: { at, v } }; a key removed here is { at, v: null }
@@ -105,7 +122,19 @@ const Sync = (() => {
     busy = (async () => {
       const s = await secret();
       if (!s) return;
-      const remote = await pull(s);
+      const tok = await liveAuth();
+      let useAcc = false, remote = null;
+      if (tok) {
+        remote = await pullAccount(tok);
+        if (remote !== null) {
+          useAcc = true;
+          if (!Object.keys(remote).length) { // first migration from per-key prefs to account-wide prefs
+            const legacy = await pullLegacy(s).catch(() => ({}));
+            if (Object.keys(legacy).length) remote = legacy;
+          }
+        }
+      }
+      if (!useAcc) remote = await pullLegacy(s);
       if (!read(DONE)) {
         // the first time on this device: what the others shared wins over what was here before; anything only
         // here is new for them
@@ -120,7 +149,9 @@ const Sync = (() => {
       }
       const changed = merge(remote);
       const mine = local();
-      if (Object.keys(mine).some((k) => !remote[k] || mine[k].at > remote[k].at || (mine[k].at === remote[k].at && mine[k].v !== remote[k].v))) await push(s, mine);
+      if (Object.keys(mine).some((k) => !remote[k] || mine[k].at > remote[k].at || (mine[k].at === remote[k].at && mine[k].v !== remote[k].v))) {
+        if (useAcc) await pushAccount(tok, mine); else await pushLegacy(s, mine);
+      }
       if (changed && reloadOnChange) {
         const last = +sessionStorage.getItem(RELOADED) || 0;
         if (Date.now() - last > 15000) { sessionStorage.setItem(RELOADED, String(Date.now())); location.reload(); }
