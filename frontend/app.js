@@ -6775,12 +6775,12 @@ async function timeFetch(url, n = 4) {
   }
   return best;
 }
-// the Automations page's MCP card: this site's own endpoint (Core or Robinhood), copied with a click
+// the Automations page's MCP band: this site's own endpoint (Core or Robinhood), copied with a click
 {
   const el = $("#axMcpUrl"), url = `${location.origin}/mcp`;
   if (el) {
     el.textContent = url;
-    el.addEventListener("click", () => navigator.clipboard.writeText(url)
+    $("#axMcpCopy").addEventListener("click", () => navigator.clipboard.writeText(url)
       .then(() => toast(t("Indirizzo copiato"), "ok")).catch(() => toast(url)));
   }
 }
@@ -6817,7 +6817,6 @@ async function measureLatency() {
 }
 function renderAutoPage() {
   $("#autoOps").classList.toggle("hidden", !autoOpsShown());
-  $("#autoState").classList.toggle("hidden", !autoOpsShown()); // the deck's own engine state
   $$("#view-auto .deck-card").forEach((c) => c.classList.toggle("hidden", !!info.public)); // pairs: the deck only
   const a = Live.on ? Live.auto() : {};
   const autoBtn = () => `<button type="button" class="${info.armed ? "ghost" : "primary"}" data-ax="armed" data-ck="armed">${info.armed ? t("Spegni Auto") : t("Accendi Auto")}</button>`;
@@ -6852,11 +6851,8 @@ function renderAutoPage() {
   // CTA's buttons; once they run there the page opens on the list, and the pitch shrinks to the badge by the title
   const pitch = !!info.public && !!info.browser_automations && !(Live.on && a.on);
   $("#axPitch").classList.toggle("hidden", !pitch);
-  $("#axHead").classList.toggle("hidden", pitch); // the hero already says where they run
-  // the latency stays near the top: folded under the hero, which already shows it; open where there is no hero
-  if (renderAutoPage.pitch !== pitch) { renderAutoPage.pitch = pitch; $("#axLat").open = !pitch; }
+  $("#view-auto").classList.toggle("pitch", pitch); // the hero says where they run and why: no badge, no lede
   $("#axCta").classList.toggle("hidden", pitch);
-  $("#axLede").classList.toggle("hidden", pitch);
   $("#axMine").classList.toggle("hidden", pitch && !myAutomations().length);
   if (pitch) $("#axHeroBtns").innerHTML = `<button class="primary" type="button" data-ax="key">${Live.on ? t("Attiva le automazioni") : t("Collega una chiave")}</button>`
     + (!Live.on && !Paper.on ? `<button class="ghost" type="button" data-ax="paper">${t("Provale in paper")}</button>` : "");
@@ -6933,7 +6929,7 @@ function renderMyAuto() {
   $("#myAutoCount").textContent = active ? t(active === 1 ? "{n} attiva" : "{n} attive", { n: active }) : "";
   if (!info.trading) { box.innerHTML = `<div class="ma-empty">${t("Collega una chiave o passa al paper trading per impostare automazioni.")}</div>`; return; }
   if (!rows.length) {
-    box.innerHTML = `<div class="ma-empty">${t("Nessuna automazione attiva. Si impostano dal ticket (trailing stop, uscite scalari, Chase, Iceberg) e dal calendario (⚡ su un evento).")}
+    box.innerHTML = `<div class="ma-empty"><span>${t("Nessuna automazione attiva: le imposti dal ticket o dal calendario.")}</span>
       <div class="ma-go"><button class="ghost" type="button" data-ma-go="trade">${t("Vai al Trade")}</button><button class="ghost" type="button" data-ma-go="cal">${t("Apri il calendario")}</button></div></div>`;
     return;
   }

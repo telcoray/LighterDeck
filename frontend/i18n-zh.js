@@ -839,8 +839,9 @@ Object.assign(DICTS.zh, {
 });
 Object.assign(DICTS.zh, {
   "AI agents (MCP)": "AI 智能体（MCP）",
-  "Connect Claude, ChatGPT or another agent to LighterDeck's MCP server: it reads markets, funding, order books, candles and the calendar, and works out an order as the ticket does. Read-only: it can't see your account or send orders.": "将 Claude、ChatGPT 或其他智能体连接到 LighterDeck 的 MCP 服务器：它可读取市场、资金费率、订单簿、K 线和日历，并像下单面板一样计算订单。只读：无法查看你的账户，也无法下单。",
-  "Copy the address": "复制地址",
-  "Add it as an MCP connector, no keys needed": "作为 MCP 连接器添加，无需密钥",
   "Address copied": "地址已复制",
+  "Connect Claude, ChatGPT or another agent to LighterDeck's MCP server: it reads markets, funding, order books, candles and the calendar, and works out an order as the ticket does. Read-only: it can't see your account or send orders, and it needs no key.": "将 Claude、ChatGPT 或其他智能体连接到 LighterDeck 的 MCP 服务器：它可读取市场、资金费率、订单簿、K 线和日历，并像下单面板一样计算订单。只读：无法查看你的账户，也无法下单，且无需密钥。",
+  "Copy": "复制",
+  "all run on the server, 24/7": "全部在服务器上运行，24/7",
+  "No automation running: you set them from the ticket or the calendar.": "没有正在运行的自动化：可在下单面板或日历中设置。",
 });
