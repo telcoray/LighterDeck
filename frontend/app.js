@@ -6572,7 +6572,7 @@ async function toggleArmed() {
   if (autoBlocked()) { closeModeMenu(); return openAutoPitch($("#modeBtn"), "auto"); } // a browser key with no automations yet: what they bring
   if (toggleArmed.busy) return;
   const next = !info.armed;
-  if (next && !askConfirm("armed", t("Conferma Auto ON"))) return;
+  if (next && !askConfirm("armed", t("Conferma"))) return;
   // the click shows at once: the switches say what is happening until the server answers, then a toast says it's done
   const btns = $$('#armedBtn, [data-ax="armed"], #autoDoneArm');
   toggleArmed.busy = true;
