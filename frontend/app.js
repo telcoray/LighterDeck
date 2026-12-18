@@ -6651,8 +6651,9 @@ function renderModeMenu() {
   const srv = pub && !!info.browser_automations && Live.on, a = srv ? Live.auto() : {};
   $("#mmSrv").classList.toggle("hidden", !srv);
   if (srv) {
-    $("#mmSrvText").textContent = a.on ? `API key #${a.api_key_index} · ${t("cifrata sul server")}` : t("Non attive");
-    $("#mmSrvSub").textContent = a.on ? "" : t("Una seconda chiave, cifrata sul server: trailing, uscite a più livelli, Chase e Iceberg girano anche a pagina chiusa.");
+    // laid out like the browser key above: the account in white, the key and where it lives in grey
+    $("#mmSrvText").textContent = a.on ? (kk ? t("Account #{n}", { n: kk.account_index }) : `API key #${a.api_key_index}`) : t("Non attive");
+    $("#mmSrvSub").textContent = a.on ? `API key #${a.api_key_index} · ${t("Cifrata sul server, lavora anche a pagina chiusa.")}` : t("Una seconda chiave, cifrata sul server: trailing, uscite a più livelli, Chase e Iceberg girano anche a pagina chiusa.");
     $("#mmSrvBtns").innerHTML = a.on ? `<button type="button" class="ghost b-manage" data-mm="srv">${t("Gestisci")}</button>`
       : `<button type="button" class="primary b-arm" data-mm="srv">${t("Attiva le automazioni")}</button>`;
   }
