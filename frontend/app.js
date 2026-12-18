@@ -6579,6 +6579,8 @@ function renderArmed(armed) {
   info.armed = armed;
   const b = $("#armedBtn");
   b.classList.toggle("on", armed);
+  b.classList.toggle("b-brake", armed); // the rules for buttons that touch keys, Auto and real money: style.css, "b-"
+  b.classList.toggle("b-arm", !armed);
   $("span", b).textContent = armed ? t("Spegni") : t("Accendi"); // in the panel, beside "Auto on / off": the action
   $("span", b).dataset.ck = "armed";
   markConfirm();
@@ -6615,7 +6617,7 @@ function renderModeMenu() {
   $("#mmModeSub").textContent = paperOnly() ? t("Il trading reale arriva presto")
     : Paper.on ? t("Prezzi veri, soldi finti · {eq}", { eq: fusd(Paper.summary().equity, 0) })
     : live ? t("Ordini veri su Lighter") : t("Paper per provare, Live con una chiave del tuo conto.");
-  $("#mmModeBtns").innerHTML = Paper.on ? `<button type="button" class="ghost" data-mm="paper">${t("Ricomincia o cambia saldo")}</button>` : "";
+  $("#mmModeBtns").innerHTML = Paper.on ? `<button type="button" class="ghost b-manage" data-mm="paper">${t("Ricomincia o cambia saldo")}</button>` : "";
   // the key that trades: in this browser on the public site, on the server on your own deck
   const keyShow = pub ? !!info.browser_trading : true;
   $("#mmKey").classList.toggle("hidden", !keyShow);
@@ -6624,16 +6626,16 @@ function renderModeMenu() {
   $("#mmKeyText").textContent = kk ? t("Account #{n}", { n: kk.account_index }) : t("Nessuna chiave collegata");
   $("#mmKeySub").textContent = kk ? (kk.api_key_index != null ? `API key #${kk.api_key_index} · ` : "") + (pub ? t("Firma gli ordini in questo browser.") : t("Sul server di questo deck."))
     : pub ? t("Serve per fare trading sul tuo conto Lighter. Resta solo in questo browser.") : "";
-  $("#mmKeyBtns").innerHTML = kk ? `<button type="button" class="ghost" data-mm="key">${t("Gestisci")}</button>`
-    : `<button type="button" class="primary" data-mm="key">${t("Collega una chiave")}</button>`;
+  $("#mmKeyBtns").innerHTML = kk ? `<button type="button" class="ghost b-manage" data-mm="key">${t("Gestisci")}</button>`
+    : `<button type="button" class="primary b-arm" data-mm="key">${t("Collega una chiave")}</button>`;
   // the second key, for the automations on the server (public site, with a browser key)
   const srv = pub && !!info.browser_automations && Live.on, a = srv ? Live.auto() : {};
   $("#mmSrv").classList.toggle("hidden", !srv);
   if (srv) {
     $("#mmSrvText").textContent = a.on ? `API key #${a.api_key_index} · ${t("cifrata sul server")}` : t("Non attive");
     $("#mmSrvSub").textContent = a.on ? "" : t("Una seconda chiave, cifrata sul server: trailing, uscite a più livelli, Chase e Iceberg girano anche a pagina chiusa.");
-    $("#mmSrvBtns").innerHTML = a.on ? `<button type="button" class="ghost" data-mm="srv">${t("Gestisci")}</button>`
-      : `<button type="button" class="primary" data-mm="srv">${t("Attiva le automazioni")}</button>`;
+    $("#mmSrvBtns").innerHTML = a.on ? `<button type="button" class="ghost b-manage" data-mm="srv">${t("Gestisci")}</button>`
+      : `<button type="button" class="primary b-arm" data-mm="srv">${t("Attiva le automazioni")}</button>`;
   }
   markConfirm();
 }
@@ -6891,13 +6893,13 @@ function renderAutoPage() {
   $("#autoOps").classList.toggle("hidden", !autoOpsShown());
   $$("#view-auto .deck-card").forEach((c) => c.classList.toggle("hidden", !!info.public)); // pairs: the deck only
   const a = Live.on ? Live.auto() : {};
-  const autoBtn = () => `<button type="button" class="${info.armed ? "ghost" : "primary"}" data-ax="armed" data-ck="armed">${info.armed ? t("Spegni Auto") : t("Accendi Auto")}</button>`;
+  const autoBtn = () => `<button type="button" class="${info.armed ? "ghost b-brake" : "primary b-arm"}" data-ax="armed" data-ck="armed"${info.armed ? ` title="${t("Nessuna regola invia ordini. Gli stop già su Lighter restano.")}"` : ""}>${info.armed ? t("Spegni Auto") : t("Accendi Auto")}</button>`;
   let title, text, btns = "";
   if (Paper.on) {
     title = t("Paper trading: le automazioni girano in questa pagina");
     text = t("Con soldi simulati, solo mentre LighterDeck è aperto.") + (info.public ? " " + (info.browser_automations
       ? t("Con una chiave collegata girano sul server di LighterDeck, anche a pagina chiusa.") : t("Collega una chiave per usarle con il tuo conto Lighter.")) : "");
-    if (info.public) btns = `<button class="ghost" type="button" data-ax="key">${t("Collega una chiave")}</button>`;
+    if (info.public) btns = `<button class="primary b-arm" type="button" data-ax="key">${t("Collega una chiave")}</button>`;
   } else if (!info.public) {
     title = info.armed ? `<span class="on">${t("Auto acceso")}</span>` : t("Auto spento");
     text = t("Il motore di questo deck gira sul server: le regole partono anche a pagina chiusa, quando Auto è acceso.");
@@ -6905,18 +6907,18 @@ function renderAutoPage() {
   } else if (!Live.on) {
     title = t("Prova le automazioni");
     text = t("Collega una chiave per usarle con il tuo conto Lighter, oppure provale in paper.");
-    btns = `<button class="primary" type="button" data-ax="key">${t("Collega una chiave")}</button>`;
+    btns = `<button class="primary b-arm" type="button" data-ax="key">${t("Collega una chiave")}</button>`;
   } else if (!info.browser_automations) {
     title = t("Automazioni sul server non disponibili");
     text = t("Su questo sito le automazioni sul server non sono attive: ordini, SL e TP restano su Lighter.");
   } else if (!a.on) {
     title = t("Porta le automazioni sul server");
     text = t("Affida al server una seconda chiave API, cifrata: le automazioni partono da lì, a pochi millisecondi da Lighter, anche a pagina chiusa. Puoi cancellarla quando vuoi.");
-    btns = `<button class="primary" type="button" data-ax="key">${t("Attiva le automazioni")}</button>`;
+    btns = `<button class="primary b-arm" type="button" data-ax="key">${t("Attiva le automazioni")}</button>`;
   } else {
     title = info.armed ? `<span class="on">${t("Attive sul server, Auto acceso")}</span>` : t("Attive sul server, Auto spento");
     text = t("La tua chiave per le automazioni (API key #{n}) è sul server, cifrata. Con Auto spento nessuna regola invia ordini.", { n: a.api_key_index });
-    btns = autoBtn() + `<button class="ghost" type="button" data-ax="panel">${t("Gestisci la chiave")}</button>`;
+    btns = autoBtn() + `<button class="ghost b-manage" type="button" data-ax="panel">${t("Gestisci la chiave")}</button>`;
   }
   $("#axCta").innerHTML = `<div class="ax-cta-text"><b>${title}</b><p>${text}</p></div>${btns ? `<div class="ax-cta-btns">${btns}</div>` : ""}`;
   // one head for everyone (where they run, the trips to Lighter); whoever could bring the automations to the
@@ -6928,7 +6930,7 @@ function renderAutoPage() {
   $("#axCta").classList.toggle("hidden", pitch);
   { const tiles = $$("#axHeroLat .ax-tile"); if (tiles[0] && !tiles[0].title) tiles.forEach((x) => { x.title = $("small", x)?.textContent || ""; }); }
   $("#axMine").classList.toggle("hidden", pitch && !myAutomations().length);
-  if (pitch) $("#axHeroBtns").innerHTML = `<button class="primary" type="button" data-ax="key">${Live.on ? t("Attiva le automazioni") : t("Collega una chiave")}</button>`
+  if (pitch) $("#axHeroBtns").innerHTML = `<button class="primary b-arm" type="button" data-ax="key">${Live.on ? t("Attiva le automazioni") : t("Collega una chiave")}</button>`
     + (!Live.on && !Paper.on ? `<button class="ghost" type="button" data-ax="paper">${t("Provale in paper")}</button>` : "");
   markConfirm();
   renderMyAuto();
@@ -8160,7 +8162,6 @@ function autoTurnedOn(replaced = null) {
     : t("Accendi Auto e trailing SL, breakeven ed event trade lavorano per te anche a browser chiuso.");
   $("#autoDoneArm").classList.toggle("hidden", armed);
   $("#autoDoneClose").textContent = t(armed ? "Fatto" : "Non ora");
-  $("#autoDoneClose").classList.toggle("solid-green", armed);
   $("#autoDone").classList.remove("hidden");
   $(armed ? "#autoDoneClose" : "#autoDoneArm").focus();
 }

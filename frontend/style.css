@@ -245,14 +245,10 @@ body.paper [data-view="activity"] { display: none !important; }
 .mm-btns { display: flex; gap: 6px; margin-top: 9px; }
 .mm-btns:empty { display: none; }
 .mm-btns button { flex: none; width: auto; height: 28px; margin: 0; padding: 0 11px; font-size: 11.5px; }
+.mm-auto { background: color-mix(in srgb, var(--text) 3%, transparent); border-radius: 10px 10px 0 0; }
+.mm-auto #armedBtn { margin-left: auto; height: 26px; padding: 0 11px; }
 .mm-btns .ghost { background: var(--raised); border: 1px solid var(--line-3); color: var(--text); }
 .mm-btns .ghost:hover { border-color: var(--muted); }
-.mm-auto { background: color-mix(in srgb, var(--text) 3%, transparent); border-radius: 10px 10px 0 0; }
-.mm-auto #armedBtn:not(.on) svg { display: none; }
-.mm-auto #armedBtn { margin-left: auto; height: 26px; padding: 0 11px; color: var(--text); border-color: var(--line-3); background: var(--raised); }
-.mm-auto #armedBtn.on { color: var(--red); font-weight: 600; border-color: color-mix(in srgb, var(--red) 55%, transparent); background: var(--red-soft); }
-.mm-auto #armedBtn.on:hover { border-color: var(--red); background: color-mix(in srgb, var(--red) 18%, transparent); }
-.mm-auto #armedBtn:not(.on) { color: var(--green); border-color: color-mix(in srgb, var(--green) 45%, transparent); background: var(--green-soft); }
 .mode-menu .acct-split { display: grid; width: 100%; height: 28px; --acc-h: 26px; }
 .net { height: 26px; display: inline-flex; align-items: center; gap: 8px; padding: 0 9px; border-radius: 6px; font-size: 12px; color: var(--text); border: 1px solid transparent; background: transparent; }
 button.net { cursor: default; font-family: inherit; }
@@ -2269,6 +2265,29 @@ body:not(.charts-adv) :is(#indBtn, #indMenu, #drawBar) { display: none !importan
 /* the Automations page before app.js has drawn it (a reload on /automations): its frame, not its blanks */
 html.booting #view-auto :is(#axCta, #axHeroBtns, #axMine, .ax-runs-note) { visibility: hidden; }
 /* the Automations page's secondary buttons read as buttons: a filled face, a visible edge, a hover */
-#view-auto :is(#axCta, .ma-go, .ax-mcp-copy, .ma-act) .ghost:not(.danger) { background: var(--raised); border-color: var(--line-3); color: var(--text); font-weight: 500;
+#view-auto :is(#axCta, .ma-go, .ax-mcp-copy, .ma-act) .ghost:not(.danger):not(.b-brake) { background: var(--raised); border-color: var(--line-3); color: var(--text); font-weight: 500;
   box-shadow: 0 1px 0 color-mix(in srgb, var(--text) 6%, transparent) inset, 0 1px 2px rgba(0,0,0,.35); transition: border-color .12s, background .12s; }
-#view-auto :is(#axCta, .ma-go, .ax-mcp-copy, .ma-act) .ghost:not(.danger):hover { background: color-mix(in srgb, var(--text) 8%, var(--raised)); border-color: var(--muted); }
+#view-auto :is(#axCta, .ma-go, .ax-mcp-copy, .ma-act) .ghost:not(.danger):not(.b-brake):hover { background: color-mix(in srgb, var(--text) 8%, var(--raised)); border-color: var(--muted); }
+
+/* ================= buttons that touch keys, Auto and real money =================
+   Four kinds, the same everywhere:
+   brake   - stops LighterDeck sending real orders (Turn Auto off): red, with a pause mark, one click, never a confirm
+   arm     - lets LighterDeck act for you (turn Auto on, connect a key, activate the automations, go live): green,
+             the strongest button of its block; a single click that lets the server send orders asks to confirm
+   destroy - takes something away for good (delete the server key, disconnect, start paper over): red text, no fill,
+             never the block's main button; it asks to confirm and says what stays
+   manage  - changes nothing by itself (Manage, Done, Cancel): neutral, raised
+   At most one filled green or red button per block. */
+button.b-arm, button.b-brake, button.b-destroy, button.b-manage { display: inline-flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; }
+button.b-arm { color: var(--green); border: 1px solid color-mix(in srgb, var(--green) 50%, transparent); background: var(--green-soft); font-weight: 600; }
+button.b-arm:hover { border-color: var(--green); background: color-mix(in srgb, var(--green) 20%, transparent); color: var(--green); }
+button.b-brake { color: var(--red); border: 1px solid color-mix(in srgb, var(--red) 55%, transparent); background: var(--red-soft); font-weight: 600; }
+button.b-brake::before { content: ""; flex: none; width: 3px; height: 9px; margin-right: 4px; background: currentColor; box-shadow: 5px 0 0 currentColor; }
+button.b-brake:hover { border-color: var(--red); background: color-mix(in srgb, var(--red) 18%, transparent); color: var(--red); }
+button.b-brake svg { display: none; }
+button.b-destroy { color: var(--red); border: 1px solid color-mix(in srgb, var(--red) 30%, transparent); background: transparent; font-weight: 500; }
+button.b-destroy:hover, button.b-destroy.confirming { border-color: var(--red); background: var(--red-soft); color: var(--red); }
+button.b-destroy.confirming { font-weight: 600; }
+button.b-manage { color: var(--text); border: 1px solid var(--line-3); background: var(--raised); font-weight: 500; }
+button.b-manage:hover { border-color: var(--muted); color: var(--text); }
+button.b-arm svg { display: none; }

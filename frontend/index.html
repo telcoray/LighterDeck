@@ -102,7 +102,7 @@
   border: 1px solid #3a2a2a; border-radius: 8px; background: #16110f; color: #e8d6d0; font: 13px/1.5 system-ui, sans-serif; text-align: center; }
 .boot-stuck button { margin-left: 8px; padding: 4px 12px; border: 1px solid #555; border-radius: 5px; background: #222; color: #fff; cursor: pointer; }</style>
 <link rel="icon" href="favicon.svg?v=1" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=617">
+<link rel="stylesheet" href="style.css?v=618">
 </head>
 <body>
 
@@ -808,7 +808,7 @@
       <!-- paper, or a key in the browser: which, and where to manage it -->
       <section class="ac-card ac-mode hidden" id="acLite">
         <b id="acLiteTitle">—</b><span class="hint" id="acLiteNote"></span>
-        <button class="ghost danger" id="acReset" data-ck="acReset" type="button">Ricomincia</button>
+        <button class="ghost danger b-destroy" id="acReset" data-ck="acReset" type="button">Ricomincia</button>
         <button class="ghost live-go" id="acLive" type="button">Passa al live</button>
         <button class="ghost" id="acKey" type="button">Gestisci la chiave</button>
       </section>
@@ -911,8 +911,8 @@
     <svg viewBox="0 0 48 48" width="52" height="52" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="none" stroke="currentColor" stroke-width="2"/><path d="M14.5 25l6.5 6.5L34 18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
     <h3>Le automazioni sono pronte</h3>
     <p id="autoDoneText"></p>
-    <button class="ghost solid-green" id="autoDoneArm" type="button" data-ck="armed">Accendi Auto</button>
-    <button class="ghost" id="autoDoneClose" type="button">Non ora</button>
+    <button class="ghost b-arm" id="autoDoneArm" type="button" data-ck="armed">Accendi Auto</button>
+    <button class="ghost b-manage" id="autoDoneClose" type="button">Non ora</button>
   </div>
   <div id="keyConnected" class="hidden">
     <div class="key-ok hidden" id="keyOk">
@@ -921,7 +921,7 @@
     </div>
     <div class="key-old hidden" id="keyOld">
       <p id="keyOldText"></p>
-      <button type="button" class="ghost" id="keyOldBtn">Crea la nuova chiave</button>
+      <button type="button" class="primary b-arm" id="keyOldBtn">Crea la nuova chiave</button>
     </div>
     <div class="key-old hidden" id="keyOldDone">
       <p><span id="keyOldDoneText"></span> <a href="https://app.lighter.xyz/apikeys" target="_blank" rel="noopener">Apri la pagina API keys di Lighter</a></p>
@@ -936,7 +936,7 @@
       <div class="key-auto-head"><b>Automazioni</b><span id="keyAutoState"></span></div>
       <p class="key-note" id="keyAutoNote">Trailing, breakeven, TP multipli e trade sugli eventi lavorano sul server di LighterDeck, anche a browser chiuso. Serve una seconda API key, diversa da quella di questo browser: il server la tiene cifrata, la usa solo per le regole che imposti tu e la cancella quando le disattivi. Puoi revocarla quando vuoi dalla pagina API keys di Lighter.</p>
       <div class="key-create hidden" id="keyAutoCreate">
-        <button type="button" class="primary" id="keyAutoCreateBtn">Attiva con il wallet</button>
+        <button type="button" class="primary b-arm" id="keyAutoCreateBtn">Attiva con il wallet</button>
         <div class="key-wallets hidden" id="keyAutoWallets"></div>
         <div class="key-or"><button type="button" id="keyAutoPasteBtn" aria-expanded="false" aria-controls="keyAutoForm">oppure incolla una chiave che hai già</button></div>
       </div>
@@ -945,20 +945,20 @@
           <div class="field sm"><label>Indice API key</label><input id="keyAutoIndex" type="number" min="0" max="254" step="1" required></div>
           <div class="field sm"><label>Chiave privata</label><input id="keyAutoPrivate" class="secret" type="text" name="ld-auto-key" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-bwignore required></div>
         </div>
-        <button class="primary" id="keyAutoSubmit" type="submit">Attiva le automazioni</button>
+        <button class="primary b-arm" id="keyAutoSubmit" type="submit">Attiva le automazioni</button>
       </form>
       <p class="key-error hidden" id="keyAutoError"></p>
-      <button class="ghost danger hidden" id="keyAutoOff" type="button">Disattiva e cancella la chiave dal server</button>
+      <button class="ghost danger b-destroy hidden" id="keyAutoOff" type="button" title="Le regole si fermano. Gli stop già su Lighter restano.">Disattiva e cancella la chiave dal server</button>
     </div>
     <p class="key-note" id="keyEnvNote">La chiave è impostata nel file env del server: per cambiarla modifica quel file.</p>
     <div class="key-actions" id="keyActions">
-      <button class="ghost" id="keyPaper">Paper trading</button>
-      <button class="ghost danger" id="keyRemove">Scollega</button>
-      <button class="ghost solid-green" id="keyDone" type="button">Fatto</button>
+      <button class="ghost b-manage" id="keyPaper">Paper trading</button>
+      <button class="ghost danger b-destroy" id="keyRemove">Scollega</button>
+      <button class="ghost b-manage" id="keyDone" type="button">Fatto</button>
     </div>
     <div class="key-confirm hidden" id="keyConfirm">
       <p>Scollegare l'API key? Le automazioni si spengono e LighterDeck torna in sola lettura.</p>
-      <div class="key-actions"><button class="ghost" id="keyCancel">Annulla</button><button class="ghost danger solid" id="keyConfirmBtn">Scollega</button></div>
+      <div class="key-actions"><button class="ghost b-manage" id="keyCancel">Annulla</button><button class="ghost danger b-destroy" id="keyConfirmBtn">Scollega</button></div>
     </div>
   </div>
   <form id="keyForm" autocomplete="off">
@@ -968,7 +968,7 @@
       <li><b>Non può mandare fondi ad altri:</b> preleva solo verso il tuo wallet.</li>
     </ul>
     <div class="key-create hidden" id="keyCreate">
-      <button type="button" class="primary" id="keyCreateBtn">Crea una chiave con il wallet</button>
+      <button type="button" class="primary b-arm" id="keyCreateBtn">Crea una chiave con il wallet</button>
       <p class="key-note hidden" id="keyNoWallet">Per creare la chiave da qui serve un wallet nel browser, come Rabby o MetaMask. Senza, incolla una chiave creata su Lighter.</p>
       <div class="key-wallets hidden" id="keyCreateWallets"></div>
       <div class="key-or"><button type="button" id="keyPasteBtn" aria-expanded="false" aria-controls="keyPaste">oppure incolla una chiave che hai già</button></div>
@@ -998,7 +998,7 @@
     <label class="key-remember browser-key"><input type="checkbox" id="keyRemember"><span>Ricorda la chiave su questo browser</span></label>
     <label class="key-remember browser-key"><input type="checkbox" id="keyTerms"><span>Ho letto e accetto i <a href="/terms" target="_blank" rel="noopener">Termini d'uso</a></span></label>
     <p class="key-error hidden" id="keyError"></p>
-    <button class="primary" id="keySubmit" type="submit">Verifica e collega</button>
+    <button class="primary b-arm" id="keySubmit" type="submit">Verifica e collega</button>
   </form>
 </div>
 
@@ -1023,8 +1023,8 @@
   <div class="paper-reset">
     <span>Ricomincia con</span>
     <div class="seg" id="paperBal"><button data-bal="1000">$1K</button><button data-bal="10000">$10K</button><button data-bal="100000">$100K</button></div>
-    <button class="ghost danger" id="paperReset" data-ck="paperReset">Ricomincia</button>
-    <button class="ghost live-go" id="paperLive">Passa al live</button>
+    <button class="ghost danger b-destroy" id="paperReset" data-ck="paperReset">Ricomincia</button>
+    <button class="ghost live-go b-arm" id="paperLive">Passa al live</button>
   </div>
 </div>
 
@@ -1096,7 +1096,7 @@
 <script src="indicators.js?v=597"></script>
 <script src="drawings.js?v=597"></script>
 <script src="bubbles.js?v=597"></script>
-<script src="app.js?v=612"></script>
+<script src="app.js?v=613"></script>
 <script src="picker.js?v=597"></script>
 </body>
 </html>
