@@ -2244,3 +2244,7 @@ body:not(.charts-adv) :is(#indBtn, #indMenu, #drawBar) { display: none !importan
 @media (max-width: 860px) { .notif-btn { flex: none; } .notif-menu { width: min(340px, calc(100vw - 16px)); } }
 /* the Automations page before app.js has drawn it (a reload on /automations): its frame, not its blanks */
 html.booting #view-auto :is(#axCta, #axHeroBtns, #axMine, .ax-runs-note) { visibility: hidden; }
+/* the Automations page's secondary buttons read as buttons: a filled face, a visible edge, a hover */
+#view-auto :is(#axCta, .ma-go, .ax-mcp-copy, .ma-act) .ghost:not(.danger) { background: var(--raised); border-color: var(--line-3); color: var(--text); font-weight: 500;
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--text) 6%, transparent) inset, 0 1px 2px rgba(0,0,0,.35); transition: border-color .12s, background .12s; }
+#view-auto :is(#axCta, .ma-go, .ax-mcp-copy, .ma-act) .ghost:not(.danger):hover { background: color-mix(in srgb, var(--text) 8%, var(--raised)); border-color: var(--muted); }
