@@ -102,7 +102,7 @@
   border: 1px solid #3a2a2a; border-radius: 8px; background: #16110f; color: #e8d6d0; font: 13px/1.5 system-ui, sans-serif; text-align: center; }
 .boot-stuck button { margin-left: 8px; padding: 4px 12px; border: 1px solid #555; border-radius: 5px; background: #222; color: #fff; cursor: pointer; }</style>
 <link rel="icon" href="favicon.svg?v=1" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=622">
+<link rel="stylesheet" href="style.css?v=624">
 </head>
 <body>
 
@@ -162,10 +162,10 @@
   </div>
   <div class="theme-pick mode-pick">
     <button type="button" class="mode-btn" id="modeBtn" aria-haspopup="dialog" aria-expanded="false"><i class="dot off"></i><span id="modeText">Paper</span><svg class="caret" viewBox="0 0 10 10" width="9" height="9" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    <div class="theme-menu mode-menu hidden" id="modeMenu" role="dialog" aria-label="Modalità e chiavi">
+    <div class="mode-menu hidden" id="modeMenu" role="dialog" aria-label="Modalità e chiavi">
       <div class="mm-sec mm-auto" id="mmAuto">
         <div class="mm-row"><b>Automazioni</b><span class="mm-state" id="mmAutoState"></span>
-          <button class="kill" id="armedBtn" title="Interruttore generale delle automazioni"><svg viewBox="0 0 12 12" width="10" height="10"><rect x="2" y="2" width="3" height="8" fill="currentColor"/><rect x="7" y="2" width="3" height="8" fill="currentColor"/></svg><span>Auto OFF</span></button></div>
+          <button type="button" class="b-arm" id="armedBtn" title="Interruttore generale delle automazioni"><span>Accendi</span></button></div>
         <p class="mm-sub" id="mmAutoSub"></p>
       </div>
       <div class="mm-sec">
