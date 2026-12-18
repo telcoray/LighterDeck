@@ -8193,7 +8193,11 @@ function renderKeyAutoArm() {
   if (info.public) renderKeyAutoState();
   b.classList.toggle("b-brake", !!info.armed);
   b.classList.toggle("b-arm", !info.armed);
-  $("span", b).textContent = info.armed ? t("Spegni Auto") : t("Accendi Auto");
+  // the confirm writes on the span (data-ck), never over it: the text always goes back into the span
+  const sp = $("span", b) || b.appendChild(Object.assign(document.createElement("span"), { textContent: "" }));
+  if (!b.contains(sp) || b.childNodes.length > 1) { b.textContent = ""; b.appendChild(sp); }
+  sp.dataset.ck = "armed";
+  sp.textContent = info.armed ? t("Spegni Auto") : t("Accendi Auto");
 }
 
 function autoPasteOpen(open) {
