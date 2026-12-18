@@ -230,6 +230,10 @@ async def auth(request: Request, call_next):
         if edge:
             response.headers["Cloudflare-CDN-Cache-Control"] = f"public, max-age={edge}"
     response.headers.setdefault("Cache-Control", "no-cache")
+    # pages: revalidated by their ETag only. A date isn't enough: a copy the browser got between a commit and
+    # its deploy looked newer than the deployed file, and the browser kept the old page on reload.
+    if response.headers.get("content-type", "").startswith("text/html") and "last-modified" in response.headers:
+        del response.headers["last-modified"]
     for k, v in SECURITY_HEADERS.items():  # a response that sets its own (the logos) keeps it
         response.headers.setdefault(k, v)
     return response
@@ -2036,7 +2040,7 @@ async def trade_page(symbol: str):
     html = (FRONTEND / "index.html").read_text(encoding="utf-8")
     m = _market_by_symbol(symbol)
     if not m:
-        return Response(html, media_type="text/html")
+        return _html(html)
     price, change = _market_quote(m)
     title = f"{m.symbol} · LighterDeck"
     quote = ", ".join(x for x in (price, f"{change:+.2f}% in 24h" if change is not None else None) if x)
@@ -2057,7 +2061,12 @@ async def trade_page(symbol: str):
                        ("description", desc), ("og:url", url), ("og:image", f"{config.SITE_URL}/og/{m.symbol}.png?v=3"),
                        ("twitter:image", f"{config.SITE_URL}/og/{m.symbol}.png?v=3"), ("og:image:alt", f"{m.symbol} on LighterDeck: price, 24h change and its last nine days")):
         html = _set_meta(html, key, value)
-    return Response(html, media_type="text/html")
+    return _html(html)
+
+
+def _html(html: str) -> Response:
+    """A page built here: its ETag is its content, so a revalidation says "not modified" only when it isn't."""
+    return Response(html, media_type="text/html", headers={"ETag": '"' + hashlib.sha1(html.encode()).hexdigest()[:20] + '"'})
 
 
 _og_cache = {}  # symbol -> (made at, png)

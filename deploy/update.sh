@@ -22,7 +22,7 @@ engine_hash() {
 
 fetch() { # branch or commit, folder
   mkdir -p "$2"
-  curl -fsSL "https://codeload.github.com/$REPO/tar.gz/$1" | tar -xz --strip-components=1 --no-same-owner -C "$2"
+  curl -fsSL "https://codeload.github.com/$REPO/tar.gz/$1" | tar -xzm --strip-components=1 --no-same-owner -C "$2" # -m: files dated now, not at the commit
 }
 
 new_engine() { # the fingerprint wanted: downloads that build, tries it, puts it in place
@@ -65,7 +65,7 @@ main() {
   if [ "$want" != "$have" ]; then new_engine "$want"; else echo "The engine hasn't changed."; fi
 
   "$APP/.venv/bin/pip" install -q -r "$TMP/src/backend/requirements.txt"
-  tar -C "$TMP/src" -cf - . | tar -C "$APP" --no-same-owner -xf -
+  tar -C "$TMP/src" -cf - . | tar -C "$APP" --no-same-owner -xmf -
   if [ "$want" != "$have" ]; then
     mv -f "$APP/engine/bin/ldengine.new" "$APP/engine/bin/ldengine"
     echo "$want" > "$APP/engine/bin/engine.sha"
