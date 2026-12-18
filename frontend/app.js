@@ -1977,8 +1977,8 @@ function renderIndMenu() {
   const ticks = panels.length > 1 || panels.some((p) => p.cfg.adv === false) ? `<div class="caps muted">${t("Grafici avanzati")}</div><div class="ind-charts">` + panels.map((p, i) =>
     `<label title="${t("Indicatori e disegni su questo grafico")}"><input type="checkbox" data-adv="${i}" ${p.cfg.adv !== false ? "checked" : ""}><b>${i + 1}</b> ${esc(p.cfg.symbol)}</label>`).join("") + `</div>` : "";
   $("#indMenu").innerHTML = ticks + `<div class="caps muted">${t("Indicatori")}</div>`
-    + (rows ? `<div class="ind-rows">${rows}</div>` : `<p class="hint">${t("Nessun indicatore: aggiungine uno qui sotto.")}</p>`)
-    + `<div class="caps muted ind-add-h">${t("Aggiungi")}</div><div class="ind-add">${add}</div>`
+    + (rows ? `<div class="ind-rows">${rows}</div><div class="caps muted ind-add-h">${t("Aggiungi")}</div>` : "")
+    + `<div class="ind-add">${add}</div>`
     + (full ? `<p class="hint">${t("Al massimo {n} indicatori", { n: IND_MAX })}</p>` : "")
     + bubbleMenuHtml() // bubbles.js
     + crosshairMenuHtml();
