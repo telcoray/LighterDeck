@@ -6655,7 +6655,9 @@ function renderModeMenu() {
     // laid out like the browser key above: the key in white, where it lives in grey
     $("#mmSrvText").textContent = a.on ? `API key #${a.api_key_index}` : t("Non attive");
     $("#mmSrvSub").textContent = a.on ? t("Cifrata sul server, lavora anche a pagina chiusa.") : t("Una seconda chiave, cifrata sul server: trailing, uscite a più livelli, Chase e Iceberg girano anche a pagina chiusa.");
-    $("#mmSrvBtns").innerHTML = a.on ? `<button type="button" class="ghost b-manage" data-mm="srv">${t("Gestisci")}</button>`
+    // both keys open the same window: with both in place one button under them both, for the two
+    if (a.on && kk) $("#mmKeyBtns").innerHTML = "";
+    $("#mmSrvBtns").innerHTML = a.on ? `<button type="button" class="ghost b-manage" data-mm="${kk ? "key" : "srv"}">${t(kk ? "Gestisci le chiavi" : "Gestisci")}</button>`
       : `<button type="button" class="primary b-arm" data-mm="srv">${t("Attiva le automazioni")}</button>`;
   }
   markConfirm();

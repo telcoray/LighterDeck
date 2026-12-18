@@ -883,6 +883,7 @@ const EN = {
   "Serve per fare trading sul tuo conto Lighter. Resta solo in questo browser.": "Needed to trade on your Lighter account. It stays in this browser only.",
   "Gestisci": "Manage",
   "cifrata sul server": "encrypted on the server",
+  "Gestisci le chiavi": "Manage keys",
   "Cifrata sul server, lavora anche a pagina chiusa.": "Encrypted on the server, works even with the page closed.",
   "Non attive": "Not active",
   "Una seconda chiave, cifrata sul server: trailing, uscite a più livelli, Chase e Iceberg girano anche a pagina chiusa.": "A second key, encrypted on the server: trailing, multi-level exits, Chase and Iceberg run even with the page closed.",

@@ -872,6 +872,7 @@ Object.assign(DICTS.ko, {
   "Needed to trade on your Lighter account. It stays in this browser only.": "내 Lighter 계정으로 거래하는 데 필요합니다. 이 브라우저에만 남습니다.",
   "Manage": "관리",
   "encrypted on the server": "서버에 암호화됨",
+  "Manage keys": "키 관리",
   "Encrypted on the server, works even with the page closed.": "서버에 암호화되어 페이지를 닫아도 작동합니다.",
   "Not active": "비활성",
   "A second key, encrypted on the server: trailing, multi-level exits, Chase and Iceberg run even with the page closed.": "서버에 암호화된 두 번째 키: 트레일링, 다단계 청산, Chase, Iceberg가 페이지를 닫아도 실행됩니다.",

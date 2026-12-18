@@ -872,6 +872,7 @@ Object.assign(DICTS.zh, {
   "Needed to trade on your Lighter account. It stays in this browser only.": "用于在你的 Lighter 账户上交易。只保存在此浏览器中。",
   "Manage": "管理",
   "encrypted on the server": "在服务器上加密",
+  "Manage keys": "管理密钥",
   "Encrypted on the server, works even with the page closed.": "在服务器上加密，页面关闭也能运行。",
   "Not active": "未启用",
   "A second key, encrypted on the server: trailing, multi-level exits, Chase and Iceberg run even with the page closed.": "第二把密钥，在服务器上加密：追踪止损、多级止盈、Chase 和 Iceberg 即使页面关闭也会运行。",
