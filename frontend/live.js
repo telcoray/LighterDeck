@@ -1169,10 +1169,11 @@ const Live = (() => {
     return true;
   }
 
-  function disconnect() {
+  // stops live polling/socket while keeping the saved key in storage (so switching to Paper and back restores Live)
+  function pause() {
     Live.on = false;
     if (fills) { const old = fills; fills = null; old.close(); }
-    clearTxPending("disconnected");
+    clearTxPending("paused");
     clearInterval(timer);
     clearTimeout(refreshTimer);
     refreshTimer = null;
@@ -1186,12 +1187,16 @@ const Live = (() => {
     nonce = null;
     auth = { token: null, until: 0 };
     for (const k in orders) delete orders[k];
+  }
+
+  function disconnect() {
+    pause();
     try { localStorage.removeItem(STORE); sessionStorage.removeItem(STORE); } catch {}
   }
 
   return {
     on: false,
-    route, connect, restore, disconnect, autoOn, autoCreate, autoOff, createKey, approveIntegrator,
+    route, connect, restore, pause, disconnect, autoOn, autoCreate, autoOff, createKey, approveIntegrator,
     setApprovalPrompt: (fn) => { approvalPrompt = fn; },
     needsIntegratorApproval,
     oldKeys,

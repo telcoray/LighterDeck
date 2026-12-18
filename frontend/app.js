@@ -8430,20 +8430,35 @@ function wirePaper() {
     renderPaperModal();
     toast(t("Paper trading ripartito con {bal}", { bal: fusd(bal, 0) }));
   };
-  $("#paperLive").onclick = () => {
-    closePaperModal();
-    if (info.public) return openKeyDialog(); // live needs a key, kept in this browser
+  async function goLive() {
+    if (info.public) {
+      if (Live.saved()) {
+        try {
+          if (await Live.restore()) {
+            browserKeyChanged();
+            toast(t("Trading live: ordini veri su Lighter"));
+            return;
+          }
+        } catch {}
+      }
+      return openKeyDialog(); // live needs a key, kept in this browser
+    }
     setPaper(false);
     toast(liveTrading ? t("Trading live: ordini veri su Lighter") : t("Sola lettura"));
+  }
+  $("#paperLive").onclick = () => {
+    closePaperModal();
+    goLive();
   };
   $("#tkSwitch").onclick = () => {
-    if (Paper.on) return openKeyDialog();
+    if (Paper.on) return goLive();
+    if (Live.on) { Live.pause(); document.body.classList.remove("browser-key"); }
     setPaper(true);
     toast(t("Paper trading: prezzi veri, soldi finti"));
   };
   $("#keyPaper").onclick = () => {
     closeKeyDialog();
-    if (Live.on) { Live.disconnect(); document.body.classList.remove("browser-key"); } // paper instead of the browser key
+    if (Live.on) { Live.pause(); document.body.classList.remove("browser-key"); } // keep the saved key when switching to paper
     setPaper(true);
     toast(t("Paper trading: prezzi veri, soldi finti"));
   };
