@@ -58,7 +58,10 @@ main() {
 
   echo "Downloading LighterDeck..."
   # main's latest commit, by its id: what is installed and what Discord is told are the same
-  sha=$(curl -fsSL -H "Accept: application/vnd.github.sha" "https://api.github.com/repos/$REPO/commits/main")
+  # GitHub keeps this answer up to a minute: a deploy right after a push installed the commit before it. A query
+  # it ignores gets a fresh answer; the id goes on screen, to compare with the push.
+  sha=$(curl -fsSL -H "Accept: application/vnd.github.sha" -H "Cache-Control: no-cache" "https://api.github.com/repos/$REPO/commits/main?t=$(date +%s)")
+  echo "Commit ${sha:0:7}"
   fetch "$sha" "$TMP/src"
   want=$(bash "$TMP/src/deploy/update.sh" --engine-hash "$TMP/src/engine")
   if [ -f "$APP/engine/bin/ldengine" ] && [ -f "$APP/engine/bin/engine.sha" ]; then have=$(cat "$APP/engine/bin/engine.sha"); fi
