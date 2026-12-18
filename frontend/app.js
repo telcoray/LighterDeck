@@ -8281,7 +8281,8 @@ async function renderKeyDevices() {
     return a.api_key_index - b.api_key_index;
   });
 
-  const collapsible = sorted.length > 4;
+  const customCount = sorted.filter((k) => k.api_key_index > 3).length;
+  const collapsible = customCount > 4;
   box.classList.remove("hidden");
   box.classList.toggle("collapsible", collapsible);
   cnt.textContent = String(sorted.length);
