@@ -57,7 +57,7 @@ const THEMES = [ // Classic first, then alphabetical
 const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 let crosshairCfg = Object.assign({ mode: "normal", sync: false }, load("crosshair", null) || {});
-let syncingCrosshair = false;
+let crosshairOwner = null;
 const crosshairModeNum = () => (crosshairCfg.mode === "off" ? 2 : crosshairCfg.mode === "magnet" ? 3 : 0);
 function applyCrosshair() {
   const mode = crosshairModeNum();
@@ -79,25 +79,22 @@ function findBarAt(panel, time) {
   return best;
 }
 function syncCrosshair(src, time) {
-  if (syncingCrosshair || !crosshairCfg.sync || crosshairCfg.mode === "off" || panels.length < 2) return;
-  syncingCrosshair = true;
-  try {
-    for (const p of panels) {
-      if (p === src) continue;
-      if (time != null) {
-        const bar = findBarAt(p, time);
-        if (bar) {
-          const val = bar.close != null ? bar.close : bar.value;
-          try { p.chart.setCrosshairPosition(val, bar.time, p.series); } catch {}
-          p.hover = bar;
-          p.renderLegend();
-          continue;
-        }
+  if (!crosshairCfg.sync || crosshairCfg.mode === "off" || panels.length < 2) return;
+  for (const p of panels) {
+    if (p === src) continue;
+    if (time != null) {
+      const bar = findBarAt(p, time);
+      if (bar) {
+        const val = bar.close != null ? bar.close : bar.value;
+        try { p.chart.setCrosshairPosition(val, bar.time, p.series); } catch {}
+        p.hover = bar;
+        p.renderLegend();
+        continue;
       }
-      try { p.chart.clearCrosshairPosition(); } catch {}
-      if (p.hover) { p.hover = null; p.renderLegend(); }
     }
-  } finally { syncingCrosshair = false; }
+    try { p.chart.clearCrosshairPosition(); } catch {}
+    if (p.hover) { p.hover = null; p.renderLegend(); }
+  }
 }
 
 function chartTheme() {
@@ -509,7 +506,12 @@ class Panel {
       this.hover = bar || null;
       this.renderLegend();
       this.renderEventTip(p, bar);
-      syncCrosshair(this, p && p.time != null ? p.time : null);
+      if (crosshairOwner === this) syncCrosshair(this, p && p.time != null ? p.time : null);
+    });
+    const xhBox = $(".chart", this.el);
+    xhBox.addEventListener("pointermove", () => { crosshairOwner = this; });
+    xhBox.addEventListener("pointerleave", () => {
+      if (crosshairOwner === this) { crosshairOwner = null; syncCrosshair(this, null); }
     });
     // a finger has no hover: a tap shows the events or fills of the nearest dot or arrow
     this.chart.subscribeClick((p) => {
