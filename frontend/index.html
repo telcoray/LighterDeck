@@ -26,6 +26,13 @@
 <script>
   // until app.js has the markets from the server: a spinner on the chart, no placeholder numbers
   document.documentElement.classList.add("booting");
+  // the page in the address shows from the first paint, not the empty trade page until app.js switches to it
+  (function () {
+    var R = { trade: "trade", markets: "markets", farming: "markets", calendar: "cal", changelog: "log", account: "account", automations: "auto", activity: "activity" };
+    var seg = location.pathname.split("/")[1], v = R[seg];
+    if (!seg) { try { v = JSON.parse(localStorage.getItem("ld.view")); } catch (e) {} }
+    if (v && v !== "trade" && /^[a-z]+$/.test(v)) document.documentElement.setAttribute("data-boot-view", v);
+  })();
   // the first requests start now, while the scripts download: the market list, then the candles of the charts
   // this visit shows. app.js takes them over (ldPre) instead of asking again.
   window.ldPre = {};
@@ -95,7 +102,7 @@
   border: 1px solid #3a2a2a; border-radius: 8px; background: #16110f; color: #e8d6d0; font: 13px/1.5 system-ui, sans-serif; text-align: center; }
 .boot-stuck button { margin-left: 8px; padding: 4px 12px; border: 1px solid #555; border-radius: 5px; background: #222; color: #fff; cursor: pointer; }</style>
 <link rel="icon" href="favicon.svg?v=1" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=609">
+<link rel="stylesheet" href="style.css?v=610">
 </head>
 <body>
 
@@ -128,6 +135,12 @@
     <button data-view="auto">Automazioni</button>
     <button data-view="account">Account</button>
     <button data-view="activity">Attività</button>
+    <script>
+      (function () { // the page in the address lit in the menu from the first paint too
+        var v = document.documentElement.getAttribute("data-boot-view"), b = v && document.querySelector('#views [data-view="' + v + '"]');
+        if (b) { document.querySelector('#views [data-view="trade"]').classList.remove("active"); b.classList.add("active"); }
+      })();
+    </script>
   </nav>
   <div class="grow"></div>
   <span class="pill hidden" id="statusPill"><i class="dot warn"></i><span>Riconnessione…</span></span>
@@ -1060,7 +1073,7 @@
 <script src="indicators.js?v=597"></script>
 <script src="drawings.js?v=597"></script>
 <script src="bubbles.js?v=597"></script>
-<script src="app.js?v=606"></script>
+<script src="app.js?v=610"></script>
 <script src="picker.js?v=597"></script>
 </body>
 </html>

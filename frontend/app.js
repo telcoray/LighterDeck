@@ -7080,6 +7080,7 @@ function switchView(v, opts = {}) {
   if ((info.public || Paper.on) && v === "activity") v = "trade"; // live account only
   $$("#views button").forEach((b) => b.classList.toggle("active", b.dataset.view === v));
   $$(".view").forEach((s) => s.classList.toggle("hidden", s.id !== "view-" + v));
+  document.documentElement.removeAttribute("data-boot-view"); // the head's first guess, now the real page
   if (v === "markets") renderMarkets();
   if (v === "cal") renderCalPage();
   if (v === "log") loadChangelog();

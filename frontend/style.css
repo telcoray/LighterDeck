@@ -269,6 +269,10 @@ body.reordering { cursor: grabbing; user-select: none; }
 
 /* ---------- views ---------- */
 .view { flex: 1; min-height: 0; }
+/* until app.js takes over, the page the address names (html[data-boot-view], set in the head) */
+html[data-boot-view] #view-trade { display: none !important; }
+html[data-boot-view="markets"] #view-markets, html[data-boot-view="cal"] #view-cal, html[data-boot-view="log"] #view-log,
+html[data-boot-view="auto"] #view-auto, html[data-boot-view="account"] #view-account, html[data-boot-view="activity"] #view-activity { display: block !important; }
 .trade { display: flex; height: 100%; }
 .work { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
 
