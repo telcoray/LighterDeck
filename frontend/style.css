@@ -2299,6 +2299,24 @@ html.booting #view-auto :is(#axCta, #axHeroBtns, #axMine, .ax-runs-note) { visib
 .key-auto-btns.hidden { display: none; }
 .key-auto-btns button { flex: 1 1 auto; min-width: max-content; padding: 0 10px; border-radius: var(--r); }
 #keyBrowser + #keyAuto { margin-top: 10px; }
+#keyDevices { margin-top: 10px; }
+.key-dev-head { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0; border: 0; background: transparent; color: var(--text); font-size: 12.5px; cursor: default; text-align: left; }
+#keyDevices.collapsible .key-dev-head { cursor: pointer; }
+.key-dev-meta { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 11px; color: var(--text-2); }
+.key-dev-chev { display: none; transition: transform .15s ease; }
+#keyDevices.collapsible .key-dev-chev { display: inline-block; }
+#keyDevices.collapsed .key-dev-chev { transform: rotate(-90deg); }
+#keyDevices.collapsed .key-dev-list { display: none; }
+.key-dev-list { display: flex; flex-direction: column; gap: 6px; margin-top: 9px; }
+.key-dev-row { display: flex; align-items: center; gap: 9px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: color-mix(in srgb, var(--bg) 55%, transparent); }
+.key-dev-idx { flex: none; min-width: 30px; font-family: var(--mono); font-size: 11.5px; font-weight: 500; color: var(--text-2); }
+.key-dev-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.key-dev-name { font-size: 12px; font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.key-dev-sub { font-size: 11px; color: var(--text-2); }
+.key-dev-sub.up { color: var(--green); }
+.key-dev-edit { flex: none; width: 24px; height: 24px; padding: 0; border: 1px solid transparent; border-radius: 5px; background: transparent; color: var(--text-2); font-size: 12px; cursor: pointer; }
+.key-dev-edit:hover { border-color: var(--line-3); color: var(--text); background: var(--raised); }
+.key-dev-inp { width: 100%; height: 22px; padding: 0 6px; border: 1px solid var(--line-3); border-radius: 4px; background: var(--bg); color: var(--text); font-size: 12px; }
 button.b-arm, button.b-brake, button.b-destroy, button.b-manage { display: inline-flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; }
 button.b-arm { color: var(--green); border: 1px solid color-mix(in srgb, var(--green) 50%, transparent); background: var(--green-soft); font-weight: 600; }
 button.b-arm:hover { border-color: var(--green); background: color-mix(in srgb, var(--green) 20%, transparent); color: var(--green); }

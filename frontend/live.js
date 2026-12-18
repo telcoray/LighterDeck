@@ -1115,6 +1115,7 @@ const Live = (() => {
     auto = { on: false };
     autoSeq = 0;
     await pollAuto().catch(() => {});
+    if (info.browser_automations && cred) server("/devices/ping", { method: "POST", body: JSON.stringify({ agent: deviceAgent() }) }).catch(() => {});
     clearInterval(autoTimer);
     autoTimer = setInterval(() => pollAuto().catch(() => {}), 3000);
   }
@@ -1194,9 +1195,40 @@ const Live = (() => {
     try { localStorage.removeItem(STORE); sessionStorage.removeItem(STORE); } catch {}
   }
 
+  function deviceAgent() {
+    const ua = navigator.userAgent || "";
+    const os = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android"
+      : /Mac OS X|Macintosh/.test(ua) ? "macOS" : /Windows/.test(ua) ? "Windows" : /Linux/.test(ua) ? "Linux" : "";
+    const br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox"
+      : /Chrome\/|CriOS\//.test(ua) ? (navigator.brave ? "Brave" : "Chrome")
+      : /Safari\//.test(ua) ? "Safari" : "";
+    return os && br ? `${os} · ${br}` : os || br || "Browser";
+  }
+
+  async function listKeys() {
+    if (!cred) return null;
+    const [ak, dev] = await Promise.all([
+      get("apikeys", { account_index: cred.account_index, api_key_index: 255 }).catch(() => ({ api_keys: [] })),
+      info.browser_automations ? server("/devices").catch(() => ({ devices: {} })) : Promise.resolve({ devices: {} }),
+    ]);
+    const keys = (ak.api_keys || []).slice().sort((a, b) => a.api_key_index - b.api_key_index);
+    return {
+      keys,
+      devices: dev.devices || {},
+      auto_key: dev.auto_key != null ? dev.auto_key : (auto.on ? auto.api_key_index : null),
+      current: cred.api_key_index,
+      can_rename: !!info.browser_automations,
+    };
+  }
+
+  async function renameDevice(apiKeyIndex, label) {
+    return await server(`/devices/${apiKeyIndex}`, { method: "PATCH", body: JSON.stringify({ label }) });
+  }
+
   return {
     on: false,
     route, connect, restore, pause, disconnect, autoOn, autoCreate, autoOff, createKey, approveIntegrator,
+    listKeys, renameDevice,
     setApprovalPrompt: (fn) => { approvalPrompt = fn; },
     needsIntegratorApproval,
     oldKeys,

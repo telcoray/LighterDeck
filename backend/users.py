@@ -29,6 +29,7 @@ from risk import RiskGuard
 log = logging.getLogger("users")
 
 USERS_DIR = config.DATA_DIR / "users"
+DEVICES_DIR = config.DATA_DIR / "devices"
 TOKEN_CACHE = 2000  # tokens remembered at most (each valid for minutes)
 
 
@@ -164,3 +165,64 @@ class Users:
             self._tokens = {k: v for k, v in self._tokens.items() if v[2] > now}
         self._tokens[token] = (account, key_index, min(deadline, now + 3600))
         return account, key_index
+
+    # ---------- device labels per account (metadata only, never private keys) ----------
+    @staticmethod
+    def _dev_file(account):
+        return DEVICES_DIR / f"{int(account)}.json"
+
+    @staticmethod
+    def _clean(s, maxlen=32):
+        return " ".join(str(s or "").split())[:maxlen]
+
+    def devices_get(self, account):
+        f = self._dev_file(account)
+        if not f.exists():
+            return {}
+        try:
+            data = json.loads(f.read_text())
+            return data if isinstance(data, dict) else {}
+        except Exception:
+            return {}
+
+    def _devices_save(self, account, data):
+        DEVICES_DIR.mkdir(parents=True, exist_ok=True)
+        f = self._dev_file(account)
+        tmp = f.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data, separators=(",", ":")))
+        tmp.replace(f)
+
+    def devices_ping(self, account, key_index, agent=""):
+        k = str(int(key_index))
+        data = self.devices_get(account)
+        cur = data.get(k) if isinstance(data.get(k), dict) else {}
+        ag = self._clean(agent, 48)
+        now = int(time.time())
+        cur["last_seen"] = now
+        if "first_seen" not in cur:
+            cur["first_seen"] = now
+        if ag:
+            cur["agent"] = ag
+            if not cur.get("label"):
+                cur["label"] = self._clean(ag, 32)
+        data[k] = cur
+        self._devices_save(account, data)
+        return cur
+
+    def devices_rename(self, account, key_index, label=""):
+        k = str(int(key_index))
+        data = self.devices_get(account)
+        lbl = self._clean(label, 32)
+        cur = data.get(k) if isinstance(data.get(k), dict) else {}
+        if lbl:
+            cur["label"] = lbl
+            data[k] = cur
+        elif cur.get("last_seen"):
+            cur.pop("label", None)
+            if cur.get("agent"):
+                cur["label"] = self._clean(cur["agent"], 32)
+            data[k] = cur
+        else:
+            data.pop(k, None)
+        self._devices_save(account, data)
+        return data

@@ -8139,6 +8139,7 @@ function openKeyDialog(justConnected = false) {
     renderKeyEquity();
     $("#keyEnvNote").classList.toggle("hidden", browser || info.credentials !== "env");
     renderKeyAuto();
+    renderKeyDevices();
     renderOldKeys(true);
     // on the public site the browser key has its own section, with its own Disconnect
     $("#keyBrowser").classList.toggle("hidden", !browser);
@@ -8239,6 +8240,138 @@ function renderKeyAutoArm() {
 function autoPasteOpen(open) {
   $("#keyAutoForm").classList.toggle("folded", !open);
   $("#keyAutoPasteBtn").setAttribute("aria-expanded", String(open));
+}
+
+let devReqSeq = 0;
+function devSeenText(ts) {
+  const s = Math.max(0, Math.floor(Date.now() / 1000) - Number(ts || 0));
+  if (s < 300) return t("attiva ora");
+  if (s < 3600) return t("vista {n}m fa", { n: Math.floor(s / 60) });
+  if (s < 86400) return t("vista {n}h fa", { n: Math.floor(s / 3600) });
+  return t("vista {n}g fa", { n: Math.floor(s / 86400) });
+}
+
+function setDevExpanded(open) {
+  const box = $("#keyDevices");
+  if (!box) return;
+  box.classList.toggle("collapsed", !open);
+  $("#keyDevToggle")?.setAttribute("aria-expanded", String(open));
+}
+
+async function renderKeyDevices() {
+  const box = $("#keyDevices"), list = $("#keyDevList"), cnt = $("#keyDevCount");
+  if (!box || !list) return;
+  if (!info.public || !Live.on) { box.classList.add("hidden"); return; }
+  const mySeq = ++devReqSeq;
+  const data = await Live.listKeys().catch(() => null);
+  if (mySeq !== devReqSeq || !data || !data.keys.length) { box.classList.add("hidden"); return; }
+  const { keys, devices, auto_key, current, can_rename } = data;
+  const rank = (k) => {
+    const i = k.api_key_index, d = devices[String(i)];
+    if (i === current) return 0;
+    if (i === auto_key) return 1;
+    if (d && d.last_seen) return 2;
+    if (d && d.label) return 3;
+    return i <= 3 ? 5 : 4;
+  };
+  const sorted = keys.slice().sort((a, b) => {
+    const ra = rank(a), rb = rank(b);
+    if (ra !== rb) return ra - rb;
+    if (ra === 2) return (devices[String(b.api_key_index)]?.last_seen || 0) - (devices[String(a.api_key_index)]?.last_seen || 0);
+    return a.api_key_index - b.api_key_index;
+  });
+
+  const collapsible = sorted.length > 4;
+  box.classList.remove("hidden");
+  box.classList.toggle("collapsible", collapsible);
+  cnt.textContent = String(sorted.length);
+  setDevExpanded(!collapsible);
+  $("#keyDevToggle").onclick = () => {
+    if (!box.classList.contains("collapsible")) return;
+    setDevExpanded(box.classList.contains("collapsed"));
+  };
+
+  list.textContent = "";
+  for (const k of sorted) {
+    const idx = k.api_key_index;
+    const dev = devices[String(idx)] || {};
+    const isCur = idx === current, isAuto = idx === auto_key;
+    const defLabel = isAuto ? t("Automazioni") : idx <= 3 ? "Lighter app" : t("Chiave esterna");
+    let label = dev.label || defLabel;
+
+    const row = document.createElement("div");
+    row.className = "key-dev-row";
+
+    const idEl = document.createElement("span");
+    idEl.className = "key-dev-idx";
+    idEl.textContent = `#${idx}`;
+
+    const infoEl = document.createElement("div");
+    infoEl.className = "key-dev-info";
+
+    const nameEl = document.createElement("span");
+    nameEl.className = "key-dev-name";
+    nameEl.textContent = label;
+
+    const subEl = document.createElement("span");
+    subEl.className = "key-dev-sub" + (isCur || (isAuto && info.armed) ? " up" : "");
+    subEl.textContent = isCur ? t("questo browser")
+      : isAuto ? (info.armed ? t("server · attive") : t("server · in pausa"))
+      : dev.last_seen ? devSeenText(dev.last_seen)
+      : idx <= 3 ? t("app di Lighter") : t("non usata su LighterDeck");
+
+    infoEl.append(nameEl, subEl);
+    row.append(idEl, infoEl);
+
+    if (can_rename && !isAuto) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "key-dev-edit";
+      btn.title = t("Rinomina dispositivo");
+      btn.setAttribute("aria-label", t("Rinomina dispositivo"));
+      btn.textContent = "✎";
+      btn.onclick = () => {
+        if (infoEl.querySelector("input")) return;
+        const inp = document.createElement("input");
+        inp.type = "text";
+        inp.className = "key-dev-inp";
+        inp.maxLength = 32;
+        inp.value = dev.label || "";
+        inp.placeholder = defLabel;
+        nameEl.replaceWith(inp);
+        btn.classList.add("hidden");
+        inp.focus();
+        inp.select();
+        let done = false;
+        const finish = async (save) => {
+          if (done) return;
+          done = true;
+          const next = inp.value.trim();
+          inp.replaceWith(nameEl);
+          btn.classList.remove("hidden");
+          if (!save || next === (dev.label || "")) return;
+          nameEl.textContent = next || dev.agent || defLabel;
+          try {
+            const res = await Live.renameDevice(idx, next);
+            const updated = res && res.devices && res.devices[String(idx)];
+            dev.label = updated && updated.label ? updated.label : "";
+            nameEl.textContent = dev.label || defLabel;
+          } catch (e) {
+            nameEl.textContent = label;
+            toast(e.message || String(e), true);
+          }
+          label = nameEl.textContent;
+        };
+        inp.onkeydown = (e) => {
+          if (e.key === "Enter") { e.preventDefault(); finish(true); }
+          else if (e.key === "Escape") { e.preventDefault(); finish(false); }
+        };
+        inp.onblur = () => finish(true);
+      };
+      row.append(btn);
+    }
+    list.append(row);
+  }
 }
 function autoTurnedOn(replaced = null) {
   $("#keyAutoPrivate").value = "";

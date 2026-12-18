@@ -1668,6 +1668,35 @@ async def visitor_key_off(request: Request):
     return {"on": False}
 
 
+class DevicePingReq(BaseModel):
+    agent: str = ""
+
+
+class DeviceLabelReq(BaseModel):
+    label: str = ""
+
+
+@app.get("/api/u/devices")
+async def visitor_devices(request: Request):
+    account, _ = await visitor(request)
+    eng = users.engines.get(account)
+    return {"devices": users.devices_get(account), "auto_key": eng.api.api_key_index if eng else None}
+
+
+@app.post("/api/u/devices/ping")
+async def visitor_devices_ping(request: Request, req: DevicePingReq):
+    account, key_index = await visitor(request)
+    return {"ok": True, "device": users.devices_ping(account, key_index, req.agent)}
+
+
+@app.patch("/api/u/devices/{key_index}")
+async def visitor_devices_rename(request: Request, key_index: int, req: DeviceLabelReq):
+    account, _ = await visitor(request)
+    if not 0 <= key_index <= 254:
+        raise HTTPException(400, L("Indice API key non valido", "Invalid API key index"))
+    return {"devices": users.devices_rename(account, key_index, req.label)}
+
+
 @app.post("/api/u/armed")
 async def visitor_armed(request: Request, armed: bool):
     eng = await visitor_engine(request)
