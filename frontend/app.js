@@ -6570,9 +6570,26 @@ function wireLevWheel() {
 
 async function toggleArmed() {
   if (autoBlocked()) { closeModeMenu(); return openAutoPitch($("#modeBtn"), "auto"); } // a browser key with no automations yet: what they bring
+  if (toggleArmed.busy) return;
   const next = !info.armed;
   if (next && !askConfirm("armed", t("Conferma Auto ON"))) return;
-  try { const r = await api(`/armed?armed=${next}`, { method: "POST" }); renderArmed(r.armed); } catch (e) { toast(e.message, true); }
+  // the click shows at once: the switches say what is happening until the server answers, then a toast says it's done
+  const btns = $$('#armedBtn, [data-ax="armed"], #autoDoneArm');
+  toggleArmed.busy = true;
+  for (const b of btns) {
+    b.classList.add("b-busy");
+    b.setAttribute("aria-busy", "true");
+    ($("span", b) || b).textContent = next ? t("Accendo…") : t("Spengo…");
+  }
+  try {
+    const r = await api(`/armed?armed=${next}`, { method: "POST" });
+    renderArmed(r.armed);
+    toast(r.armed ? t("Automazioni accese: le regole possono inviare ordini.") : t("Automazioni spente: nessuna regola invia ordini. Gli stop già su Lighter restano."));
+  } catch (e) { renderArmed(info.armed); toast(e.message, true); }
+  finally {
+    toggleArmed.busy = false;
+    for (const b of btns) { b.classList.remove("b-busy"); b.removeAttribute("aria-busy"); }
+  }
 }
 
 function renderArmed(armed) {

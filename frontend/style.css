@@ -2292,3 +2292,9 @@ button.b-destroy.confirming { font-weight: 600; }
 button.b-manage { color: var(--text); border: 1px solid var(--line-3); background: var(--raised); font-weight: 500; }
 button.b-manage:hover { border-color: var(--muted); color: var(--text); }
 button.b-arm svg { display: none; }
+/* waiting for the server after a click: the button says so and turns a small ring */
+button.b-busy { pointer-events: none; opacity: .85; }
+button.b-busy::before { display: none; }
+button.b-busy svg { display: none; }
+button.b-busy::after { content: ""; flex: none; width: 10px; height: 10px; margin-left: 2px; border: 1.5px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: b-spin .7s linear infinite; }
+@keyframes b-spin { to { transform: rotate(360deg); } }
