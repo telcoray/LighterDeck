@@ -6654,15 +6654,16 @@ function renderModeMenu() {
   // the second key, for the automations on the server (public site, with a browser key)
   const srv = pub && !!info.browser_automations && Live.on, a = srv ? Live.auto() : {};
   $("#mmSrv").classList.toggle("hidden", !srv);
-  // with the server key in place the Auto switch lives in its section (the key in grey under it); else its own, last
+  // with the server key in place, show API key #N in the same white style as the browser key, then the Auto switch
   const inSrv = srv && !!a.on, sw = $("#mmAuto");
-  if (inSrv && sw.parentElement !== $("#mmSrv")) $("#mmSrv").insertBefore(sw, $("#mmSrvSub"));
+  if (inSrv && sw.parentElement !== $("#mmSrv")) $("#mmSrv").appendChild(sw);
   if (!inSrv && sw.parentElement !== $("#modeMenu")) $("#modeMenu").appendChild(sw);
   sw.classList.toggle("mm-in", inSrv);
-  $("#mmSrvText").classList.toggle("hidden", inSrv);
+  $("#mmSrvText").classList.remove("hidden");
   if (srv) {
     $("#mmSrvText").textContent = a.on ? `API key #${a.api_key_index}` : t("Non attive");
-    $("#mmSrvSub").textContent = a.on ? `API key #${a.api_key_index} · ${t("cifrata sul server")}` : t("Una seconda chiave, cifrata sul server: trailing, uscite a più livelli, Chase e Iceberg girano anche a pagina chiusa.");
+    const enc = t("cifrata sul server");
+    $("#mmSrvSub").textContent = a.on ? enc[0].toUpperCase() + enc.slice(1) + "." : t("Una seconda chiave, cifrata sul server: trailing, uscite a più livelli, Chase e Iceberg girano anche a pagina chiusa.");
     $("#mmSrvBtns").innerHTML = a.on ? "" : `<button type="button" class="primary b-arm" data-mm="srv">${t("Attiva le automazioni")}</button>`;
   }
   markConfirm();

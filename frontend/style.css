@@ -243,17 +243,20 @@ body.paper [data-view="activity"] { display: none !important; }
 .mm-state.up { color: var(--green); }
 .mm-sub { margin: 5px 0 0; font-size: 11.5px; line-height: 1.45; color: var(--muted); }
 .mm-sub:empty { display: none; }
-.mm-btns { display: flex; gap: 6px; margin-top: 9px; }
+.mm-btns { display: flex; align-items: center; gap: 8px; margin-top: 9px; }
 .mm-btns:empty { display: none; }
 .mm-btns button { flex: none; width: auto; height: 28px; margin: 0; padding: 0 11px; font-size: 11.5px; }
+.mm-btns button:first-child:not(:only-child) { min-width: 120px; justify-content: center; }
 .mm-auto { background: color-mix(in srgb, var(--text) 3%, transparent); border-radius: 0 0 10px 10px; }
+.mm-auto .mm-row { flex-wrap: nowrap; gap: 8px; }
+.mm-auto-head { display: inline-flex; align-items: center; gap: 6px; min-width: 120px; white-space: nowrap; }
 /* inside the server key's section: no section of its own, just the switch row and its line */
-.mm-auto.mm-in { padding: 2px 0 0; border-top: 0; background: none; border-radius: 0; }
+.mm-auto.mm-in { padding: 9px 0 0; border-top: 0; background: none; border-radius: 0; }
 .mm-auto.mm-in + .mm-sub { margin-top: 6px; }
 /* the switch sized like the panel's other buttons (Disconnect), and the brake without its red fill */
 .mm-auto #armedBtn.b-brake { background: transparent; border-color: color-mix(in srgb, var(--red) 30%, transparent); }
 .mm-auto #armedBtn.b-brake:hover, .mm-auto #armedBtn.b-brake.confirming { background: var(--red-soft); border-color: var(--red); }
-.mm-auto #armedBtn { flex: none; width: auto; margin: 0 0 0 auto; height: 28px; padding: 0 11px; border-radius: var(--r); font-size: 11.5px; font-weight: 500; }
+.mm-auto #armedBtn { flex: none; width: auto; margin: 0; height: 28px; padding: 0 11px; border-radius: var(--r); font-size: 11.5px; font-weight: 500; }
 .mm-btns .ghost:not(.b-destroy) { background: var(--raised); border: 1px solid var(--line-3); color: var(--text); }
 .mm-btns .ghost:not(.b-destroy):hover { border-color: var(--muted); }
 .mode-menu .acct-split { display: grid; width: 100%; height: 28px; --acc-h: 26px; }
