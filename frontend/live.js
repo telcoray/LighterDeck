@@ -1211,7 +1211,11 @@ const Live = (() => {
       get("apikeys", { account_index: cred.account_index, api_key_index: 255 }).catch(() => ({ api_keys: [] })),
       info.browser_automations ? server("/devices").catch(() => ({ devices: {} })) : Promise.resolve({ devices: {} }),
     ]);
-    const keys = (ak.api_keys || []).slice().sort((a, b) => a.api_key_index - b.api_key_index);
+    const active = (k) => {
+      const pk = String(k.public_key || "").trim().replace(/^0x/i, "");
+      return pk.length > 0 && !/^0+$/.test(pk);
+    };
+    const keys = (ak.api_keys || []).filter(active).sort((a, b) => a.api_key_index - b.api_key_index);
     return {
       keys,
       devices: dev.devices || {},
