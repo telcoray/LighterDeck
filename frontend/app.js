@@ -6584,7 +6584,9 @@ async function toggleArmed(quiet = false) { // quiet: the switch in the top bar'
   try {
     const r = await api(`/armed?armed=${next}`, { method: "POST" });
     renderArmed(r.armed);
-    if (!quiet) toast(r.armed ? t("Automazioni accese: le regole possono inviare ordini.") : t("Automazioni spente: nessuna regola invia ordini. Gli stop già su Lighter restano."));
+    // the same words as the panel's; from the panel itself only into the bell's list, the panel already shows it
+    const said = r.armed ? t("Automazioni accese. Le regole lavorano 24/7, anche a pagina chiusa.") : t("Automazioni spente. Regole in pausa. I tuoi ordini e gli stop su Lighter funzionano.");
+    if (quiet) logNotice(said, ""); else toast(said);
   } catch (e) { renderArmed(info.armed); toast(e.message, true); }
   finally {
     toggleArmed.busy = false;
