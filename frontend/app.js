@@ -6672,7 +6672,7 @@ function renderModeMenu() {
   const kk = pub ? (Live.on && Live.info()) : info.account_index != null ? info : null;
   // the key in white, the account (once, the server key below is on the same one) and what the key does in grey
   $("#mmKeyText").textContent = kk ? (kk.api_key_index != null ? `API key #${kk.api_key_index}` : t("Account #{n}", { n: kk.account_index })) : t("Nessuna chiave collegata");
-  $("#mmKeySub").textContent = kk ? (kk.api_key_index != null ? t("Account #{n}", { n: kk.account_index }) + " · " : "") + (pub ? t("Firma gli ordini in questo browser.") : t("Sul server di questo deck."))
+  $("#mmKeySub").textContent = kk ? (kk.api_key_index != null ? t("Account #{n}", { n: kk.account_index }) + " · " : "") + (pub ? t("Salvata in questo browser.") : t("Sul server di questo deck."))
     : pub ? t("Serve per fare trading sul tuo conto Lighter. Resta solo in questo browser.") : "";
   // on the public site Disconnect is right here (two clicks, the second confirms), beside the one Manage
   $("#mmKeyBtns").innerHTML = kk ? `<button type="button" class="ghost b-manage" data-mm="key">${t(pub && info.browser_automations ? "Gestisci le chiavi" : "Gestisci")}</button>`

@@ -890,7 +890,7 @@ const EN = {
   "Automazioni accese. Le regole lavorano 24/7, anche a pagina chiusa.": "Automations on. Rules run 24/7, even with the page closed.",
   "Automazioni spente. Regole in pausa. I tuoi ordini e gli stop su Lighter funzionano.": "Automations off. Rules paused. Your orders and stops on Lighter still work.",
   "Accendi": "Turn on",
-  "Firma gli ordini in questo browser.": "Signs orders in this browser.",
+  "Salvata in questo browser.": "Saved in this browser.",
   "Sul server di questo deck.": "On this deck's server.",
   "Serve per fare trading sul tuo conto Lighter. Resta solo in questo browser.": "Needed to trade on your Lighter account. It stays in this browser only.",
   "Gestisci": "Manage",
