@@ -6847,17 +6847,14 @@ function renderAutoPage() {
     btns = autoBtn() + `<button class="ghost" type="button" data-ax="key">${t("Gestisci la chiave")}</button>`;
   }
   $("#axCta").innerHTML = `<div class="ax-cta-text"><b>${title}</b><p>${text}</p></div>${btns ? `<div class="ax-cta-btns">${btns}</div>` : ""}`;
-  // the pitch for whoever could bring the automations to the server and hasn't yet: it takes the top, with the
-  // CTA's buttons; once they run there the page opens on the list, and the pitch shrinks to the badge by the title
+  // one head for everyone (where they run, the trips to Lighter); whoever could bring the automations to the
+  // server and hasn't yet gets the way in and the VPS comparison, the others the server's state and its switch
   const pitch = !!info.public && !!info.browser_automations && !(Live.on && a.on);
   $("#axPitch").classList.toggle("hidden", !pitch);
-  $("#view-auto").classList.toggle("pitch", pitch); // the hero says where they run and why: no badge, no lede
+  $("#view-auto").classList.toggle("pitch", pitch);
+  $("#view-auto").classList.toggle("no-server", !!info.public && !info.browser_automations); // nothing runs there
   $("#axCta").classList.toggle("hidden", pitch);
-  // the latency tiles: next to the hero's bars while it shows, folded at the bottom otherwise
-  const latGrid = $(".ax-lat-grid");
-  if (!latGrid.dataset.tips) { latGrid.dataset.tips = 1; $$(".ax-tile", latGrid).forEach((x) => { x.title = $("small", x)?.textContent || ""; }); }
-  (pitch ? $("#axHeroLat") : $("#axLat")).insertBefore(latGrid, pitch ? null : $("#axNote"));
-  $("#axLat").classList.toggle("hidden", pitch);
+  { const tiles = $$("#axHeroLat .ax-tile"); if (tiles[0] && !tiles[0].title) tiles.forEach((x) => { x.title = $("small", x)?.textContent || ""; }); }
   $("#axMine").classList.toggle("hidden", pitch && !myAutomations().length);
   if (pitch) $("#axHeroBtns").innerHTML = `<button class="primary" type="button" data-ax="key">${Live.on ? t("Attiva le automazioni") : t("Collega una chiave")}</button>`
     + (!Live.on && !Paper.on ? `<button class="ghost" type="button" data-ax="paper">${t("Provale in paper")}</button>` : "");

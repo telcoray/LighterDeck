@@ -95,7 +95,7 @@
   border: 1px solid #3a2a2a; border-radius: 8px; background: #16110f; color: #e8d6d0; font: 13px/1.5 system-ui, sans-serif; text-align: center; }
 .boot-stuck button { margin-left: 8px; padding: 4px 12px; border: 1px solid #555; border-radius: 5px; background: #222; color: #fff; cursor: pointer; }</style>
 <link rel="icon" href="favicon.svg?v=1" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=605">
+<link rel="stylesheet" href="style.css?v=609">
 </head>
 <body>
 
@@ -583,16 +583,17 @@
   <div class="page auto-page">
     <div id="axHead">
       <div class="page-head"><h1>Automazioni</h1><span class="ax-where hidden" id="axWhere"></span><span class="muted hidden" id="autoState"></span></div>
-      <p class="ax-lede" id="axLede">Regole che lavorano sulle tue posizioni al posto tuo: spostano lo stop, chiudono a scaglioni, entrano su un evento, inseguono il prezzo. Le imposti dal ticket e dal calendario; qui le vedi tutte e le gestisci.</p>
-    </div>
+          </div>
 
-    <!-- the pitch, for whoever hasn't got automations on the server yet: where they run and why that beats a VPS -->
-    <div id="axPitch" class="hidden">
-    <section class="ax-hero">
+    <!-- the same head for everyone: where the automations run, the measured trips to Lighter, and either the way
+         in (no key on the server yet) or the server's state with its switch -->
+    <section class="ax-hero" id="axHero">
       <div class="ax-hero-text">
         <h2 id="axHeroTitle"></h2>
-        <p>Niente VPS da affittare, configurare e tenere accesa: il server c'è già, è a pochi millisecondi da Lighter e lavora anche quando chiudi la pagina.</p>
-        <div class="ax-hero-btns" id="axHeroBtns"></div>
+        <p class="ax-lede" id="axLede">Regole che lavorano sulle tue posizioni al posto tuo: spostano lo stop, chiudono a scaglioni, entrano su un evento, inseguono il prezzo. Le imposti dal ticket e dal calendario; qui le vedi tutte e le gestisci.</p>
+        <p class="ax-pitch-only">Niente VPS da affittare, configurare e tenere accesa: il server c'è già, è a pochi millisecondi da Lighter e lavora anche quando chiudi la pagina.</p>
+        <div class="ax-hero-btns ax-pitch-only" id="axHeroBtns"></div>
+        <div class="ax-cta" id="axCta"></div>
       </div>
       <div class="ax-route" id="axRoute">
         <div class="ax-leg deck"><span class="ax-from" id="axFromDeck">LighterDeck</span><span class="ax-bar"><i id="axBarDeck"></i></span><b id="axMsDeck">—</b></div>
@@ -600,8 +601,20 @@
         <div class="ax-x" id="axX"></div>
         <small>Andata e ritorno verso Lighter, misurata adesso</small>
       </div>
-      <div class="ax-hero-lat" id="axHeroLat"></div>
+      <div class="ax-hero-lat" id="axHeroLat">
+      <div class="ax-lat-grid">
+        <div class="ax-tile hero"><span class="k">Server LighterDeck → Lighter</span><b id="latWs">—</b><small>andata e ritorno sulla connessione aperta con Lighter</small></div>
+        <div class="ax-tile"><span class="k">Risposta dell'API di Lighter</span><b id="latApi">—</b><small>dal server, mediana delle ultime richieste</small></div>
+        <div class="ax-tile"><span class="k">Il tuo browser → Lighter</span><b id="latYou">—</b><small>misurata adesso da questa pagina</small></div>
+        <div class="ax-tile"><span class="k">Il tuo browser → LighterDeck</span><b id="latDeck">—</b><small>misurata adesso da questa pagina</small></div>
+        <div class="ax-tile"><span class="k">I tuoi ordini market</span><b id="latFill">—</b><small id="latFillNote"></small></div>
+      </div>
+      <p class="ax-note" id="axNote">Oggi il motore controlla le regole ogni 3 secondi, gli ordini in lavorazione ogni secondo e il rapporto delle coppie ogni 2 secondi: la rete aggiunge solo pochi millisecondi.</p>
+      </div>
     </section>
+
+    <!-- the pitch, for whoever hasn't got automations on the server yet: why that beats a VPS -->
+    <div id="axPitch" class="hidden">
 
     <div class="ax-pitch-cols">
     <div>
@@ -628,7 +641,6 @@
     </div>
     </div>
 
-    <section class="ax-cta" id="axCta"></section>
 
     <div id="axMine">
     <div class="ax-h-row"><h2 class="ax-h">Le tue automazioni</h2><span class="muted" id="myAutoCount"></span></div>
@@ -735,17 +747,6 @@
       <div class="ax-mcp-copy"><code class="mono" id="axMcpUrl"></code><button class="ghost" id="axMcpCopy" type="button">Copia</button></div>
     </section>
 
-    <details class="ax-lat" id="axLat">
-      <summary class="ax-lat-head"><b class="ax-h">Latenza in dettaglio</b><span class="muted">aggiornata ogni 10 secondi</span></summary>
-      <div class="ax-lat-grid">
-        <div class="ax-tile hero"><span class="k">Server LighterDeck → Lighter</span><b id="latWs">—</b><small>andata e ritorno sulla connessione aperta con Lighter</small></div>
-        <div class="ax-tile"><span class="k">Risposta dell'API di Lighter</span><b id="latApi">—</b><small>dal server, mediana delle ultime richieste</small></div>
-        <div class="ax-tile"><span class="k">Il tuo browser → Lighter</span><b id="latYou">—</b><small>misurata adesso da questa pagina</small></div>
-        <div class="ax-tile"><span class="k">Il tuo browser → LighterDeck</span><b id="latDeck">—</b><small>misurata adesso da questa pagina</small></div>
-        <div class="ax-tile"><span class="k">I tuoi ordini market</span><b id="latFill">—</b><small id="latFillNote"></small></div>
-      </div>
-      <p class="ax-note" id="axNote">Oggi il motore controlla le regole ogni 3 secondi, gli ordini in lavorazione ogni secondo e il rapporto delle coppie ogni 2 secondi: la rete aggiunge solo pochi millisecondi.</p>
-    </details>
   </div>
 </section>
 
@@ -1059,7 +1060,7 @@
 <script src="indicators.js?v=597"></script>
 <script src="drawings.js?v=597"></script>
 <script src="bubbles.js?v=597"></script>
-<script src="app.js?v=605"></script>
+<script src="app.js?v=606"></script>
 <script src="picker.js?v=597"></script>
 </body>
 </html>

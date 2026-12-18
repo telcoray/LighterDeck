@@ -1863,17 +1863,11 @@ option { background: var(--surface); color: var(--text); }
 }
 
 /* ================= automations page: live latency to Lighter, what it allows, the automations ================= */
-#view-auto.pitch .ax-where, #view-auto.pitch .ax-lede { display: none; }
+#view-auto .ax-where { display: none; } /* the hero says where, its bars say how far */
+#view-auto.pitch .ax-lede, #view-auto:not(.pitch) .ax-pitch-only { display: none; }
+#view-auto.no-server .ax-hero-text h2, #view-auto.no-server .ax-lede { display: none; }
 #view-auto .page-head { margin-bottom: 8px; }
-.ax-lede { max-width: 760px; margin: 0 0 20px; color: var(--text-2); font-size: 13px; line-height: 1.6; }
-.ax-lat { margin: 0 0 10px; padding: 0; }
-.ax-lat-head { display: flex; align-items: center; gap: 12px; cursor: pointer; list-style: none; }
-.ax-lat-head::-webkit-details-marker { display: none; }
-.ax-lat-head::before { content: "▸"; color: var(--muted); font-size: 10px; transition: transform .15s; }
-.ax-lat[open] .ax-lat-head::before { transform: rotate(90deg); }
-.ax-lat-head .ax-h { margin: 0; }
-.ax-lat-head .muted { font-size: 11px; }
-.ax-lat-head .ghost { height: 26px; padding: 0 10px; font-size: 11px; }
+.ax-lede { max-width: 520px; margin: 10px 0 0; color: var(--text-2); font-size: 13px; line-height: 1.6; }
 .ax-lat-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
 .ax-tile { padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
 .ax-tile .k { display: block; color: var(--muted); font-size: 9.5px; text-transform: uppercase; letter-spacing: .08em; }
@@ -1941,17 +1935,22 @@ svg.flag { display: inline-block; width: 1.2em; height: .8em; margin: 0 .05em 0 
 .ax-x b { color: var(--green); font-family: var(--mono); font-size: 18px; font-weight: 600; }
 .ax-route > small { color: var(--muted); font-size: 10.5px; }
 /* the latency tiles beside the hero's bars: small squares, their notes as tooltips */
-.ax-hero-lat:empty { display: none; }
 .ax-hero-lat .ax-lat-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .ax-hero-lat .ax-tile { padding: 7px 9px; border-radius: 6px; cursor: default; }
 .ax-hero-lat .ax-tile .k { font-size: 8.5px; letter-spacing: .05em; line-height: 1.3; }
 .ax-hero-lat .ax-tile b { margin-top: 3px; font-size: 13px; }
 .ax-hero-lat .ax-tile b small { font-size: 10px; }
 .ax-hero-lat .ax-tile > small { display: none; }
-.ax-hero:has(.ax-hero-lat:not(:empty)) { grid-template-columns: minmax(0, 1fr) minmax(240px, .85fr) minmax(280px, .9fr); gap: 22px; }
-.ax-hero:has(.ax-hero-lat:not(:empty)) .ax-leg { grid-template-columns: 96px minmax(0, 1fr) 56px; }
+.ax-hero-lat .ax-note { margin: 8px 0 0; font-size: 10.5px; line-height: 1.45; }
+/* the server's state inside the hero: a line, not a box */
+.ax-hero .ax-cta { display: block; margin: 14px 0 0; padding: 0; border: 0; }
+.ax-hero .ax-cta p { margin-top: 3px; max-width: 520px; }
+.ax-hero .ax-cta-btns { margin-top: 12px; }
+.ax-hero .ax-cta-btns button { flex: none; width: auto; height: 34px; margin: 0; padding: 0 16px; }
+.ax-hero { grid-template-columns: minmax(0, 1fr) minmax(240px, .85fr) minmax(280px, .9fr); gap: 22px; }
+.ax-hero .ax-leg { grid-template-columns: 128px minmax(0, 1fr) 56px; }
 @media (max-width: 1100px) {
-  .ax-hero:has(.ax-hero-lat:not(:empty)) { grid-template-columns: minmax(0, 1fr) minmax(260px, 1fr); }
+  .ax-hero { grid-template-columns: minmax(0, 1fr) minmax(260px, 1fr); }
   .ax-hero-lat { grid-column: 1 / -1; }
   .ax-hero-lat .ax-lat-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
@@ -1987,7 +1986,7 @@ svg.flag { display: inline-block; width: 1.2em; height: .8em; margin: 0 .05em 0 
   .ax-hero { grid-template-columns: minmax(0, 1fr); padding: 18px; gap: 20px; }
   .ax-hero h2 { font-size: 19px; }
   .ax-leg { grid-template-columns: 150px minmax(0, 1fr) 56px; }
-  .ax-hero:has(.ax-hero-lat:not(:empty)) { grid-template-columns: minmax(0, 1fr); }
+  .ax-hero { grid-template-columns: minmax(0, 1fr); }
   .ax-hero-lat .ax-lat-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .ax-trust { grid-template-columns: minmax(0, 1fr); }
   .ax-vs-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
