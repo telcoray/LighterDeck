@@ -248,8 +248,10 @@ body.paper [data-view="activity"] { display: none !important; }
 .mm-btns .ghost { background: var(--raised); border: 1px solid var(--line-3); color: var(--text); }
 .mm-btns .ghost:hover { border-color: var(--muted); }
 .mm-auto { background: color-mix(in srgb, var(--text) 3%, transparent); border-radius: 10px 10px 0 0; }
-.mm-auto #armedBtn svg { display: none; }
+.mm-auto #armedBtn:not(.on) svg { display: none; }
 .mm-auto #armedBtn { margin-left: auto; height: 26px; padding: 0 11px; color: var(--text); border-color: var(--line-3); background: var(--raised); }
+.mm-auto #armedBtn.on { color: var(--red); font-weight: 600; border-color: color-mix(in srgb, var(--red) 55%, transparent); background: var(--red-soft); }
+.mm-auto #armedBtn.on:hover { border-color: var(--red); background: color-mix(in srgb, var(--red) 18%, transparent); }
 .mm-auto #armedBtn:not(.on) { color: var(--green); border-color: color-mix(in srgb, var(--green) 45%, transparent); background: var(--green-soft); }
 .mode-menu .acct-split { display: grid; width: 100%; height: 28px; --acc-h: 26px; }
 .net { height: 26px; display: inline-flex; align-items: center; gap: 8px; padding: 0 9px; border-radius: 6px; font-size: 12px; color: var(--text); border: 1px solid transparent; background: transparent; }
