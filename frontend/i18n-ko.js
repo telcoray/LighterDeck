@@ -691,6 +691,7 @@ Object.assign(DICTS.ko, {
   "Performance": "성과",
   "Live data": "실시간 데이터",
   "Paper trading": "모의 거래",
+  "Trading live": "실거래",
   "Wallet": "지갑",
   "Entry": "진입가",
   "Buffer": "버퍼",

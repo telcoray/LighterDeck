@@ -1537,6 +1537,9 @@ dd.warn { color: var(--amber); }
 .toast-ico { flex: none; display: flex; color: var(--muted); }
 .toast.ok .toast-ico { color: var(--green); }
 .toast.err .toast-ico { color: var(--red); }
+.toast-badge { font-weight: 600; }
+.toast-badge.paper { color: var(--amber); }
+.toast-badge.live { color: var(--green); }
 .toast.err { border-color: color-mix(in srgb, var(--red) 45%, var(--float-border)); }
 /* on a computer: larger, at the top right, centred on the favourites strip (toast() sets the top) */
 @media (min-width: 861px) {

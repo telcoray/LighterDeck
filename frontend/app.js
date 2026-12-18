@@ -153,11 +153,17 @@ const TOAST_ICO = {
   ok: '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5 8.3l2.1 2.1L11 6.3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   err: '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 4.6v4.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="11.2" r=".95" fill="currentColor"/></svg>',
 };
-function toast(msg, kind = false) {
+function toast(msg, kind = false, badge = "", badgeCls = "") {
   const el = $("#toast"), k = kind === true ? "err" : kind === "ok" ? "ok" : "";
-  logNotice(msg, k);
+  logNotice(badge ? `${msg} ${badge}` : msg, k);
   el.innerHTML = `${k ? `<i class="toast-ico">${TOAST_ICO[k]}</i>` : ""}<span></span>`;
   el.lastChild.textContent = msg;
+  if (badge) {
+    const b = document.createElement("b");
+    b.className = "toast-badge" + (badgeCls ? " " + badgeCls : "");
+    b.textContent = badge;
+    el.append(b);
+  }
   el.className = "toast" + (k ? " " + k : "");
   // a computer: at the right, centred on the favourites strip. A phone: just under the top bar,
   // at the top of the screen once the page has scrolled past it
@@ -7085,7 +7091,7 @@ async function onMyAuto(e) {
 function wireAutoPage() {
   $("#axHeroBtns").addEventListener("click", (e) => {
     if (e.target.closest('[data-ax="key"]')) openKeyDialog();
-    if (e.target.closest('[data-ax="paper"]')) { setPaper(true); toast(t("Paper trading: prezzi veri, soldi finti")); renderAutoPage(); }
+    if (e.target.closest('[data-ax="paper"]')) { setPaper(true); toast(t("Paper trading"), false, "ON", "paper"); renderAutoPage(); }
   });
   $("#axCta").addEventListener("click", (e) => {
     if (e.target.closest('[data-ax="key"]')) openKeyDialog();
@@ -8436,7 +8442,7 @@ function wirePaper() {
         try {
           if (await Live.restore()) {
             browserKeyChanged();
-            toast(t("Trading live: ordini veri su Lighter"));
+            toast(t("Trading live"), false, "ON", "live");
             return;
           }
         } catch {}
@@ -8444,7 +8450,8 @@ function wirePaper() {
       return openKeyDialog(); // live needs a key, kept in this browser
     }
     setPaper(false);
-    toast(liveTrading ? t("Trading live: ordini veri su Lighter") : t("Sola lettura"));
+    if (liveTrading) toast(t("Trading live"), false, "ON", "live");
+    else toast(t("Sola lettura"));
   }
   $("#paperLive").onclick = () => {
     closePaperModal();
@@ -8454,13 +8461,13 @@ function wirePaper() {
     if (Paper.on) return goLive();
     if (Live.on) { Live.pause(); document.body.classList.remove("browser-key"); }
     setPaper(true);
-    toast(t("Paper trading: prezzi veri, soldi finti"));
+    toast(t("Paper trading"), false, "ON", "paper");
   };
   $("#keyPaper").onclick = () => {
     closeKeyDialog();
     if (Live.on) { Live.pause(); document.body.classList.remove("browser-key"); } // keep the saved key when switching to paper
     setPaper(true);
-    toast(t("Paper trading: prezzi veri, soldi finti"));
+    toast(t("Paper trading"), false, "ON", "paper");
   };
 }
 

@@ -329,6 +329,7 @@ const EN = {
   "Ricollego la chiave…": "Reconnecting the key…",
   "Non riesco a ricollegare la chiave: ricarica la pagina tra poco": "Couldn't reconnect the key: reload the page in a moment",
   "Paper trading": "Paper trading",
+  "Trading live": "Live trading",
   "Chiave nel browser": "Key in the browser",
   "Soldi simulati sui prezzi veri di Lighter, salvati in questo browser.": "Simulated money on Lighter's real prices, kept in this browser.",
   "Conto Lighter #{n}: gli ordini sono firmati in questo browser e vanno direttamente a Lighter.": "Lighter account #{n}: orders are signed in this browser and go straight to Lighter.",

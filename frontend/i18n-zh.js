@@ -691,6 +691,7 @@ Object.assign(DICTS.zh, {
   "Performance": "表现",
   "Live data": "实时数据",
   "Paper trading": "模拟交易",
+  "Trading live": "实盘交易",
   "Wallet": "钱包",
   "Entry": "入场价",
   "Buffer": "缓冲",
