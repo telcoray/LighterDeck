@@ -6642,8 +6642,9 @@ function renderModeMenu() {
   $("#mmKey").classList.toggle("hidden", !keyShow);
   $("#mmKeyLab").textContent = pub ? t("Chiave del browser") : t("Chiave API");
   const kk = pub ? (Live.on && Live.info()) : info.account_index != null ? info : null;
-  $("#mmKeyText").textContent = kk ? t("Account #{n}", { n: kk.account_index }) : t("Nessuna chiave collegata");
-  $("#mmKeySub").textContent = kk ? (kk.api_key_index != null ? `API key #${kk.api_key_index} · ` : "") + (pub ? t("Firma gli ordini in questo browser.") : t("Sul server di questo deck."))
+  // the key in white, the account (once, the server key below is on the same one) and what the key does in grey
+  $("#mmKeyText").textContent = kk ? (kk.api_key_index != null ? `API key #${kk.api_key_index}` : t("Account #{n}", { n: kk.account_index })) : t("Nessuna chiave collegata");
+  $("#mmKeySub").textContent = kk ? (kk.api_key_index != null ? t("Account #{n}", { n: kk.account_index }) + " · " : "") + (pub ? t("Firma gli ordini in questo browser.") : t("Sul server di questo deck."))
     : pub ? t("Serve per fare trading sul tuo conto Lighter. Resta solo in questo browser.") : "";
   $("#mmKeyBtns").innerHTML = kk ? `<button type="button" class="ghost b-manage" data-mm="key">${t("Gestisci")}</button>`
     : `<button type="button" class="primary b-arm" data-mm="key">${t("Collega una chiave")}</button>`;
@@ -6651,9 +6652,9 @@ function renderModeMenu() {
   const srv = pub && !!info.browser_automations && Live.on, a = srv ? Live.auto() : {};
   $("#mmSrv").classList.toggle("hidden", !srv);
   if (srv) {
-    // laid out like the browser key above: the account in white, the key and where it lives in grey
-    $("#mmSrvText").textContent = a.on ? (kk ? t("Account #{n}", { n: kk.account_index }) : `API key #${a.api_key_index}`) : t("Non attive");
-    $("#mmSrvSub").textContent = a.on ? `API key #${a.api_key_index} · ${t("Cifrata sul server, lavora anche a pagina chiusa.")}` : t("Una seconda chiave, cifrata sul server: trailing, uscite a più livelli, Chase e Iceberg girano anche a pagina chiusa.");
+    // laid out like the browser key above: the key in white, where it lives in grey
+    $("#mmSrvText").textContent = a.on ? `API key #${a.api_key_index}` : t("Non attive");
+    $("#mmSrvSub").textContent = a.on ? t("Cifrata sul server, lavora anche a pagina chiusa.") : t("Una seconda chiave, cifrata sul server: trailing, uscite a più livelli, Chase e Iceberg girano anche a pagina chiusa.");
     $("#mmSrvBtns").innerHTML = a.on ? `<button type="button" class="ghost b-manage" data-mm="srv">${t("Gestisci")}</button>`
       : `<button type="button" class="primary b-arm" data-mm="srv">${t("Attiva le automazioni")}</button>`;
   }
