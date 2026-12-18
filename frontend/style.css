@@ -231,7 +231,6 @@ body.paper [data-view="activity"] { display: none !important; }
 .mode-btn:hover, .mode-pick:has(#modeMenu:not(.hidden)) .mode-btn { border-color: var(--line-3); background: var(--raised); }
 .mode-btn.is-paper { border-color: color-mix(in srgb, var(--amber) 45%, transparent); }
 .mode-btn.is-live { border-color: color-mix(in srgb, var(--green) 35%, transparent); }
-.mode-btn.is-auto { background: var(--green-soft); }
 .mode-btn .mb-auto { color: var(--muted); font-weight: 400; }
 .mode-btn.is-auto .mb-auto { color: var(--green); font-weight: 500; }
 .mode-menu { width: 330px; padding: 0; }
