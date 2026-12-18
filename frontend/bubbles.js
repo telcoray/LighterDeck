@@ -195,10 +195,9 @@ class ChartBubbles {
     const min = bubbleMin(m), tf = this.p.cfg.tf, data = this.p.data;
     target.useMediaCoordinateSpace(({ context: c }) => {
       const col = bubbleColors(), k = bubbleCfg.size || 1;
-      c.save();
-      c.font = "10px JetBrains Mono, monospace";
-      c.textBaseline = "middle";
-      const labels = [];
+      const radiusOf = (usd) => k * Math.min(22, Math.max(4, 3 + 4 * Math.sqrt(usd / min)));
+      // group visible events by candle + side + kind, then cluster any that overlap vertically on screen
+      const buckets = new Map();
       for (const e of list) {
         if (!bubbleShown(e, min)) continue;
         // on its own candle only: not before the loaded ones, and not past the last one or in a gap the chart
@@ -207,7 +206,49 @@ class ChartBubbles {
         if (!data.has(time)) continue;
         const x = this.p.drawings.xOf(time, bars), y = this.p.series.priceToCoordinate(e.price);
         if (x === null || y === null) continue;
-        const r = k * Math.min(22, Math.max(4, 3 + 4 * Math.sqrt(e.usd / min)));
+        const bk = `${time}|${e.liq ? 1 : 0}|${e.buy ? 1 : 0}`;
+        let arr = buckets.get(bk);
+        if (!arr) { arr = []; buckets.set(bk, arr); }
+        arr.push({ x, y, e });
+      }
+      const clusters = [];
+      for (const arr of buckets.values()) {
+        arr.sort((a, b) => a.y - b.y);
+        for (const item of arr) {
+          const prev = clusters.length && clusters[clusters.length - 1]._bk === arr ? clusters[clusters.length - 1] : null;
+          const rNew = radiusOf(item.e.usd);
+          if (prev && Math.abs(item.y - prev.y) <= Math.max(12, (prev.r + rNew) * 0.65)) {
+            const tot = prev.e.usd + item.e.usd;
+            prev.e.price = (prev.e.price * prev.e.usd + item.e.price * item.e.usd) / tot;
+            prev.e.usd = tot;
+            prev.e.count += 1;
+            prev.e.minPrice = Math.min(prev.e.minPrice, item.e.price);
+            prev.e.maxPrice = Math.max(prev.e.maxPrice, item.e.price);
+            prev.e.firstAt = Math.min(prev.e.firstAt, item.e.at);
+            prev.e.lastAt = Math.max(prev.e.lastAt, item.e.at);
+            const ny = this.p.series.priceToCoordinate(prev.e.price);
+            if (ny !== null) prev.y = ny;
+            prev.r = radiusOf(tot);
+          } else {
+            clusters.push({
+              _bk: arr, x: item.x, y: item.y, r: rNew,
+              e: {
+                at: item.e.at, firstAt: item.e.at, lastAt: item.e.at,
+                price: item.e.price, minPrice: item.e.price, maxPrice: item.e.price,
+                usd: item.e.usd, buy: item.e.buy, liq: item.e.liq, count: 1,
+              },
+            });
+          }
+        }
+      }
+
+      c.save();
+      c.font = "10px JetBrains Mono, monospace";
+      c.textBaseline = "middle";
+      const bg = cssVar("--bg") || "#0b0e14", fg = cssVar("--text") || "#e6edf3";
+      const labels = [];
+      for (const cl of clusters) {
+        const { x, y, r, e } = cl;
         if (e.liq) {
           c.strokeStyle = col.liq;
           c.lineWidth = 1.5;
@@ -221,6 +262,23 @@ class ChartBubbles {
           c.strokeStyle = cc;
           c.lineWidth = 1;
           c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); c.stroke();
+        }
+        if (e.count > 1) {
+          const tag = `×${e.count}`;
+          c.save();
+          c.font = "600 9px JetBrains Mono, monospace";
+          const tw = c.measureText(tag).width, pw = tw + 6, ph = 13;
+          const bx = x + r * 0.55 - pw / 2, by = y - r * 0.75 - ph / 2;
+          c.fillStyle = bg;
+          c.strokeStyle = e.liq ? col.liq : (e.buy ? col.buy : col.sell);
+          c.lineWidth = 1;
+          c.beginPath();
+          if (c.roundRect) c.roundRect(bx, by, pw, ph, 4); else c.rect(bx, by, pw, ph);
+          c.fill(); c.stroke();
+          c.fillStyle = fg;
+          c.textAlign = "center";
+          c.fillText(tag, bx + pw / 2, by + ph / 2 + 0.5);
+          c.restore();
         }
         if (bubbleCfg.labels && e.usd >= min * 5) labels.push({ x: x + r + 3, y, e });
         this.hits.push({ x, y, r, e });
@@ -244,16 +302,23 @@ class ChartBubbles {
     const tip = document.createElement("div");
     tip.className = "bubble-tip hidden";
     box.appendChild(tip);
+    const fmtTime = (ts) => new Date(ts).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     box.addEventListener("mousemove", (ev) => {
       if (!this.on() || !this.hits.length) { tip.classList.add("hidden"); return; }
       const rc = box.getBoundingClientRect(), x = ev.clientX - rc.left, y = ev.clientY - rc.top;
       let best = null;
       for (const h of this.hits) { const d = Math.hypot(h.x - x, h.y - y); if (d <= h.r + 2 && (!best || d < best.d)) best = { ...h, d }; }
       if (!best) { tip.classList.add("hidden"); return; }
-      const e = best.e, m = this.p.market;
-      const what = e.liq ? (e.buy ? t("Liquidazione di uno short") : t("Liquidazione di un long")) : e.buy ? t("Acquisto") : t("Vendita");
-      const when = new Date(e.at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-      tip.innerHTML = `<b class="${e.liq ? "liq" : e.buy ? "up" : "down"}">${what}</b> ${fusd(e.usd)}<br><span>${fp(e.price, m)} · ${when}</span>`;
+      const e = best.e, m = this.p.market, multi = e.count > 1;
+      const what = multi
+        ? (e.liq ? (e.buy ? t("{n} liquidazioni short", { n: e.count }) : t("{n} liquidazioni long", { n: e.count }))
+          : (e.buy ? t("{n} acquisti", { n: e.count }) : t("{n} vendite", { n: e.count })))
+        : (e.liq ? (e.buy ? t("Liquidazione di uno short") : t("Liquidazione di un long")) : e.buy ? t("Acquisto") : t("Vendita"));
+      const p1 = fp(e.minPrice, m), p2 = fp(e.maxPrice, m);
+      const priceStr = multi && p1 !== p2 ? `${p1}–${p2}` : fp(e.price, m);
+      const t1 = fmtTime(e.firstAt || e.at), t2 = fmtTime(e.lastAt || e.at);
+      const when = multi && t1 !== t2 ? `${t1}–${t2}` : t1;
+      tip.innerHTML = `<b class="${e.liq ? "liq" : e.buy ? "up" : "down"}">${what}</b> ${fusd(e.usd)}<br><span>${priceStr} · ${when}</span>`;
       tip.classList.remove("hidden");
       tip.style.left = Math.min(best.x + best.r + 8, rc.width - tip.offsetWidth - 70) + "px";
       tip.style.top = Math.max(4, best.y - tip.offsetHeight / 2) + "px";
