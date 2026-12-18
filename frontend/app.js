@@ -6568,7 +6568,7 @@ function wireLevWheel() {
   document.addEventListener("scroll", () => { if (lev.open && !lev.drag) levPlace(); }, true);
 }
 
-async function toggleArmed() {
+async function toggleArmed(quiet = false) { // quiet: the switch in the top bar's panel, which already shows the new state
   if (autoBlocked()) { closeModeMenu(); return openAutoPitch($("#modeBtn"), "auto"); } // a browser key with no automations yet: what they bring
   if (toggleArmed.busy) return;
   const next = !info.armed;
@@ -6584,7 +6584,7 @@ async function toggleArmed() {
   try {
     const r = await api(`/armed?armed=${next}`, { method: "POST" });
     renderArmed(r.armed);
-    toast(r.armed ? t("Automazioni accese: le regole possono inviare ordini.") : t("Automazioni spente: nessuna regola invia ordini. Gli stop già su Lighter restano."));
+    if (!quiet) toast(r.armed ? t("Automazioni accese: le regole possono inviare ordini.") : t("Automazioni spente: nessuna regola invia ordini. Gli stop già su Lighter restano."));
   } catch (e) { renderArmed(info.armed); toast(e.message, true); }
   finally {
     toggleArmed.busy = false;
@@ -7639,7 +7639,7 @@ function wire() {
   });
 
   // automations
-  $("#armedBtn").onclick = toggleArmed;
+  $("#armedBtn").onclick = () => toggleArmed(true);
   wireModeMenu();
   $("#modeSelect").onchange = (e) => {
     const br = e.target.value === "breakout";
