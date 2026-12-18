@@ -871,6 +871,8 @@ const EN = {
   "Chiave API": "API key",
   "Nessuna chiave collegata": "No key connected",
   "Spegni": "Turn off",
+  "Le regole lavorano 24/7, anche a pagina chiusa.": "Rules run 24/7, even with the page closed.",
+  "Regole in pausa. I tuoi ordini e gli stop su Lighter funzionano.": "Rules paused. Your orders and stops on Lighter still work.",
   "Accendo…": "Turning on…",
   "Spengo…": "Turning off…",
   "Automazioni accese: le regole possono inviare ordini.": "Automations on: rules can send orders.",

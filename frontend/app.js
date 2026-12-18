@@ -6629,7 +6629,7 @@ function renderModeMenu() {
   $("#mmAuto").classList.toggle("hidden", !autoAvail());
   $("#mmAutoState").textContent = info.armed ? t("acceso") : t("spento");
   $("#mmAutoState").className = "mm-state " + (info.armed ? "up" : "muted");
-  $("#mmAutoSub").textContent = info.armed ? t("Le regole possono inviare ordini, anche a pagina chiusa.") : t("Nessuna regola invia ordini. Gli stop già su Lighter restano.");
+  $("#mmAutoSub").textContent = info.armed ? t("Le regole lavorano 24/7, anche a pagina chiusa.") : t("Regole in pausa. I tuoi ordini e gli stop su Lighter funzionano.");
   // the mode
   $("#mmModeSub").textContent = paperOnly() ? t("Il trading reale arriva presto")
     : Paper.on ? t("Prezzi veri, soldi finti · {eq}", { eq: fusd(Paper.summary().equity, 0) })

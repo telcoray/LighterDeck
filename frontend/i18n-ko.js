@@ -860,6 +860,8 @@ Object.assign(DICTS.ko, {
   "API key": "API 키",
   "No key connected": "연결된 키 없음",
   "Turn off": "끄기",
+  "Rules run 24/7, even with the page closed.": "페이지를 닫아도 규칙이 24/7 실행됩니다.",
+  "Rules paused. Your orders and stops on Lighter still work.": "규칙 일시 중지. 내 주문과 Lighter의 스톱은 그대로 작동합니다.",
   "Turning on…": "켜는 중…",
   "Turning off…": "끄는 중…",
   "Automations on: rules can send orders.": "자동화 켜짐: 규칙이 주문을 보낼 수 있습니다.",

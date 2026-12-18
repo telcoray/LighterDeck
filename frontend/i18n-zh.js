@@ -860,6 +860,8 @@ Object.assign(DICTS.zh, {
   "API key": "API 密钥",
   "No key connected": "未连接密钥",
   "Turn off": "关闭",
+  "Rules run 24/7, even with the page closed.": "规则 24/7 运行，即使页面已关闭。",
+  "Rules paused. Your orders and stops on Lighter still work.": "规则已暂停。你的订单和 Lighter 上的止损照常有效。",
   "Turning on…": "正在开启…",
   "Turning off…": "正在关闭…",
   "Automations on: rules can send orders.": "自动化已开启：规则可以发送订单。",
