@@ -7091,7 +7091,7 @@ async function onMyAuto(e) {
 function wireAutoPage() {
   $("#axHeroBtns").addEventListener("click", (e) => {
     if (e.target.closest('[data-ax="key"]')) openKeyDialog();
-    if (e.target.closest('[data-ax="paper"]')) { setPaper(true); toast(t("Paper trading"), false, "ON", "paper"); renderAutoPage(); }
+    if (e.target.closest('[data-ax="paper"]')) { setPaper(true); toast(t("Paper trading"), false, "ON", "tb-paper"); renderAutoPage(); }
   });
   $("#axCta").addEventListener("click", (e) => {
     if (e.target.closest('[data-ax="key"]')) openKeyDialog();
@@ -8442,7 +8442,7 @@ function wirePaper() {
         try {
           if (await Live.restore()) {
             browserKeyChanged();
-            toast(t("Trading live"), false, "ON", "live");
+            toast(t("Trading live"), false, "ON", "tb-live");
             return;
           }
         } catch {}
@@ -8450,7 +8450,7 @@ function wirePaper() {
       return openKeyDialog(); // live needs a key, kept in this browser
     }
     setPaper(false);
-    if (liveTrading) toast(t("Trading live"), false, "ON", "live");
+    if (liveTrading) toast(t("Trading live"), false, "ON", "tb-live");
     else toast(t("Sola lettura"));
   }
   $("#paperLive").onclick = () => {
@@ -8461,13 +8461,13 @@ function wirePaper() {
     if (Paper.on) return goLive();
     if (Live.on) { Live.pause(); document.body.classList.remove("browser-key"); }
     setPaper(true);
-    toast(t("Paper trading"), false, "ON", "paper");
+    toast(t("Paper trading"), false, "ON", "tb-paper");
   };
   $("#keyPaper").onclick = () => {
     closeKeyDialog();
     if (Live.on) { Live.pause(); document.body.classList.remove("browser-key"); } // keep the saved key when switching to paper
     setPaper(true);
-    toast(t("Paper trading"), false, "ON", "paper");
+    toast(t("Paper trading"), false, "ON", "tb-paper");
   };
 }
 
