@@ -1968,9 +1968,9 @@ function addIndicator(type) {
 function crosshairMenuHtml() {
   const m = crosshairCfg.mode || "normal";
   const seg = [["off", "Off"], ["normal", t("Normale")], ["magnet", "Magnet"]]
-    .map(([v, lbl]) => `<button type="button" data-xh="${v}" class="${m === v ? "on" : ""}">${lbl}</button>`).join("");
-  return `<div class="caps muted ind-add-h">Crosshair</div><div class="bub-cfg xh-cfg">`
-    + `<div class="ind-row"><span class="ind-name">${t("Modalità")}</span><span class="seg">${seg}</span></div>`
+    .map(([v, lbl]) => `<button type="button" data-xh="${v}" class="${m === v ? "active" : ""}">${lbl}</button>`).join("");
+  return `<div class="caps muted ind-add-h">Crosshair</div><div class="xh-cfg">`
+    + `<div class="ind-row"><span class="ind-name">${t("Modalità")}</span><div class="seg">${seg}</div></div>`
     + `<div class="ind-row"><label class="bub-on"><input type="checkbox" data-xhsync ${crosshairCfg.sync ? "checked" : ""}><span>${t("Sincronizza tra grafici")}</span></label></div></div>`;
 }
 function crosshairMenuEvent(e) {
