@@ -155,7 +155,7 @@ const TOAST_ICO = {
 };
 function toast(msg, kind = false, badge = "", badgeCls = "") {
   const el = $("#toast"), k = kind === true ? "err" : kind === "ok" ? "ok" : "";
-  logNotice(badge ? `${msg} ${badge}` : msg, k);
+  logNotice(msg, k, badge, badgeCls);
   el.innerHTML = `${k ? `<i class="toast-ico">${TOAST_ICO[k]}</i>` : ""}<span></span>`;
   el.lastChild.textContent = msg;
   if (badge) {
@@ -187,12 +187,16 @@ function toast(msg, kind = false, badge = "", badgeCls = "") {
 // can still be read there. The bell's count is what arrived since the panel was last opened.
 const NOTICES_MAX = 50;
 let notices = load("notices", []), noticesSeen = load("noticesSeen", 0);
-function logNotice(msg, k) {
+function logNotice(msg, k, badge = "", badgeCls = "") {
   msg = String(msg ?? "");
   if (!msg) return;
   const last = notices[0], now = Date.now();
-  if (last && last.m === msg && now - last.at < 5000) { last.at = now; last.n = (last.n || 1) + 1; } // the same one, repeated
-  else notices.unshift({ m: msg, k, at: now });
+  if (last && last.m === msg && (last.b || "") === badge && (last.bc || "") === badgeCls && now - last.at < 5000) { last.at = now; last.n = (last.n || 1) + 1; } // the same one, repeated
+  else {
+    const entry = { m: msg, k, at: now };
+    if (badge) { entry.b = badge; if (badgeCls) entry.bc = badgeCls; }
+    notices.unshift(entry);
+  }
   notices.length = Math.min(notices.length, NOTICES_MAX);
   store("notices", notices);
   if (!$("#notifMenu")?.classList.contains("hidden")) noticesRead();
@@ -215,7 +219,24 @@ function renderNotices() {
   list.innerHTML = notices.length ? notices.map((x) => `<div class="notif-item${x.k ? " " + x.k : ""}">
       ${x.k ? `<i class="toast-ico">${TOAST_ICO[x.k]}</i>` : '<i class="toast-ico"></i>'}<span class="notif-msg"></span><time>${when(x.at)}</time></div>`).join("")
     : `<p class="notif-empty">${t("Nessuna notifica.")}</p>`;
-  list.querySelectorAll(".notif-msg").forEach((el, i) => { el.textContent = notices[i].m + (notices[i].n > 1 ? ` ×${notices[i].n}` : ""); });
+  list.querySelectorAll(".notif-msg").forEach((el, i) => {
+    const x = notices[i];
+    let msg = x.m, badge = x.b || "", badgeCls = x.bc || "";
+    if (!badge && msg.endsWith(" ON")) {
+      const base = msg.slice(0, -3);
+      if (base === t("Trading live") || base === "Live trading" || base === "Trading live") { msg = base; badge = "ON"; badgeCls = "tb-live"; }
+      else if (base === t("Paper trading") || base === "Paper trading") { msg = base; badge = "ON"; badgeCls = "tb-paper"; }
+    }
+    el.textContent = msg;
+    if (badge) {
+      el.append(" ");
+      const b = document.createElement("b");
+      b.className = "toast-badge" + (badgeCls ? " " + badgeCls : "");
+      b.textContent = badge;
+      el.append(b);
+    }
+    if (x.n > 1) el.append(` ×${x.n}`);
+  });
 }
 function initNotices() {
   const menu = $("#notifMenu");
