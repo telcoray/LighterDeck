@@ -6853,6 +6853,11 @@ function renderAutoPage() {
   $("#axPitch").classList.toggle("hidden", !pitch);
   $("#view-auto").classList.toggle("pitch", pitch); // the hero says where they run and why: no badge, no lede
   $("#axCta").classList.toggle("hidden", pitch);
+  // the latency tiles: next to the hero's bars while it shows, folded at the bottom otherwise
+  const latGrid = $(".ax-lat-grid");
+  if (!latGrid.dataset.tips) { latGrid.dataset.tips = 1; $$(".ax-tile", latGrid).forEach((x) => { x.title = $("small", x)?.textContent || ""; }); }
+  (pitch ? $("#axHeroLat") : $("#axLat")).insertBefore(latGrid, pitch ? null : $("#axNote"));
+  $("#axLat").classList.toggle("hidden", pitch);
   $("#axMine").classList.toggle("hidden", pitch && !myAutomations().length);
   if (pitch) $("#axHeroBtns").innerHTML = `<button class="primary" type="button" data-ax="key">${Live.on ? t("Attiva le automazioni") : t("Collega una chiave")}</button>`
     + (!Live.on && !Paper.on ? `<button class="ghost" type="button" data-ax="paper">${t("Provale in paper")}</button>` : "");
