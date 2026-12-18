@@ -85,7 +85,7 @@ check("notification returns 202", r.status_code == 202, r.status_code)
 
 r = rpc("tools/list")
 tools = r.json()["result"]["tools"]
-check("tools/list all read-only", len(tools) == 8 and all(t["annotations"]["readOnlyHint"] for t in tools), tools)
+check("tools/list all read-only", len(tools) == 9 and all(t["annotations"]["readOnlyHint"] for t in tools), tools)
 
 r = rpc("tools/call", {"name": "list_markets", "arguments": {"query": "btc"}})
 d = json.loads(r.json()["result"]["content"][0]["text"])
@@ -107,6 +107,35 @@ check("get_economic_calendar", d["count"] == 1 and d["events"][0]["title"] == "U
 r = rpc("tools/call", {"name": "get_network_status"})
 d = json.loads(r.json()["result"]["content"][0]["text"])
 check("get_network_status", d["markets"] == 2 and d["ws_ping_ms"] == 12.5, d)
+
+# preview_order: market buy with SL/TP, R:R, margin, est_liq (0 REST calls)
+r = rpc("tools/call", {"name": "preview_order", "arguments": {
+    "symbol": "ETH", "side": "buy", "size": 1000, "unit": "usd", "leverage": 5, "sl_price": 2940, "tp_price": 3180,
+}})
+d = json.loads(r.json()["result"]["content"][0]["text"])
+check("preview_order market + SL/TP + R:R", d["valid"] and d["entry_price"] == 3001.5 and d["margin_required_usd"] == round(d["notional_usd"] / 5, 2) and d["rr_ratio"] > 2.5 and d["est_liq_price"] < d["entry_price"], d)
+
+# preview_order: risk_usd sizing
+r = rpc("tools/call", {"name": "preview_order", "arguments": {
+    "symbol": "BTC", "side": "buy", "kind": "limit", "price": 90000, "size": 100, "unit": "risk_usd", "sl_price": 89000,
+}})
+d = json.loads(r.json()["result"]["content"][0]["text"])
+check("preview_order risk_usd sizes to 0.1 BTC", d["valid"] and d["size_base"] == 0.1 and d["risk_usd"] == 100.0, d)
+
+# preview_order: scale distribution
+r = rpc("tools/call", {"name": "preview_order", "arguments": {
+    "symbol": "ETH", "side": "buy", "kind": "scale", "size": 1000, "scale_from": 2800, "scale_to": 2960, "scale_count": 5, "scale_dist": "low",
+}})
+d = json.loads(r.json()["result"]["content"][0]["text"])
+lvls = d.get("scale_levels") or []
+check("preview_order scale levels", d["valid"] and len(lvls) == 5 and lvls[0]["size_base"] > lvls[-1]["size_base"], d)
+
+# preview_order: flags invalid SL side & sub-minimum size cleanly
+r = rpc("tools/call", {"name": "preview_order", "arguments": {
+    "symbol": "BTC", "side": "buy", "size": 5, "unit": "usd", "sl_price": 95000,
+}})
+d = json.loads(r.json()["result"]["content"][0]["text"])
+check("preview_order catches invalid SL and min size", not d["valid"] and len(d["errors"]) >= 2, d)
 
 # REST-backed orderbook is cached for 2 s: 2 calls -> 1 Lighter call
 r1 = rpc("tools/call", {"name": "get_orderbook", "arguments": {"symbol": "BTC", "depth": 5}})

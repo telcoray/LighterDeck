@@ -100,6 +100,31 @@ TOOLS = [
         "annotations": _RO,
     },
     {
+        "name": "preview_order",
+        "description": "Simulate/preview a perpetual order (market, limit, or scale) using Lighter's exact market precision, minimums, margin, estimated fees, liquidation price, SL/TP PnL, and R:R ratio (100% in memory, <1 ms, no order is sent).",
+        "inputSchema": {
+            "type": "object",
+            "required": ["symbol", "side", "size"],
+            "properties": {
+                "symbol": {"type": "string", "description": "Market symbol (e.g. 'BTC', 'ETH') or numeric market_id."},
+                "side": {"type": "string", "enum": ["buy", "sell"]},
+                "kind": {"type": "string", "enum": ["market", "limit", "scale"], "default": "market"},
+                "size": {"type": "number", "exclusiveMinimum": 0, "description": "Order size interpreted according to 'unit'."},
+                "unit": {"type": "string", "enum": ["usd", "base", "risk_usd"], "default": "usd", "description": "'risk_usd' sizes the position so hitting sl_price loses 'size' USD (requires sl_price)."},
+                "price": {"type": "number", "exclusiveMinimum": 0, "description": "Limit price (required when kind='limit')."},
+                "leverage": {"type": "number", "minimum": 1, "description": "Leverage for margin & est. liquidation calc (defaults to market default)."},
+                "sl_price": {"type": "number", "exclusiveMinimum": 0, "description": "Optional stop-loss price."},
+                "tp_price": {"type": "number", "exclusiveMinimum": 0, "description": "Optional take-profit price."},
+                "slippage_bps": {"type": "number", "minimum": 0, "maximum": 1000, "default": 50, "description": "Max slippage in bps for market orders."},
+                "scale_from": {"type": "number", "exclusiveMinimum": 0, "description": "Start price for kind='scale'."},
+                "scale_to": {"type": "number", "exclusiveMinimum": 0, "description": "End price for kind='scale'."},
+                "scale_count": {"type": "integer", "minimum": 2, "maximum": 20, "default": 5},
+                "scale_dist": {"type": "string", "enum": ["even", "low", "high"], "default": "even"},
+            },
+        },
+        "annotations": _RO,
+    },
+    {
         "name": "get_orderbook",
         "description": "Get top orderbook bids/asks and spread for a market (cached 2 s in memory to avoid Lighter rate limits).",
         "inputSchema": {
@@ -341,6 +366,9 @@ class ReadOnlyMCP:
                 "feed_age_sec": round(max(0.0, time.time() - self.feed.updated_at), 2) if self.feed.updated_at else None,
             }
 
+        if name == "preview_order":
+            return self._preview_order(args)
+
         if name == "get_orderbook":
             m = self._resolve_market(args.get("symbol"))
             depth = max(1, min(25, int(args.get("depth") or 10)))
@@ -371,6 +399,167 @@ class ReadOnlyMCP:
             return {"market_id": m.id, "symbol": m.symbol, "hours": hours, "history": rows}
 
         raise ValueError(f"unknown tool: {name}")
+
+    def _preview_order(self, args: dict) -> dict:
+        m = self._resolve_market(args.get("symbol"))
+        side_str = str(args.get("side") or "").lower()
+        if side_str not in ("buy", "sell"):
+            raise ValueError("side must be 'buy' or 'sell'")
+        side = 1 if side_str == "buy" else -1
+        kind = str(args.get("kind") or "market").lower()
+        if kind not in ("market", "limit", "scale"):
+            raise ValueError("kind must be 'market', 'limit', or 'scale'")
+        unit = str(args.get("unit") or "usd").lower()
+        if unit not in ("usd", "base", "risk_usd"):
+            raise ValueError("unit must be 'usd', 'base', or 'risk_usd'")
+        raw_size = float(args.get("size") or 0)
+        if raw_size <= 0:
+            raise ValueError("size must be positive")
+
+        st = self.feed.stats.get(m.id, {})
+        mark = st.get("mark") or m.last_price
+        quote = (st.get("ask") if side > 0 else st.get("bid")) or mark
+        if not quote or quote <= 0:
+            raise ValueError(f"no live price available for {m.symbol}")
+
+        sl = float(args["sl_price"]) if args.get("sl_price") is not None else None
+        tp = float(args["tp_price"]) if args.get("tp_price") is not None else None
+        slip_bps = float(args.get("slippage_bps") if args.get("slippage_bps") is not None else 50.0)
+        if slip_bps < 0 or slip_bps > 1000:
+            raise ValueError("slippage_bps must be between 0 and 1000")
+
+        scale_levels = None
+        if kind == "limit":
+            if args.get("price") is None or float(args["price"]) <= 0:
+                raise ValueError("limit orders require a positive price")
+            ref = m.round_price(float(args["price"]))
+        elif kind == "scale":
+            s_from = float(args.get("scale_from") or 0)
+            s_to = float(args.get("scale_to") or 0)
+            s_count = int(args.get("scale_count") or 5)
+            s_dist = str(args.get("scale_dist") or "even").lower()
+            if s_from <= 0 or s_to <= 0 or s_from == s_to:
+                raise ValueError("scale orders require distinct positive scale_from and scale_to")
+            if not 2 <= s_count <= 20:
+                raise ValueError("scale_count must be between 2 and 20")
+            if s_dist not in ("even", "low", "high"):
+                raise ValueError("scale_dist must be 'even', 'low', or 'high'")
+            lo, hi = min(s_from, s_to), max(s_from, s_to)
+            step = (hi - lo) / (s_count - 1)
+            prices = [m.round_price(lo + i * step) for i in range(s_count)]
+            if s_dist == "even":
+                weights = [1.0] * s_count
+            elif s_dist == "low":
+                weights = [float(s_count - i) for i in range(s_count)]
+            else:
+                weights = [float(i + 1) for i in range(s_count)]
+            wsum = sum(weights)
+            ref = sum(p * w for p, w in zip(prices, weights)) / wsum
+        else:
+            ref = quote
+
+        if unit == "risk_usd":
+            if sl is None or sl <= 0:
+                raise ValueError("unit='risk_usd' requires sl_price")
+            dist = (ref - sl) * side
+            if dist <= 0:
+                raise ValueError("sl_price must be below entry for buy or above entry for sell")
+            size_base = round(raw_size / dist, m.size_decimals)
+        elif unit == "usd":
+            size_base = round(raw_size / ref, m.size_decimals)
+        else:
+            size_base = round(raw_size, m.size_decimals)
+
+        errors = []
+        if kind == "scale":
+            scale_levels = []
+            tot_base = 0.0
+            tot_usd = 0.0
+            for p, w in zip(prices, weights):
+                lvl_usd = (size_base * ref) * (w / wsum)
+                lvl_base = round(lvl_usd / p, m.size_decimals)
+                lvl_notional = round(lvl_base * p, 2)
+                tot_base += lvl_base
+                tot_usd += lvl_notional
+                if lvl_base < m.min_base or lvl_notional < m.min_quote:
+                    errors.append(f"scale level @ {p} ({lvl_base} {m.symbol}, ${lvl_notional}) is below minimum ({m.min_base} {m.symbol} / ${m.min_quote})")
+                scale_levels.append({"price": p, "size_base": lvl_base, "notional_usd": lvl_notional})
+            size_base = round(tot_base, m.size_decimals)
+            notional = round(tot_usd, 2)
+            ref = m.round_price(tot_usd / size_base) if size_base > 0 else ref
+        else:
+            notional = round(size_base * ref, 2)
+            if size_base < m.min_base:
+                errors.append(f"size {size_base} {m.symbol} is below minimum {m.min_base}")
+            if notional < m.min_quote:
+                errors.append(f"notional ${notional} is below minimum ${m.min_quote}")
+
+        max_lev = m.max_leverage or 20.0
+        lev = float(args["leverage"]) if args.get("leverage") is not None else (m.default_leverage or min(10.0, max_lev))
+        if lev < 1 or lev > max_lev:
+            errors.append(f"leverage {lev}x outside 1x..{max_lev}x for {m.symbol}")
+        lev_eff = max(1.0, min(lev, max_lev))
+        margin = round(notional / lev_eff, 2)
+        mmf = m.mmf or (1.0 / (2.0 * max_lev))
+        # Estimated isolated liquidation price: entry * (1 - side * (1/lev - mmf))
+        est_liq = m.round_price(max(0.0, ref * (1.0 - side * (1.0 / lev_eff - mmf))))
+        fee_rate = m.taker_fee if kind == "market" else m.maker_fee
+        est_fee = round(notional * fee_rate, 4)
+
+        out = {
+            "valid": len(errors) == 0,
+            "errors": errors,
+            "network": self._network_name(),
+            "market_id": m.id,
+            "symbol": m.symbol,
+            "side": side_str,
+            "kind": kind,
+            "entry_price": m.round_price(ref),
+            "size_base": size_base,
+            "notional_usd": notional,
+            "leverage": round(lev_eff, 1),
+            "margin_required_usd": margin,
+            "est_liq_price": est_liq,
+            "est_fee_usd": est_fee,
+            "fee_rate_bps": round(fee_rate * 10000, 2),
+        }
+        if kind == "market":
+            slip = slip_bps / 10000.0
+            out["worst_price"] = m.round_price(ref * (1.0 + slip if side > 0 else 1.0 - slip))
+            out["slippage_bps"] = slip_bps
+        if scale_levels is not None:
+            out["scale_levels"] = scale_levels
+
+        risk_usd = None
+        if sl is not None:
+            sl_r = m.round_price(sl)
+            if (side > 0 and sl_r >= ref) or (side < 0 and sl_r <= ref):
+                errors.append(f"sl_price ({sl_r}) must be {'below' if side > 0 else 'above'} entry ({out['entry_price']})")
+            else:
+                risk_usd = round(abs(ref - sl_r) * size_base, 2)
+                dist_pct = round(abs(ref - sl_r) / ref * 100, 3)
+                out["sl_price"] = sl_r
+                out["sl_dist_pct"] = dist_pct
+                out["risk_usd"] = risk_usd
+                out["sl_roe_pct"] = round(-risk_usd / margin * 100, 2) if margin > 0 else None
+
+        reward_usd = None
+        if tp is not None:
+            tp_r = m.round_price(tp)
+            if (side > 0 and tp_r <= ref) or (side < 0 and tp_r >= ref):
+                errors.append(f"tp_price ({tp_r}) must be {'above' if side > 0 else 'below'} entry ({out['entry_price']})")
+            else:
+                reward_usd = round(abs(tp_r - ref) * size_base, 2)
+                dist_pct = round(abs(tp_r - ref) / ref * 100, 3)
+                out["tp_price"] = tp_r
+                out["tp_dist_pct"] = dist_pct
+                out["reward_usd"] = reward_usd
+                out["tp_roe_pct"] = round(reward_usd / margin * 100, 2) if margin > 0 else None
+
+        if risk_usd and reward_usd:
+            out["rr_ratio"] = round(reward_usd / risk_usd, 2)
+        out["valid"] = len(errors) == 0
+        return out
 
     async def _handle_rpc(self, msg: dict, ip: str):
         if not isinstance(msg, dict) or msg.get("jsonrpc") != "2.0" or not isinstance(msg.get("method"), str):
