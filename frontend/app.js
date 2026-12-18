@@ -6653,7 +6653,7 @@ function renderModeMenu() {
   btn.classList.toggle("is-auto", auto && !!info.armed);
   $(".dot", btn).className = "dot" + (Paper.on ? " paper" : live ? "" : " off");
   $("#modeText").innerHTML = Paper.on ? t("Paper") : !live ? t("Non collegato")
-    : "Live" + (auto ? ` <span class="mb-auto">· ${info.armed ? "Auto ON" : "Auto OFF"}</span>` : "");
+    : "Live" + (auto ? ` · Auto <span class="mb-auto">${info.armed ? "ON" : "OFF"}</span>` : "");
   btn.title = Paper.on ? t("Paper trading: prezzi veri, soldi finti") : live ? t("Modalità, chiavi e Auto") : t("Collega un'API key");
   // Auto, first: the switch itself is the old top-bar button, with its confirm
   $("#mmAuto").classList.toggle("hidden", !autoAvail());
