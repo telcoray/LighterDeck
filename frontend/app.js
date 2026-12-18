@@ -6775,6 +6775,15 @@ async function timeFetch(url, n = 4) {
   }
   return best;
 }
+// the Automations page's MCP card: this site's own endpoint (Core or Robinhood), copied with a click
+{
+  const el = $("#axMcpUrl"), url = `${location.origin}/mcp`;
+  if (el) {
+    el.textContent = url;
+    el.addEventListener("click", () => navigator.clipboard.writeText(url)
+      .then(() => toast(t("Indirizzo copiato"), "ok")).catch(() => toast(url)));
+  }
+}
 async function loadServerLatency() {
   const r = await api("/latency").catch(() => null);
   if (!r) return;

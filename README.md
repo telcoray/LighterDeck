@@ -48,6 +48,7 @@ A trading terminal for the perpetual futures on [Lighter](https://lighter.xyz), 
 | Keyboard | B / S side, M / L order type, Enter to send, F close, H close half, R reverse, C cancel limits (the last four need a second press), A alert at the pointer, U funding details, 1–9 and 0 load your favourites into the selected chart, Shift+1–4 select the chart, [ ] or Ctrl with the arrows the timeframe (among those in the toolbar), / search, ? the full list; each key also shows in its button's tooltip |
 | Risk (optional) | Off by default, each one switched on by itself: limits per order, per market and total exposure as a % of equity, daily loss as a % of the equity at 00:00 UTC (open positions included), leverage, number of positions, mandatory stop-loss, no reversals |
 | Automations | Managed stop (initial, breakeven, trailing, in PnL % with the position's leverage) and trades on macro events (at the release time or on a range breakout, drawn on the chart), with a kill switch. They run in an order engine written in Go that follows the order book; on the public site one wallet signature turns them on |
+| AI agents (MCP) | A read-only MCP server at `/mcp` (https://lighterdeck.xyz/mcp, https://rh.lighterdeck.xyz/mcp): Claude, ChatGPT or any MCP client reads markets, tickers, funding, order books, candles, funding history and the calendar. No key, no account data, no orders |
 | Calendar | Its own page with filters by market (a box that opens a panel like the market picker, with favourites of its own), type (macro, energy, earnings, crypto, yours), impact, period and text, plus a short list for the selected market next to the ticket. This week's economic events (Forex Factory), official BEA releases and Fed meetings, energy reports (EIA crude and gas storage with EIA's holiday schedule, API bulletin, Baker Hughes rig count), quarterly earnings of the stocks on Lighter and of the largest US companies (Nasdaq calendar, with EPS estimate), Deribit's monthly and quarterly BTC/ETH option expiries, your own events for any market (a token unlock, an upgrade), opening hours of the main exchanges with their holidays, half-days and lunch breaks; the calendar, the chart dots and event trades follow the selected market (oil reports for WTI and Brent, a stock's own earnings, the largest companies' earnings for the indices, both currencies for a forex pair) |
 | Account | A page for everyone, paper included: equity, today's PnL, available margin, leverage and margin used; a PnL curve that leaves out deposits and withdrawals (or the equity curve with them marked), period stats (return, max drawdown, best and worst day, green and red days, volume), a PnL calendar where a click shows that day's trades, realized PnL and funding per market |
 | History | Trades grouped by order or as single fills, realized PnL worked out from each fill |
@@ -178,6 +179,34 @@ The older Python engine (`backend/engine.py`) stays as a spare, with the same ru
 when `ldengine` isn't built, or with `ENGINE_GO=0`. With `ENGINE_FAST=1` it follows the order book too, instead of
 looking every 3 seconds. `SERVER_LOCATION` (e.g. `Tokyo`) names where the server runs on the Automations page, next to
 its measured latency to Lighter.
+
+## MCP for AI agents
+
+Every instance serves a read-only [MCP](https://modelcontextprotocol.io) server at `/mcp` (Streamable HTTP, JSON
+replies, protocol versions 2025-03-26 to 2025-11-25), inside the same process: no extra service to run. Add
+`https://lighterdeck.xyz/mcp` (or `https://rh.lighterdeck.xyz/mcp` for Lighter Robinhood) as a remote MCP connector in
+Claude, ChatGPT or any MCP client; no key needed. For Claude Code:
+
+```
+claude mcp add --transport http lighterdeck https://lighterdeck.xyz/mcp
+```
+
+| Tool | What it returns |
+| --- | --- |
+| `list_markets` | Active markets by 24h volume, with mark, bid/ask, funding and leverage; filter by text or asset type |
+| `get_ticker` | One market: mark, index, bid/ask, spread, hourly and annual funding, 24h volume, open interest in USD, precision |
+| `get_funding_rates` | Current funding across markets, by size, highest or lowest |
+| `get_economic_calendar` | Macro events, energy reports and earnings from the deck's calendar, by days and impact |
+| `get_network_status` | Network, the server's round trip to Lighter, Lighter's API latency, feed freshness |
+| `get_orderbook` | Top of the book, up to 25 levels (cached 2 s) |
+| `get_candles` | OHLCV in any of the deck's 14 timeframes, up to 200 bars |
+| `get_funding_history` | Hourly funding over up to 7 days (cached 5 min) |
+
+It never sees an API key or an account and has no tool that writes. The first five answer from the data the server
+already holds (no request to Lighter); the last three go through small caches and a limit of 10 calls a minute per
+visitor, on top of 30 MCP requests a minute per visitor. Behind Cloudflare, install
+`deploy/nginx-cloudflare-realip.conf` so nginx and the app see the visitor's address, not Cloudflare's, and pass it
+as `X-Real-IP` (see `deploy/nginx-lighterdeck-public.conf`).
 
 ## Security
 
