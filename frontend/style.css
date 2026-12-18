@@ -1339,7 +1339,7 @@ button.pill:hover { border-color: var(--line-3); color: var(--text); }
 
 /* ================= live trading with the key in the browser ================= */
 #keyModal { width: min(428px, calc(100vw - 32px)); }
-#keyModal .key-facts { padding: 0 13px; }
+#keyModal .modal-head, #keyModal .key-facts { padding: 0 13px; }
 #keyModal .browser-key { display: none; }
 #keyModal.browser .browser-key { display: block; }
 #keyModal.browser .key-remember.browser-key { display: flex; }
