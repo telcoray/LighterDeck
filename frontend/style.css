@@ -1338,6 +1338,7 @@ button.pill:hover { border-color: var(--line-3); color: var(--text); }
 }
 
 /* ================= live trading with the key in the browser ================= */
+#keyModal { width: min(396px, calc(100vw - 32px)); }
 #keyModal .browser-key { display: none; }
 #keyModal.browser .browser-key { display: block; }
 #keyModal.browser .key-remember.browser-key { display: flex; }
