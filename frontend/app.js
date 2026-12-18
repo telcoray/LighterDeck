@@ -8104,7 +8104,11 @@ function openKeyDialog(justConnected = false) {
     $("#keyEnvNote").classList.toggle("hidden", browser || info.credentials !== "env");
     renderKeyAuto();
     renderOldKeys(true);
-    $("#keyRemove").classList.toggle("hidden", !browser && info.credentials === "env");
+    // on the public site the browser key has its own section, with its own Disconnect
+    $("#keyBrowser").classList.toggle("hidden", !browser);
+    $("#keyBrowserState").textContent = t("collegata");
+    $("#keyRemove").classList.toggle("hidden", browser || info.credentials === "env");
+    $("#keyConfirmText").textContent = browser ? t("Scollegare la chiave da questo browser? Torni al paper trading. Le automazioni sul server restano come sono.") : t(KEY_CONFIRM_TEXT);
     showKeyConfirm(false);
   }
   $("#keyError").classList.add("hidden");
@@ -8145,13 +8149,20 @@ function keyReady() {
 const TERMS_VERSION = "2026-11-03";
 
 const KEY_AUTO_NOTE = $("#keyAutoNote").textContent; // as written in index.html
+const KEY_CONFIRM_TEXT = $("#keyConfirmText").textContent; // the self-hosted wording, likewise
 // automations on the server for a browser key: on with key #N, or the form to hand one over
 function renderKeyAuto() {
   const show = !!info.public && !!info.browser_automations && Live.on, a = Live.auto();
   $("#keyAuto").classList.toggle("hidden", !show);
+  // the top facts list both keys: "API key browser" and "API key automazioni" once the second exists
+  const two = show && !!a.on;
+  $("#keyFactIdxLab").textContent = two ? t("API key browser") : "API key";
+  $("#keyFactAutoLab").classList.toggle("hidden", !two);
+  $("#keyFactAuto").classList.toggle("hidden", !two);
+  if (two) $("#keyFactAuto").textContent = "#" + a.api_key_index;
+  if (!$("#keyConnected").classList.contains("hidden")) $("#keyTitle").textContent = two ? t("API key collegate") : t("API key collegata");
   if (!show) return;
-  $("#keyAutoState").textContent = a.on ? t("attive · API key #{n}", { n: a.api_key_index }) : t("spente");
-  $("#keyAutoState").className = a.on ? "up" : "muted";
+  renderKeyAutoState(a); // the key's number is in the facts above
   const old = a.on && Live.oldKeys().auto != null; // on with a key to replace: the same form, for the new one
   $("#keyAutoForm").classList.toggle("hidden", !!a.on && !old);
   // with a wallet in the browser the key is made with it, and pasting one is folded; without, pasting is the way
@@ -8169,9 +8180,17 @@ function renderKeyAuto() {
 }
 
 // the dialog's Auto switch: brake when on, arm when off, like the panel's
+// on with Auto armed, paused with the key on the server but Auto off, off without the key
+function renderKeyAutoState(a = Live.auto()) {
+  const st = !a.on ? "off" : info.armed ? "on" : "paused";
+  $("#keyAutoState").textContent = t({ on: "attive", paused: "in pausa", off: "spente" }[st]);
+  $("#keyAutoState").className = st === "on" ? "up" : "muted";
+}
+
 function renderKeyAutoArm() {
   const b = $("#keyAutoArm");
   if (!b) return;
+  if (info.public) renderKeyAutoState();
   b.classList.toggle("b-brake", !!info.armed);
   b.classList.toggle("b-arm", !info.armed);
   $("span", b).textContent = info.armed ? t("Spegni Auto") : t("Accendi Auto");
@@ -8917,6 +8936,7 @@ function wireKeyDialog() {
     };
   }));
   $("#keyRemove").onclick = () => showKeyConfirm(true);
+  $("#keyBrowserOff").onclick = () => showKeyConfirm(true);
   $("#keyCancel").onclick = () => showKeyConfirm(false);
   $("#keyConfirmBtn").onclick = async () => {
     if (info.public) {
