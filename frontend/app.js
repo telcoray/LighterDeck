@@ -745,6 +745,40 @@ class Panel {
       clearTimeout(this.navHide);
       this.navHide = setTimeout(() => this.el.classList.remove("nav-show"), 3500);
     });
+    // vertical pan unlock: dragging vertically on the plot area turns autoScale off automatically so the user
+    // can pan freely in every direction (double-click the price axis or press reset to re-enable auto-fit)
+    const box = $(".chart", this.el);
+    let pan = null;
+    box.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || e.pointerType !== "mouse") return;
+      if (this.drag || box.classList.contains("draw-cursor") || box.classList.contains("draw-grab")) return;
+      const ps = this.chart.priceScale("right");
+      const rc = box.getBoundingClientRect();
+      const psW = ps.width() || 60, tsH = this.chart.timeScale().height() || 26;
+      if (e.clientX > rc.right - psW || e.clientY > rc.bottom - tsH) return; // on an axis
+      const unlocked = !ps.options().autoScale;
+      const range = unlocked ? ps.getVisibleRange() : null;
+      if (unlocked && (!range || !(range.to > range.from))) return;
+      pan = { x0: e.clientX, y0: e.clientY, plotH: Math.max(80, rc.height - tsH), unlocked, range, yStart: e.clientY };
+    });
+    window.addEventListener("pointermove", (e) => {
+      if (!pan) return;
+      if (this.drag || box.classList.contains("draw-cursor") || box.classList.contains("draw-grab")) { pan = null; return; }
+      const ps = this.chart.priceScale("right");
+      if (!pan.unlocked) {
+        const dy = Math.abs(e.clientY - pan.y0), dx = Math.abs(e.clientX - pan.x0);
+        if (dy < 12 || dy < dx * 0.6) return;
+        const r = ps.getVisibleRange();
+        if (!r || !(r.to > r.from)) { pan = null; return; }
+        ps.applyOptions({ autoScale: false });
+        pan.unlocked = true;
+        pan.range = r;
+        pan.yStart = e.clientY;
+      }
+      const delta = ((e.clientY - pan.yStart) / pan.plotH) * (pan.range.to - pan.range.from);
+      ps.setVisibleRange({ from: pan.range.from + delta, to: pan.range.to + delta });
+    });
+    for (const ev of ["pointerup", "pointercancel"]) window.addEventListener(ev, () => { pan = null; });
   }
 
   // the refresh: fresh candles and the view a page load gives (normal zoom, the live edge on the right,
