@@ -445,7 +445,7 @@ class Panel {
       layout: { background: { color: "transparent" }, fontSize: 11, fontFamily: "JetBrains Mono, monospace" },
       rightPriceScale: { scaleMargins: { top: 0.12, bottom: 0.08 } },
       timeScale: { timeVisible: true, secondsVisible: false, rightOffset: rightGap(), barSpacing: 8 },
-      crosshair: { mode: crosshairModeNum(), vertLine: { style: 2 }, horzLine: { style: 2 } },
+      crosshair: { mode: crosshairModeNum(), vertLine: { style: 2, width: 2 }, horzLine: { style: 2, width: 2 } },
     });
     this.chart.applyOptions(chartTheme());
     this.chart.applyOptions(LOCAL_TIME);
