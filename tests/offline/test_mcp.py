@@ -22,6 +22,7 @@ m2 = lighter_api.Market({
     "market_id": 2, "symbol": "ETH", "size_decimals": 4, "price_decimals": 2,
     "min_base_amount": "0.005", "min_quote_amount": "10", "last_trade_price": "3000",
     "daily_quote_token_volume": "200000000", "min_initial_margin_fraction": "250",
+    "default_initial_margin_fraction": "500", "maintenance_margin_fraction": "120", "taker_fee": "0.0200", "maker_fee": "0.0020",
 })
 main.api.markets = {1: m1, 2: m2}
 main.feed.stats = {
@@ -108,33 +109,45 @@ r = rpc("tools/call", {"name": "get_network_status"})
 d = json.loads(r.json()["result"]["content"][0]["text"])
 check("get_network_status", d["markets"] == 2 and d["ws_ping_ms"] == 12.5, d)
 
-# preview_order: market buy with SL/TP, R:R, margin, est_liq (0 REST calls)
-r = rpc("tools/call", {"name": "preview_order", "arguments": {
-    "symbol": "ETH", "side": "buy", "size": 1000, "unit": "usd", "leverage": 5, "sl_price": 2940, "tp_price": 3180,
-}})
-d = json.loads(r.json()["result"]["content"][0]["text"])
-check("preview_order market + SL/TP + R:R", d["valid"] and d["entry_price"] == 3001.5 and d["margin_required_usd"] == round(d["notional_usd"] / 5, 2) and d["rr_ratio"] > 2.5 and d["est_liq_price"] < d["entry_price"], d)
+def preview(**kw):
+    r = rpc("tools/call", {"name": "preview_order", "arguments": kw})
+    res = r.json()["result"]
+    return ("ERR " + res["content"][0]["text"]) if res["isError"] else json.loads(res["content"][0]["text"])
 
-# preview_order: risk_usd sizing
-r = rpc("tools/call", {"name": "preview_order", "arguments": {
-    "symbol": "BTC", "side": "buy", "kind": "limit", "price": 90000, "size": 100, "unit": "risk_usd", "sl_price": 89000,
-}})
-d = json.loads(r.json()["result"]["content"][0]["text"])
+# market buy with SL/TP: margin, fee, isolated liquidation and SL/TP as the ticket (formulas.js) works them out
+d = preview(symbol="ETH", side="buy", size=1000, unit="usd", leverage=5, sl_price=2940, tp_price=3180)
+size = round(1000 / 3001.5, 4)
+liq = round((3001.5 * size - size * 3001.5 / 5) / (size - 0.012 * size), 2)
+check("preview_order market + SL/TP + R:R", d["valid"] and d["entry_price"] == 3001.5 and d["size_base"] == size
+      and d["margin_required_usd"] == round(size * 3001.5 / 5, 2) and d["est_liq_price"] == liq and d["rr_ratio"] > 2.5, d)
+check("preview_order SL/TP in % of margin", d["sl_margin_pct"] == round(-(1 - 2940 / 3001.5) * 100 * 5, 2)
+      and d["tp_margin_pct"] == round((3180 / 3001.5 - 1) * 100 * 5, 2), d)
+check("preview_order taker fee for a market order", d["fee_rate_pct"] == 0.02 and d["fee_usd"] == round(size * 3001.5 * 0.0002, 4), d)
+d = preview(symbol="ETH", side="sell", kind="limit", price=3100, size=1000, post_only=True)
+check("preview_order maker fee for a post-only limit", d["fee_rate_pct"] == 0.002, d)
+d = preview(symbol="ETH", side="buy", size=1000, leverage=10, sl_price=2600)
+check("preview_order warns of a stop beyond liquidation", d["valid"] and any("liquidat" in w for w in d["warnings"]), d)
+
+# risk_usd sizing
+d = preview(symbol="BTC", side="buy", kind="limit", price=90000, size=100, unit="risk_usd", sl_price=89000)
 check("preview_order risk_usd sizes to 0.1 BTC", d["valid"] and d["size_base"] == 0.1 and d["risk_usd"] == 100.0, d)
 
-# preview_order: scale distribution
-r = rpc("tools/call", {"name": "preview_order", "arguments": {
-    "symbol": "ETH", "side": "buy", "kind": "scale", "size": 1000, "scale_from": 2800, "scale_to": 2960, "scale_count": 5, "scale_dist": "low",
-}})
-d = json.loads(r.json()["result"]["content"][0]["text"])
+# scale: each level a share of the quantity, the last takes what's left, as main.scale_prices / plan_order
+d = preview(symbol="ETH", side="buy", kind="scale", size=1000, scale_from=2800, scale_to=2960, scale_count=5, scale_dist="low")
 lvls = d.get("scale_levels") or []
-check("preview_order scale levels", d["valid"] and len(lvls) == 5 and lvls[0]["size_base"] > lvls[-1]["size_base"], d)
+o = main.OrderReq(market_id=2, side="buy", kind="scale", size=1000, scale_from=2800, scale_to=2960, scale_count=5, scale_dist="low")
+prices, shares = main.scale_prices(o, m2)
+total = round(1000 / sum(p * w for p, w in zip(prices, shares)), 4)
+want = [round(total * w, 4) for w in shares[:-1]]
+want.append(round(total - sum(want), 4))
+check("preview_order scale levels as the ticket", d["valid"] and [l["price"] for l in lvls] == prices
+      and [l["size_base"] for l in lvls] == want and d["size_base"] == total, d)
+check("preview_order scale refuses SL/TP and risk sizing",
+      preview(symbol="ETH", side="buy", kind="scale", size=1000, scale_from=2800, scale_to=2960, sl_price=2700).startswith("ERR")
+      and preview(symbol="ETH", side="buy", kind="scale", size=10, unit="risk_usd", scale_from=2800, scale_to=2960).startswith("ERR"))
 
-# preview_order: flags invalid SL side & sub-minimum size cleanly
-r = rpc("tools/call", {"name": "preview_order", "arguments": {
-    "symbol": "BTC", "side": "buy", "size": 5, "unit": "usd", "sl_price": 95000,
-}})
-d = json.loads(r.json()["result"]["content"][0]["text"])
+# invalid SL side and below the minimum size, flagged cleanly
+d = preview(symbol="BTC", side="buy", size=5, unit="usd", sl_price=95000)
 check("preview_order catches invalid SL and min size", not d["valid"] and len(d["errors"]) >= 2, d)
 
 # REST-backed orderbook is cached for 2 s: 2 calls -> 1 Lighter call

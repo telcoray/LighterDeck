@@ -856,7 +856,7 @@ const EN = {
   "Un solo interruttore accende o spegne tutte le automazioni: spento, nessuna regola invia ordini. Gli stop già su Lighter restano.": "One switch turns all automations on or off: off, no rule sends orders. Stops already on Lighter stay.",
   "Qui sopra, o Auto in alto": "Above, or Auto at the top",
   "Agenti AI (MCP)": "AI agents (MCP)",
-  "Collega Claude, ChatGPT o un altro agente al server MCP di LighterDeck: legge mercati, funding, book, candele e calendario. Solo lettura: non vede il tuo account e non invia ordini.": "Connect Claude, ChatGPT or another agent to LighterDeck's MCP server: it reads markets, funding, order books, candles and the calendar. Read-only: it can't see your account or send orders.",
+  "Collega Claude, ChatGPT o un altro agente al server MCP di LighterDeck: legge mercati, funding, book, candele e calendario, e calcola un ordine come il ticket. Solo lettura: non vede il tuo account e non invia ordini.": "Connect Claude, ChatGPT or another agent to LighterDeck's MCP server: it reads markets, funding, order books, candles and the calendar, and works out an order as the ticket does. Read-only: it can't see your account or send orders.",
   "Copia l'indirizzo": "Copy the address",
   "Aggiungilo come connettore MCP, senza chiavi": "Add it as an MCP connector, no keys needed",
   "Indirizzo copiato": "Address copied",

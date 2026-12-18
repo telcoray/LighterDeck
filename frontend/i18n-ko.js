@@ -839,7 +839,7 @@ Object.assign(DICTS.ko, {
 });
 Object.assign(DICTS.ko, {
   "AI agents (MCP)": "AI 에이전트 (MCP)",
-  "Connect Claude, ChatGPT or another agent to LighterDeck's MCP server: it reads markets, funding, order books, candles and the calendar. Read-only: it can't see your account or send orders.": "Claude, ChatGPT 또는 다른 에이전트를 LighterDeck의 MCP 서버에 연결하세요. 마켓, 펀딩, 오더북, 캔들, 캘린더를 읽습니다. 읽기 전용: 계정을 볼 수 없고 주문을 보낼 수 없습니다.",
+  "Connect Claude, ChatGPT or another agent to LighterDeck's MCP server: it reads markets, funding, order books, candles and the calendar, and works out an order as the ticket does. Read-only: it can't see your account or send orders.": "Claude, ChatGPT 또는 다른 에이전트를 LighterDeck의 MCP 서버에 연결하세요. 마켓, 펀딩, 오더북, 캔들, 캘린더를 읽고 주문 티켓처럼 주문을 계산합니다. 읽기 전용: 계정을 볼 수 없고 주문을 보낼 수 없습니다.",
   "Copy the address": "주소 복사",
   "Add it as an MCP connector, no keys needed": "MCP 커넥터로 추가하세요. 키가 필요 없습니다",
   "Address copied": "주소가 복사되었습니다",
