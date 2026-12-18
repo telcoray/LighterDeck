@@ -24,6 +24,7 @@ from engine_go import GoHost
 from feed import BookWatch, PriceFeed
 from lighter_api import LighterAPI
 from logos import Logos
+from mcp_server import CORS_HEADERS as MCP_CORS, ReadOnlyMCP
 from risk import Blocked, RiskGuard, sltp_trigger_error
 from users import Users
 from i18n import L, set_lang
@@ -45,6 +46,7 @@ if not go:
     log.warning("automations run in the spare Python engine: ldengine isn't built (see engine/ in the README) or ENGINE_GO=0")
 engine = go.deck if go else Engine(api, feed, calendar, risk, book=book)
 users = Users(api, feed, calendar, book, go=go)  # public site: visitors' automations
+mcp = ReadOnlyMCP(api, feed, calendar, config)  # read-only MCP endpoint (/mcp), zero extra processes
 clients = {}  # open UI sockets -> their TickOut
 SEND_TIMEOUT = 15  # a socket that takes longer than this to take one tick (a laptop asleep, a phone gone) is closed
 
@@ -1974,6 +1976,21 @@ async def logo(symbol: str):
         "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
         "X-Content-Type-Options": "nosniff",
     })
+
+
+@app.get("/mcp")
+async def mcp_get():
+    return await mcp.handle_get()
+
+
+@app.post("/mcp")
+async def mcp_post(request: Request):
+    return await mcp.handle_post(request)
+
+
+@app.options("/mcp")
+async def mcp_options():
+    return Response(status_code=204, headers=MCP_CORS)
 
 
 @app.get("/")
