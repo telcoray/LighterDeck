@@ -1339,7 +1339,6 @@ button.pill:hover { border-color: var(--line-3); color: var(--text); }
 
 /* ================= live trading with the key in the browser ================= */
 #keyModal { width: min(416px, calc(100vw - 32px)); }
-#keyModal .key-auto-btns > button { flex: 1 1 auto; padding: 0 12px; }
 #keyModal .browser-key { display: none; }
 #keyModal.browser .browser-key { display: block; }
 #keyModal.browser .key-remember.browser-key { display: flex; }
@@ -2296,7 +2295,7 @@ html.booting #view-auto :is(#axCta, #axHeroBtns, #axMine, .ax-runs-note) { visib
 /* the key dialog's automations: Auto on / off and deleting the server key, side by side */
 .key-auto-btns { display: flex; gap: 8px; }
 .key-auto-btns.hidden { display: none; }
-.key-auto-btns button { flex: 1 1 0; min-width: 0; padding: 0 12px; border-radius: var(--r); }
+.key-auto-btns button { flex: 1 1 auto; min-width: max-content; padding: 0 12px; border-radius: var(--r); }
 #keyBrowser + #keyAuto { margin-top: 10px; }
 button.b-arm, button.b-brake, button.b-destroy, button.b-manage { display: inline-flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; }
 button.b-arm { color: var(--green); border: 1px solid color-mix(in srgb, var(--green) 50%, transparent); background: var(--green-soft); font-weight: 600; }
