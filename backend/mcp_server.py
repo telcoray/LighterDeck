@@ -1,7 +1,7 @@
 """Lightweight, read-only MCP (Model Context Protocol) server mounted at /mcp.
 
 Zero extra processes and zero third-party MCP dependencies: implements Streamable HTTP
-(JSON-RPC 2.0, protocol 2025-03-26) directly inside FastAPI, serving market/ticker/funding/
+(JSON-RPC 2.0, protocols 2025-03-26 to 2025-11-25) directly inside FastAPI, serving market/ticker/funding/
 calendar/status tools straight from in-memory WebSocket caches (<1 ms, 0 Lighter REST calls)
 and protecting REST-backed tools (orderbook, candles, funding history) with bounded TTL
 caches, single-flight deduplication, and per-IP rate limits.
@@ -14,7 +14,10 @@ import time
 from fastapi import Request
 from fastapi.responses import JSONResponse, Response
 
-PROTOCOL_VERSION = "2025-03-26"
+# Versions this server speaks: initialize echoes the client's if listed, else offers the newest. The part
+# used here (tools, plain JSON replies, no server-to-client stream) is the same in all three.
+PROTOCOL_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26")
+PROTOCOL_VERSION = PROTOCOL_VERSIONS[0]
 SERVER_INFO = {"name": "lighterdeck", "version": "1.0.0"}
 INSTRUCTIONS = (
     "Read-only market data and economic calendar for Lighter perpetuals (LighterDeck). "
@@ -33,7 +36,7 @@ MAX_CACHE_ENTRIES = 32
 CORS_HEADERS = {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Accept, Mcp-Session-Id",
+    "Access-Control-Allow-Headers": "Content-Type, Accept, Mcp-Session-Id, Mcp-Protocol-Version",
     "Cache-Control": "no-store",
 }
 
@@ -55,7 +58,7 @@ TOOLS = [
     },
     {
         "name": "get_ticker",
-        "description": "Get live ticker stats (mark, index, bid, ask, spread bps, hourly/annualized funding, 24h volume, open interest, market precision) for one perpetual market (served from memory, <1 ms).",
+        "description": "Get live ticker stats (mark, index, bid, ask, spread bps, hourly/annualized funding, 24h volume, open interest in USD, market precision) for one perpetual market (served from memory, <1 ms).",
         "inputSchema": {
             "type": "object",
             "required": ["symbol"],
@@ -141,6 +144,19 @@ TOOLS = [
 REST_TOOLS = {"get_orderbook", "get_candles", "get_funding_history"}
 
 
+def client_ip(request: Request) -> str:
+    """The visitor's address, for rate limits. X-Real-IP is set by nginx from $remote_addr, which its realip
+    module takes from CF-Connecting-IP only for requests that really come from Cloudflare's addresses (see
+    deploy/nginx-cloudflare-realip.conf), so it can't be forged; uvicorn listens on 127.0.0.1, so nothing but
+    nginx can send it. CF-Connecting-IP alone is the fallback while a server's nginx doesn't set X-Real-IP yet:
+    forgeable by whoever reaches the origin directly. Never X-Forwarded-For: its first entry is the client's."""
+    for h in ("x-real-ip", "cf-connecting-ip"):
+        v = (request.headers.get(h) or "").strip()
+        if v:
+            return v
+    return request.client.host if request.client else "unknown"
+
+
 class _RateLimiter:
     """Bounded per-IP sliding-window rate limiter (fixed memory ceiling)."""
 
@@ -184,14 +200,6 @@ class ReadOnlyMCP:
         u = self.config.LIGHTER_URL
         return "testnet" if "testnet" in u else "robinhood" if "api.rh.lighter" in u else "mainnet"
 
-    @staticmethod
-    def _client_ip(request: Request) -> str:
-        for h in ("cf-connecting-ip", "x-forwarded-for"):
-            v = request.headers.get(h)
-            if v:
-                return v.split(",")[0].strip()
-        return request.client.host if request.client else "unknown"
-
     def _resolve_market(self, symbol):
         s = str(symbol or "").strip()
         if not s:
@@ -226,6 +234,7 @@ class ReadOnlyMCP:
             return val
         except Exception as e:
             fut.set_exception(e)
+            fut.exception()  # marks it retrieved: no "never retrieved" warning when nobody else was waiting
             raise
         finally:
             self._inflight.pop(key, None)
@@ -236,21 +245,21 @@ class ReadOnlyMCP:
         mark = st.get("mark") or m.last_price
         mid = (bid + ask) / 2 if bid > 0 and ask > 0 else mark
         spread_bps = round((ask - bid) / mid * 10000, 2) if bid > 0 and ask > 0 and mid > 0 else None
-        fr = st.get("funding_rate")
+        fr = st.get("funding")  # PriceFeed's keys: funding (% per hour), volume (24h, USD), oi (open interest, USD)
         return {
             "market_id": m.id,
             "symbol": m.symbol,
             "name": m.name,
             "asset_type": m.asset_type,
             "mark": mark,
-            "index": st.get("index"),
+            "index": st.get("index") or None,
             "bid": bid or None,
             "ask": ask or None,
             "spread_bps": spread_bps,
             "funding_rate_1h_pct": fr,
             "funding_rate_apr_pct": round(fr * 24 * 365, 2) if fr is not None else None,
-            "volume_24h_usd": round(st.get("volume_24h") or m.volume_usd or 0.0, 2),
-            "open_interest": st.get("open_interest"),
+            "volume_24h_usd": round(st.get("volume") or m.volume_usd or 0.0, 2),
+            "open_interest_usd": round(st["oi"], 2) if st.get("oi") else None,
             "max_leverage": m.max_leverage,
             "min_base": m.min_base,
             "min_quote": m.min_quote,
@@ -286,7 +295,7 @@ class ReadOnlyMCP:
             limit = max(1, min(100, int(args.get("limit") or 20)))
             rows = []
             for m in self.api.markets.values():
-                fr = self.feed.stats.get(m.id, {}).get("funding_rate")
+                fr = self.feed.stats.get(m.id, {}).get("funding")
                 if fr is None:
                     continue
                 rows.append({
@@ -364,12 +373,14 @@ class ReadOnlyMCP:
         raise ValueError(f"unknown tool: {name}")
 
     async def _handle_rpc(self, msg: dict, ip: str):
-        if not isinstance(msg, dict) or msg.get("jsonrpc") != "2.0" or "method" not in msg:
+        if not isinstance(msg, dict) or msg.get("jsonrpc") != "2.0" or not isinstance(msg.get("method"), str):
             return {"jsonrpc": "2.0", "id": msg.get("id") if isinstance(msg, dict) else None,
                     "error": {"code": -32600, "message": "Invalid Request"}}
         req_id = msg.get("id")
         method = msg["method"]
         params = msg.get("params") or {}
+        if not isinstance(params, dict):
+            return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32602, "message": "Invalid params"}}
 
         # Notifications (no id) get no JSON-RPC response body.
         if req_id is None and method.startswith("notifications/"):
@@ -377,7 +388,7 @@ class ReadOnlyMCP:
 
         if method == "initialize":
             return {"jsonrpc": "2.0", "id": req_id, "result": {
-                "protocolVersion": PROTOCOL_VERSION,
+                "protocolVersion": asked if (asked := params.get("protocolVersion")) in PROTOCOL_VERSIONS else PROTOCOL_VERSION,
                 "capabilities": {"tools": {}},
                 "serverInfo": SERVER_INFO,
                 "instructions": INSTRUCTIONS,
@@ -402,7 +413,11 @@ class ReadOnlyMCP:
                 }}
         return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32601, "message": f"Method not found: {method}"}}
 
-    async def handle_get(self):
+    async def handle_get(self, request: Request):
+        # Streamable HTTP: a GET that asks for a server-to-client SSE stream gets 405, as this server never opens
+        # one. A plain GET (a browser, someone curious) gets a short description instead.
+        if "text/event-stream" in request.headers.get("accept", ""):
+            return Response(status_code=405, headers={**CORS_HEADERS, "Allow": "POST, OPTIONS"})
         return JSONResponse({
             "name": SERVER_INFO["name"],
             "version": SERVER_INFO["version"],
@@ -414,7 +429,7 @@ class ReadOnlyMCP:
         }, headers=CORS_HEADERS)
 
     async def handle_post(self, request: Request):
-        ip = self._client_ip(request)
+        ip = client_ip(request)
         if not self._ip_limit.allow(ip):
             return JSONResponse(
                 {"jsonrpc": "2.0", "id": None, "error": {"code": -32000, "message": "Rate limit exceeded (30/min per IP)"}},

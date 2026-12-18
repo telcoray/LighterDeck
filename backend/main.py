@@ -24,7 +24,7 @@ from engine_go import GoHost
 from feed import BookWatch, PriceFeed
 from lighter_api import LighterAPI
 from logos import Logos
-from mcp_server import CORS_HEADERS as MCP_CORS, ReadOnlyMCP
+from mcp_server import CORS_HEADERS as MCP_CORS, ReadOnlyMCP, client_ip
 from risk import Blocked, RiskGuard, sltp_trigger_error
 from users import Users
 from i18n import L, set_lang
@@ -523,7 +523,7 @@ async def get_prefs(pid: str):
 @app.put("/api/prefs/{pid}")
 async def put_prefs(pid: str, request: Request):
     f = _prefs_file(pid)
-    ip = request.headers.get("cf-connecting-ip") or (request.client.host if request.client else "")
+    ip = client_ip(request)
     now = time.time()
     recent = [t for t in _prefs_writes.get(ip, []) if now - t < 60]
     if len(recent) >= 30:
@@ -1979,8 +1979,8 @@ async def logo(symbol: str):
 
 
 @app.get("/mcp")
-async def mcp_get():
-    return await mcp.handle_get()
+async def mcp_get(request: Request):
+    return await mcp.handle_get(request)
 
 
 @app.post("/mcp")

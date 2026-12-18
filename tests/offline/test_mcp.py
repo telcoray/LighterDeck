@@ -25,9 +25,13 @@ m2 = lighter_api.Market({
 })
 main.api.markets = {1: m1, 2: m2}
 main.feed.stats = {
-    1: {"mark": 90010.0, "index": 90000.0, "bid": 90005.0, "ask": 90015.0, "funding_rate": 0.0012, "volume_24h": 5e8, "open_interest": 1200.0},
-    2: {"mark": 3001.0, "index": 3000.0, "bid": 3000.5, "ask": 3001.5, "funding_rate": -0.0025, "volume_24h": 2e8, "open_interest": 5000.0},
+    1: {"mark": 90010.0, "index": 90000.0, "bid": 90005.0, "ask": 90015.0, "funding": 0.0012, "volume": 5e8, "oi": 1.2e8},
+    2: {"mark": 3001.0, "index": 3000.0, "bid": 3000.5, "ask": 3001.5, "funding": -0.0025, "volume": 2e8, "oi": 1.5e7},
 }
+# the stats must carry the keys PriceFeed really writes, or the tests prove nothing about live data
+_probe = main.feed.__class__()
+_probe._merge({"1": {"market_id": 1, "current_funding_rate": "0.001", "daily_quote_token_volume": "1", "open_interest_usd": "2"}})
+assert {"funding", "volume", "oi"} <= set(_probe.stats[1]), _probe.stats[1]
 main.feed.updated_at = time.time()
 main.feed.ws = SimpleNamespace(latency=0.0125)
 main.calendar.listing = lambda days_back=1: {"events": [{"title": "US CPI", "impact": "High", "ts": time.time() + 3600}]}
@@ -64,8 +68,17 @@ def rpc(method, params=None, req_id=1, headers=None):
 r = c.get("/mcp")
 check("GET /mcp discovery", r.status_code == 200 and r.json()["read_only"] is True and "get_ticker" in r.json()["tools"], r.text)
 
+r = c.get("/mcp", headers={"Accept": "text/event-stream"})
+check("GET asking for SSE gets 405", r.status_code == 405, r.status_code)
+
 r = rpc("initialize")
 check("initialize", r.status_code == 200 and r.json()["result"]["serverInfo"]["name"] == "lighterdeck", r.text)
+r = rpc("initialize", {"protocolVersion": "2025-06-18"})
+check("initialize echoes a supported version", r.json()["result"]["protocolVersion"] == "2025-06-18", r.text)
+r = rpc("initialize", {"protocolVersion": "1999-01-01"})
+check("initialize offers the newest for an unknown version", r.json()["result"]["protocolVersion"] == "2025-11-25", r.text)
+r = rpc("tools/list", ["not", "a", "dict"])
+check("params that aren't an object -> -32602", r.json()["error"]["code"] == -32602, r.text)
 
 r = rpc("notifications/initialized", req_id=None)
 check("notification returns 202", r.status_code == 202, r.status_code)
@@ -81,10 +94,11 @@ check("list_markets from memory", d["total"] == 1 and d["markets"][0]["symbol"] 
 r = rpc("tools/call", {"name": "get_ticker", "arguments": {"symbol": "ETH"}})
 d = json.loads(r.json()["result"]["content"][0]["text"])
 check("get_ticker from memory", d["symbol"] == "ETH" and d["mark"] == 3001.0 and d["spread_bps"] is not None, d)
+check("get_ticker funding, volume, OI", d["funding_rate_1h_pct"] == -0.0025 and d["volume_24h_usd"] == 2e8 and d["open_interest_usd"] == 1.5e7, d)
 
 r = rpc("tools/call", {"name": "get_funding_rates", "arguments": {"sort": "abs"}})
 d = json.loads(r.json()["result"]["content"][0]["text"])
-check("get_funding_rates sorted by abs", d["rates"][0]["symbol"] == "ETH", d)
+check("get_funding_rates sorted by abs", len(d["rates"]) == 2 and d["rates"][0]["symbol"] == "ETH", d)
 
 r = rpc("tools/call", {"name": "get_economic_calendar", "arguments": {"impact": "High"}})
 d = json.loads(r.json()["result"]["content"][0]["text"])
@@ -106,6 +120,20 @@ check("get_funding_history cached (1 upstream call)", calls["fund"] == 1, calls)
 
 r = rpc("tools/call", {"name": "get_ticker", "arguments": {"symbol": "NOPE"}})
 check("unknown symbol returns isError", r.json()["result"]["isError"] is True, r.text)
+
+# The rate limit keys on X-Real-IP (set by nginx), never on X-Forwarded-For (the client writes its first entry)
+from starlette.requests import Request as _Req
+def _ip(headers):
+    return main.client_ip(_Req({"type": "http", "headers": [(k.lower().encode(), v.encode()) for k, v in headers.items()], "client": ("127.0.0.1", 1)}))
+check("client_ip prefers X-Real-IP", _ip({"X-Real-IP": "5.5.5.5", "CF-Connecting-IP": "6.6.6.6", "X-Forwarded-For": "7.7.7.7"}) == "5.5.5.5")
+check("client_ip ignores X-Forwarded-For", _ip({"X-Forwarded-For": "7.7.7.7"}) == "127.0.0.1")
+hit429 = False
+for i in range(35):  # a new forged X-Forwarded-For each time must not dodge the limit
+    rr = rpc("ping", headers={"x-real-ip": "8.8.8.8", "x-forwarded-for": f"10.0.0.{i}"})
+    if rr.status_code == 429:
+        hit429 = True
+        break
+check("forged X-Forwarded-For can't dodge the limit", hit429)
 
 # Per-IP rate limit triggers 429
 hit429 = False
