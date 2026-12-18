@@ -906,6 +906,8 @@ const EN = {
   "Usata su più dispositivi — meglio una chiave per dispositivo": "Used on multiple devices — use one key per device",
   "API key #{n} usata su più dispositivi: crea una chiave per dispositivo per evitare conflitti di nonce.": "API key #{n} is used on multiple devices: create one key per device to avoid nonce conflicts.",
   "Gestisci o revoca su Lighter ↗": "Manage or revoke on Lighter ↗",
+  "Normale": "Normal",
+  "Sincronizza tra grafici": "Sync across charts",
   "Sul server di questo deck.": "On this deck's server.",
   "Serve per fare trading sul tuo conto Lighter. Resta solo in questo browser.": "Needed to trade on your Lighter account. It stays in this browser only.",
   "Gestisci": "Manage",

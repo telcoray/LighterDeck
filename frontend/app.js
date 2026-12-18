@@ -56,6 +56,50 @@ const THEMES = [ // Classic first, then alphabetical
 ];
 const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
+let crosshairCfg = Object.assign({ mode: "normal", sync: false }, load("crosshair", null) || {});
+let syncingCrosshair = false;
+const crosshairModeNum = () => (crosshairCfg.mode === "off" ? 2 : crosshairCfg.mode === "magnet" ? 3 : 0);
+function applyCrosshair() {
+  const mode = crosshairModeNum();
+  for (const p of panels) {
+    p.chart.applyOptions({ crosshair: { mode } });
+    if (mode === 2 || !crosshairCfg.sync) {
+      try { p.chart.clearCrosshairPosition(); } catch {}
+    }
+  }
+}
+function findBarAt(panel, time) {
+  if (time == null || !panel.data || !panel.data.size) return null;
+  const exact = panel.data.get(time);
+  if (exact) return exact;
+  let best = null;
+  for (const [k, v] of panel.data) {
+    if (k <= time && (!best || k > best.time)) best = v;
+  }
+  return best;
+}
+function syncCrosshair(src, time) {
+  if (syncingCrosshair || !crosshairCfg.sync || crosshairCfg.mode === "off" || panels.length < 2) return;
+  syncingCrosshair = true;
+  try {
+    for (const p of panels) {
+      if (p === src) continue;
+      if (time != null) {
+        const bar = findBarAt(p, time);
+        if (bar) {
+          const val = bar.close != null ? bar.close : bar.value;
+          try { p.chart.setCrosshairPosition(val, bar.time, p.series); } catch {}
+          p.hover = bar;
+          p.renderLegend();
+          continue;
+        }
+      }
+      try { p.chart.clearCrosshairPosition(); } catch {}
+      if (p.hover) { p.hover = null; p.renderLegend(); }
+    }
+  } finally { syncingCrosshair = false; }
+}
+
 function chartTheme() {
   return {
     // panes: the indicators' own (RSI, MACD, ATR) under the candles, split by a line in the theme's colour
@@ -404,7 +448,7 @@ class Panel {
       layout: { background: { color: "transparent" }, fontSize: 11, fontFamily: "JetBrains Mono, monospace" },
       rightPriceScale: { scaleMargins: { top: 0.12, bottom: 0.08 } },
       timeScale: { timeVisible: true, secondsVisible: false, rightOffset: rightGap(), barSpacing: 8 },
-      crosshair: { mode: 0, vertLine: { style: 2 }, horzLine: { style: 2 } },
+      crosshair: { mode: crosshairModeNum(), vertLine: { style: 2 }, horzLine: { style: 2 } },
     });
     this.chart.applyOptions(chartTheme());
     this.chart.applyOptions(LOCAL_TIME);
@@ -465,6 +509,7 @@ class Panel {
       this.hover = bar || null;
       this.renderLegend();
       this.renderEventTip(p, bar);
+      syncCrosshair(this, p && p.time != null ? p.time : null);
     });
     // a finger has no hover: a tap shows the events or fills of the nearest dot or arrow
     this.chart.subscribeClick((p) => {
@@ -1886,6 +1931,35 @@ function addIndicator(type) {
   renderIndMenu();
 }
 
+function crosshairMenuHtml() {
+  const m = crosshairCfg.mode || "normal";
+  const seg = [["off", "Off"], ["normal", t("Normale")], ["magnet", "Magnet"]]
+    .map(([v, lbl]) => `<button type="button" data-xh="${v}" class="${m === v ? "on" : ""}">${lbl}</button>`).join("");
+  return `<div class="bub-cfg xh-cfg"><div class="caps muted">Crosshair</div>`
+    + `<div class="ind-row"><span class="ind-name">${t("Modalità")}</span><span class="seg">${seg}</span></div>`
+    + `<div class="ind-row"><label class="bub-on"><input type="checkbox" data-xhsync ${crosshairCfg.sync ? "checked" : ""}><span>${t("Sincronizza tra grafici")}</span></label></div></div>`;
+}
+function crosshairMenuEvent(e) {
+  if (e.type === "click") {
+    const b = e.target.closest("[data-xh]");
+    if (!b) return false;
+    crosshairCfg.mode = b.dataset.xh;
+    store("crosshair", crosshairCfg);
+    applyCrosshair();
+    renderIndMenu();
+    return true;
+  }
+  if (e.type === "change") {
+    const s = e.target.closest("input[data-xhsync]");
+    if (!s) return false;
+    crosshairCfg.sync = s.checked;
+    store("crosshair", crosshairCfg);
+    applyCrosshair();
+    return true;
+  }
+  return false;
+}
+
 function renderIndMenu() {
   const rows = indicators.map((c, i) => {
     const ty = IND_TYPES[c.type];
@@ -1906,7 +1980,8 @@ function renderIndMenu() {
     + (rows ? `<div class="ind-rows">${rows}</div>` : `<p class="hint">${t("Nessun indicatore: aggiungine uno qui sotto.")}</p>`)
     + `<div class="caps muted ind-add-h">${t("Aggiungi")}</div><div class="ind-add">${add}</div>`
     + (full ? `<p class="hint">${t("Al massimo {n} indicatori", { n: IND_MAX })}</p>` : "")
-    + bubbleMenuHtml(); // bubbles.js
+    + bubbleMenuHtml() // bubbles.js
+    + crosshairMenuHtml();
 }
 
 function wireIndMenu() {
@@ -1921,7 +1996,7 @@ function wireIndMenu() {
   const menu = $("#indMenu");
   menu.onclick = (e) => {
     e.stopPropagation();
-    if (bubbleMenuEvent(e)) return;
+    if (bubbleMenuEvent(e) || crosshairMenuEvent(e)) return;
     const add = e.target.closest("[data-add]"), del = e.target.closest("[data-del]");
     const off = add && !IND_TYPES[add.dataset.add].params.length && indicators.findIndex((c) => c.type === add.dataset.add);
     if (add && off >= 0 && off !== false) { indicators.splice(off, 1); saveIndicators(); renderIndMenu(); } // a second VWAP or Funding would be the same
@@ -1930,7 +2005,7 @@ function wireIndMenu() {
   };
   menu.addEventListener("input", (e) => { if (e.target.matches("[data-bc]")) bubbleMenuEvent(e); }); // a colour as it is picked
   menu.addEventListener("change", (e) => {
-    if (bubbleMenuEvent(e)) return;
+    if (bubbleMenuEvent(e) || crosshairMenuEvent(e)) return;
     const box = e.target.closest("input[data-adv]");
     if (!box) return;
     const p = panels[+box.dataset.adv];
