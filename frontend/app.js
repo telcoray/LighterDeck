@@ -4692,7 +4692,7 @@ const fpctUsed = (v) => `${v.toFixed(v > 0 && v < 10 ? 1 : 0)}%`;
 const froom = (v) => (v == null ? "—" : v >= 1 ? "> 100%" : `${(v * 100).toFixed(v < 0.1 ? 1 : 0)}%`); // past 100% nothing more to say
 
 function renderMargin() {
-  const gauge = $("#accGauge"), pill = $("#accountPill");
+  const gauge = $("#accGauge"), pill = $("#modeBtn"); // the margin level colours the top bar's dot
   const show = (id, on) => { $(id).classList.toggle("hidden", !on); $(id + "Dt").classList.toggle("hidden", !on); };
   gauge.classList.toggle("hidden", !account);
   $("#accFunds").classList.toggle("hidden", !account || Paper.on);
@@ -4809,6 +4809,7 @@ function renderAccount() {
   }
   const pill = $("#accountPill");
   pill.classList.toggle("muted", !info.trading);
+  renderModeMenu();
   if (info.trading && !$("#keyModal").classList.contains("hidden")) renderKeyEquity();
   if (Paper.on && !$("#paperModal").classList.contains("hidden")) renderPaperModal();
   renderPositions();
@@ -6568,7 +6569,7 @@ function wireLevWheel() {
 }
 
 async function toggleArmed() {
-  if (autoBlocked()) return openAutoPitch($("#armedBtn"), "auto"); // a browser key with no automations yet: what they bring
+  if (autoBlocked()) { closeModeMenu(); return openAutoPitch($("#modeBtn"), "auto"); } // a browser key with no automations yet: what they bring
   const next = !info.armed;
   if (next && !askConfirm("armed", t("Conferma Auto ON"))) return;
   try { const r = await api(`/armed?armed=${next}`, { method: "POST" }); renderArmed(r.armed); } catch (e) { toast(e.message, true); }
@@ -6578,7 +6579,7 @@ function renderArmed(armed) {
   info.armed = armed;
   const b = $("#armedBtn");
   b.classList.toggle("on", armed);
-  $("span", b).textContent = armed ? "Auto ON" : "Auto OFF";
+  $("span", b).textContent = armed ? t("Spegni") : t("Accendi"); // in the panel, beside "Auto on / off": the action
   $("span", b).dataset.ck = "armed";
   markConfirm();
   $("#autoState").textContent = armed ? t("Le automazioni sono attive: il server può inviare ordini.") : t("Interruttore generale spento: nessuna regola invia ordini.");
@@ -6586,6 +6587,77 @@ function renderArmed(armed) {
   if (account) renderPositions();
   if ($("#tkTrailBox").children.length) trailHint($("#tkTrailBox"));
   if (curView === "auto") renderAutoPage();
+  renderModeMenu();
+}
+
+// ---------- one button for the mode, the keys and Auto ----------
+// The top bar says how you are trading (Paper, Live, Live with Auto on); a click opens the panel with the
+// Paper / Live switch, the browser key, the server key and the Auto switch first, the emergency brake.
+const autoAvail = () => !document.body.classList.contains("no-auto") && (!info.public || browserKey()) && !autoBlocked();
+function renderModeMenu() {
+  const btn = $("#modeBtn");
+  if (!btn) return;
+  const pub = !!info.public, k = pub ? (Live.on && Live.info()) : info.trading && !Paper.on ? info : null;
+  const live = !Paper.on && (pub ? Live.on : info.trading), auto = autoAvail() && !Paper.on;
+  btn.classList.toggle("is-paper", Paper.on);
+  btn.classList.toggle("is-live", live);
+  btn.classList.toggle("is-auto", auto && !!info.armed);
+  $(".dot", btn).className = "dot" + (Paper.on ? " paper" : live ? "" : " off");
+  $("#modeText").innerHTML = Paper.on ? t("Paper") : !live ? t("Non collegato")
+    : "Live" + (auto ? ` <span class="mb-auto">· ${info.armed ? "Auto ON" : "Auto OFF"}</span>` : "");
+  btn.title = Paper.on ? t("Paper trading: prezzi veri, soldi finti") : live ? t("Modalità, chiavi e Auto") : t("Collega un'API key");
+  // Auto, first: the switch itself is the old top-bar button, with its confirm
+  $("#mmAuto").classList.toggle("hidden", !autoAvail());
+  $("#mmAutoState").textContent = info.armed ? t("acceso") : t("spento");
+  $("#mmAutoState").className = "mm-state " + (info.armed ? "up" : "muted");
+  $("#mmAutoSub").textContent = info.armed ? t("Le regole possono inviare ordini, anche a pagina chiusa.") : t("Nessuna regola invia ordini. Gli stop già su Lighter restano.");
+  // the mode
+  $("#mmModeSub").textContent = paperOnly() ? t("Il trading reale arriva presto")
+    : Paper.on ? t("Prezzi veri, soldi finti · {eq}", { eq: fusd(Paper.summary().equity, 0) })
+    : live ? t("Ordini veri su Lighter") : t("Paper per provare, Live con una chiave del tuo conto.");
+  $("#mmModeBtns").innerHTML = Paper.on ? `<button type="button" class="ghost" data-mm="paper">${t("Ricomincia o cambia saldo")}</button>` : "";
+  // the key that trades: in this browser on the public site, on the server on your own deck
+  const keyShow = pub ? !!info.browser_trading : true;
+  $("#mmKey").classList.toggle("hidden", !keyShow);
+  $("#mmKeyLab").textContent = pub ? t("Chiave del browser") : t("Chiave API");
+  const kk = pub ? (Live.on && Live.info()) : info.account_index != null ? info : null;
+  $("#mmKeyText").textContent = kk ? t("Account #{n}", { n: kk.account_index }) : t("Nessuna chiave collegata");
+  $("#mmKeySub").textContent = kk ? (kk.api_key_index != null ? `API key #${kk.api_key_index} · ` : "") + (pub ? t("Firma gli ordini in questo browser.") : t("Sul server di questo deck."))
+    : pub ? t("Serve per fare trading sul tuo conto Lighter. Resta solo in questo browser.") : "";
+  $("#mmKeyBtns").innerHTML = kk ? `<button type="button" class="ghost" data-mm="key">${t("Gestisci")}</button>`
+    : `<button type="button" class="primary" data-mm="key">${t("Collega una chiave")}</button>`;
+  // the second key, for the automations on the server (public site, with a browser key)
+  const srv = pub && !!info.browser_automations && Live.on, a = srv ? Live.auto() : {};
+  $("#mmSrv").classList.toggle("hidden", !srv);
+  if (srv) {
+    $("#mmSrvText").textContent = a.on ? `API key #${a.api_key_index} · ${t("cifrata sul server")}` : t("Non attive");
+    $("#mmSrvSub").textContent = a.on ? "" : t("Una seconda chiave, cifrata sul server: trailing, uscite a più livelli, Chase e Iceberg girano anche a pagina chiusa.");
+    $("#mmSrvBtns").innerHTML = a.on ? `<button type="button" class="ghost" data-mm="srv">${t("Gestisci")}</button>`
+      : `<button type="button" class="primary" data-mm="srv">${t("Attiva le automazioni")}</button>`;
+  }
+  markConfirm();
+}
+function closeModeMenu() { $("#modeMenu").classList.add("hidden"); $("#modeBtn").setAttribute("aria-expanded", "false"); }
+function openModeMenu() {
+  for (const id of ["#themeMenu", "#langMenu", "#notifMenu", "#netMenu"]) $(id)?.classList.add("hidden");
+  renderModeMenu();
+  $("#modeMenu").classList.remove("hidden");
+  $("#modeBtn").setAttribute("aria-expanded", "true");
+  fitInView($("#modeMenu"));
+}
+function wireModeMenu() {
+  $("#modeBtn").onclick = (e) => { e.stopPropagation(); $("#modeMenu").classList.contains("hidden") ? openModeMenu() : closeModeMenu(); };
+  $("#modeMenu").addEventListener("click", (e) => {
+    e.stopPropagation(); // stays open for the Auto switch and its confirm; the rest opens something else
+    const b = e.target.closest("[data-mm], [data-acct]");
+    if (!b) return;
+    closeModeMenu();
+    if (b.dataset.mm === "paper") openPaperModal();
+    if (b.dataset.mm === "key") openKeyDialog();
+    if (b.dataset.mm === "srv") { openKeyDialog(); $("#keyAuto").scrollIntoView({ block: "nearest" }); }
+  });
+  document.addEventListener("click", (e) => { if (!e.target.closest("#modeMenu")) closeModeMenu(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#modeMenu").classList.contains("hidden")) { closeModeMenu(); $("#modeBtn").focus(); } });
 }
 
 // ================= activity log =================
@@ -6844,7 +6916,7 @@ function renderAutoPage() {
   } else {
     title = info.armed ? `<span class="on">${t("Attive sul server, Auto acceso")}</span>` : t("Attive sul server, Auto spento");
     text = t("La tua chiave per le automazioni (API key #{n}) è sul server, cifrata. Con Auto spento nessuna regola invia ordini.", { n: a.api_key_index });
-    btns = autoBtn() + `<button class="ghost" type="button" data-ax="key">${t("Gestisci la chiave")}</button>`;
+    btns = autoBtn() + `<button class="ghost" type="button" data-ax="panel">${t("Gestisci la chiave")}</button>`;
   }
   $("#axCta").innerHTML = `<div class="ax-cta-text"><b>${title}</b><p>${text}</p></div>${btns ? `<div class="ax-cta-btns">${btns}</div>` : ""}`;
   // one head for everyone (where they run, the trips to Lighter); whoever could bring the automations to the
@@ -6982,6 +7054,7 @@ function wireAutoPage() {
   });
   $("#axCta").addEventListener("click", (e) => {
     if (e.target.closest('[data-ax="key"]')) openKeyDialog();
+    if (e.target.closest('[data-ax="panel"]')) { e.stopPropagation(); openModeMenu(); } // the top bar's panel: mode, keys and Auto
     if (e.target.closest('[data-ax="armed"]')) toggleArmed();
   });
   $("#myAuto").addEventListener("click", onMyAuto);
@@ -7548,6 +7621,7 @@ function wire() {
 
   // automations
   $("#armedBtn").onclick = toggleArmed;
+  wireModeMenu();
   $("#modeSelect").onchange = (e) => {
     const br = e.target.value === "breakout";
     $$(".m-breakout").forEach((x) => x.classList.toggle("hidden", !br));
@@ -7743,7 +7817,7 @@ function openAutoPitch(anchor, kind) {
       if (e.target.closest("[data-pitch-key]")) { pop.classList.add("hidden"); openKeyDialog(); }
       if (e.target.closest("[data-pitch-page]")) { pop.classList.add("hidden"); switchView("auto"); }
     });
-    document.addEventListener("mousedown", (e) => { if (!e.target.closest("#autoPitch, #armedBtn, [data-trail], [data-evtrade], [data-pstopna]")) pop.classList.add("hidden"); });
+    document.addEventListener("mousedown", (e) => { if (!e.target.closest("#autoPitch, #armedBtn, #modeBtn, [data-trail], [data-evtrade], [data-pstopna]")) pop.classList.add("hidden"); });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") pop.classList.add("hidden"); });
   }
   const pair = kind === "pairstop";
@@ -8313,8 +8387,8 @@ const TOUR_STEPS = () => [
   { sel: "#view-trade .toolbar", title: "Timeframe e layout", text: "Timeframe, uno, due o quattro grafici, gli elementi da mostrare sul grafico, order book e trades." },
   { sel: "#charts", title: "Grafici", text: "Clicca un grafico per renderlo attivo: ticket e statistiche seguono quello. Clic destro su un prezzo per un limit o un alert; le linee di ordini, SL e TP si trascinano col mouse." },
   { sel: "#view-trade .ticket", title: "Ticket", text: "Market, limit e ordini avanzati: condizionale, TWAP, scale, chase, iceberg ed event trade. Leva, stop-loss, più take-profit e trailing stop si impostano prima di inviare." },
-  { sel: "#accountPill", title: liveFirst() ? "Paper o Live" : "Paper trading", text: liveFirst()
-    ? "Paper usa soldi virtuali. Live collega la tua API key di Lighter: resta in questo browser e gli ordini si firmano qui."
+  { sel: "#modeBtn", title: liveFirst() ? "Paper o Live" : "Paper trading", text: liveFirst()
+    ? "Qui scegli Paper o Live, colleghi la tua API key di Lighter e accendi o spegni Auto. Paper usa soldi virtuali; la chiave resta in questo browser."
     : "Qui vedi il conto paper: saldo, PnL e la possibilità di ripartire da zero." },
   { sel: "#bottom", title: "Posizioni e ordini", text: "Posizioni aperte, ordini, storico di trade e funding, esecuzioni e alert di prezzo." },
   { sel: "#view-trade .card.cal", title: "Calendario", text: "Aperture dei mercati ed eventi macro del mercato che guardi: sul grafico compaiono come segni, per non farti sorprendere." },

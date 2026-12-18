@@ -157,9 +157,8 @@ input[type=checkbox]:disabled { opacity: .45; cursor: default; }
 .pubbar .xbtn:hover { color: var(--text); }
 /* public site: no deck of its own; a browser key brings the tables back and the Auto switch, which says what the
    automations bring until they are on. Not while the page loads: it showed for a moment, then went */
-html.booting #armedBtn, body.no-auto #armedBtn, body.public:not(.browser-key) #armedBtn, body.public [data-view="activity"],
+body.no-auto #mmAuto, body.public:not(.browser-key) #mmAuto, body.public [data-view="activity"],
 body.public:not(.paper):not(.browser-key) #bottomSplit, body.public:not(.paper):not(.browser-key) #bottom { display: none !important; }
-body.public:not(.paper):not(.browser-key):not(.live-first) #accountPill { cursor: default; }
 body.paper [data-view="activity"] { display: none !important; }
 .dot.paper { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
 .paper-reset { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 12px; font-size: 12px; color: var(--muted); }
@@ -226,6 +225,34 @@ body.paper [data-view="activity"] { display: none !important; }
 .kill { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border: 1px solid var(--line-2); border-radius: 13px; font-size: 11px; color: var(--text-2); }
 .kill:hover { border-color: var(--line-3); color: var(--text); }
 .kill.on { border-color: color-mix(in srgb, var(--green) 45%, transparent); color: var(--green); background: var(--green-soft); }
+.mode-btn { display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 9px 0 10px; border: 1px solid var(--line-2); border-radius: 13px; font-size: 11px; font-weight: 500; color: var(--text); white-space: nowrap; background: transparent; }
+.mode-btn .dot { width: 6px; height: 6px; box-shadow: none; }
+.mode-btn .caret { opacity: .6; }
+.mode-btn:hover, .mode-pick:has(#modeMenu:not(.hidden)) .mode-btn { border-color: var(--line-3); background: var(--raised); }
+.mode-btn.is-paper { border-color: color-mix(in srgb, var(--amber) 45%, transparent); }
+.mode-btn.is-live { border-color: color-mix(in srgb, var(--green) 35%, transparent); }
+.mode-btn.is-auto { background: var(--green-soft); }
+.mode-btn .mb-auto { color: var(--muted); font-weight: 400; }
+.mode-btn.is-auto .mb-auto { color: var(--green); font-weight: 500; }
+.mode-menu { width: 330px; padding: 0; }
+.mm-sec { padding: 11px 14px; border-top: 1px solid var(--line); }
+.mm-sec:first-child, .mm-sec.hidden + .mm-sec { border-top: 0; }
+.mm-lab { margin: 0 0 7px; font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.mm-row { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text); }
+.mm-row b { font-weight: 600; }
+.mm-state.up { color: var(--green); }
+.mm-sub { margin: 5px 0 0; font-size: 11.5px; line-height: 1.45; color: var(--muted); }
+.mm-sub:empty { display: none; }
+.mm-btns { display: flex; gap: 6px; margin-top: 9px; }
+.mm-btns:empty { display: none; }
+.mm-btns button { flex: none; width: auto; height: 28px; margin: 0; padding: 0 11px; font-size: 11.5px; }
+.mm-btns .ghost { background: var(--raised); border: 1px solid var(--line-3); color: var(--text); }
+.mm-btns .ghost:hover { border-color: var(--muted); }
+.mm-auto { background: color-mix(in srgb, var(--text) 3%, transparent); border-radius: 10px 10px 0 0; }
+.mm-auto #armedBtn svg { display: none; }
+.mm-auto #armedBtn { margin-left: auto; height: 26px; padding: 0 11px; color: var(--text); border-color: var(--line-3); background: var(--raised); }
+.mm-auto #armedBtn:not(.on) { color: var(--green); border-color: color-mix(in srgb, var(--green) 45%, transparent); background: var(--green-soft); }
+.mode-menu .acct-split { display: grid; width: 100%; height: 28px; --acc-h: 26px; }
 .net { height: 26px; display: inline-flex; align-items: center; gap: 8px; padding: 0 9px; border-radius: 6px; font-size: 12px; color: var(--text); border: 1px solid transparent; background: transparent; }
 button.net { cursor: default; font-family: inherit; }
 .net-pick.switch button.net { cursor: pointer; }
@@ -1196,8 +1223,6 @@ button.pill:hover { border-color: var(--line-3); color: var(--text); }
   .views { display: flex; order: 10; width: calc(100% + 24px); margin: 0 -12px; padding: 4px 8px; border-top: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
   .views button { flex: none; }
   .kill, .theme-btn, .lang-btn { white-space: nowrap; flex: none; }
-  #accountPill:not(.muted) { display: none; }
-  #accountPill.muted { display: inline-grid; }
 
   /* favourites strip and market stats scroll sideways */
 
@@ -1410,8 +1435,8 @@ button.mg-key:hover { color: var(--text); }
 .mg-key b { font-family: var(--mono); font-weight: 500; color: var(--text-2); }
 dd.warn { color: var(--amber); }
 .acc-funds { display: block; margin-top: 10px; font-size: 11px; }
-#accountPill[data-margin="warn"] .dot { background: var(--amber); }
-#accountPill[data-margin="danger"] .dot { background: var(--red); }
+#modeBtn[data-margin="warn"] .dot { background: var(--amber); }
+#modeBtn[data-margin="danger"] .dot { background: var(--red); }
 
 /* ticket: basket, one row per market instead of the single order's fields */
 .bk-sum { display: none; }
@@ -1481,8 +1506,6 @@ dd.warn { color: var(--amber); }
 /* ================= live site: the visitor's Lighter account first, paper a choice ================= */
 .tk-switch { display: block; width: 100%; margin-top: 6px; padding: 4px 0; background: none; border: 0; color: var(--muted); font-family: var(--ui); font-size: 11.5px; text-align: center; cursor: pointer; }
 .tk-switch:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
-body.live-first.paper #accountPill { border-color: color-mix(in srgb, var(--amber) 45%, transparent); }
-body.live-first:not(.paper):not(.browser-key) #accountPill { color: var(--green); border-color: color-mix(in srgb, var(--green) 40%, transparent); }
 /* the accounts a wallet owns: the one in the form stands out */
 .key-accounts .chip.active { color: var(--text); border-color: var(--green); background: color-mix(in srgb, var(--green) 10%, transparent); }
 /* funding history: the total per market beside the count */
