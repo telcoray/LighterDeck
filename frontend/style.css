@@ -2282,7 +2282,7 @@ html.booting #view-auto :is(#axCta, #axHeroBtns, #axMine, .ax-runs-note) { visib
 /* the key dialog's automations: Auto on / off and deleting the server key, side by side */
 .key-auto-btns { display: flex; gap: 8px; }
 .key-auto-btns.hidden { display: none; }
-.key-auto-btns button { flex: 1 1 0; min-width: 0; padding: 0 12px; }
+.key-auto-btns button { flex: 1 1 0; min-width: 0; padding: 0 12px; border-radius: var(--r); }
 button.b-arm, button.b-brake, button.b-destroy, button.b-manage { display: inline-flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; }
 button.b-arm { color: var(--green); border: 1px solid color-mix(in srgb, var(--green) 50%, transparent); background: var(--green-soft); font-weight: 600; }
 button.b-arm:hover { border-color: var(--green); background: color-mix(in srgb, var(--green) 20%, transparent); color: var(--green); }
