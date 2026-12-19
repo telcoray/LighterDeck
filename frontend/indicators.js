@@ -14,6 +14,8 @@ const IND_TYPES = {
   atr: { name: "ATR", params: [["len", 14, 1, 200]] },
   // not from the candles: the market's hourly funding and what you paid or received on it (Panel.fundingCalc)
   funding: { name: "Funding", params: [], levels: [0] },
+  // client-side Binance Futures reference price overlay (for basis / arbitrage)
+  binance: { name: "Binance", params: [], overlay: true },
 };
 const IND_MAX = 8;
 // on a spread chart only, in Advanced, not from the menu: how far the ratio is from its mean, in standard deviations

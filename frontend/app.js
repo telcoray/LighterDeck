@@ -1085,6 +1085,7 @@ class Panel {
     this.inds = [];
     const panes = this.chart.panes(); // a pane left with nothing in it goes
     for (let i = panes.length - 1; i > 0; i--) if (!panes[i].getSeries().length) this.chart.removePane(i);
+    syncBinanceFeed();
   }
 
   // the user's indicators, after a spread's own z-score pane
@@ -1101,7 +1102,7 @@ class Panel {
     let pane = 0;
     for (const c of list) {
       const ty = indType(c.type);
-      if (!ty || (c.type === "funding" && !this.market)) continue; // a spread has no funding of its own
+      if (!ty || ((c.type === "funding" || c.type === "binance") && !this.market)) continue; // spreads have no funding/binance of their own
       const at = ty.overlay ? 0 : ++pane, color = indColor(c), d = c.type === "rsi" ? 1 : c.type === "zs" ? 2 : dec;
       const line = (o = {}) => this.chart.addSeries(LightweightCharts.LineSeries, { color, lineWidth: 1, priceLineVisible: false,
         lastValueVisible: !ty.overlay, crosshairMarkerVisible: false, priceFormat: fmt(d),
@@ -1123,6 +1124,7 @@ class Panel {
         continue;
       }
       if (c.type === "bb") x.series.push(line({ lineStyle: 2 }), line(), line());
+      else if (c.type === "binance") x.series.push(line({ lineWidth: 1.5, lastValueVisible: true }));
       else if (c.type === "macd") {
         x.hist = this.chart.addSeries(LightweightCharts.HistogramSeries, { priceLineVisible: false, lastValueVisible: false, priceFormat: fmt(d) }, at);
         x.series.push(line(), line({ color: cssVar("--amber") }), x.hist);
@@ -1134,6 +1136,51 @@ class Panel {
     if (panes.length > 1) { panes[0].setStretchFactor(panes.length > 2 ? 2.5 : 3); for (let i = 1; i < panes.length; i++) panes[i].setStretchFactor(1); }
     this.fillIndicators();
     this.loadFunding();
+    this.loadBinance();
+  }
+
+  // client-side Binance Futures reference overlay: historical klines + live WS stream (zero VPS load)
+  async loadBinance(force = false) {
+    const m = this.market, x = (this.inds || []).find((y) => y.c.type === "binance");
+    if (!m || !x || !this.data.size) { syncBinanceFeed(); return; }
+    const tf = this.cfg.tf, iv = BINANCE_TF[tf];
+    if (!iv) { this.bn = { id: m.id, tf, na: true }; this.renderIndLegend(); syncBinanceFeed(); return; }
+    const cur = this.bn;
+    if (!force && cur && cur.id === m.id && cur.tf === tf && Date.now() - (cur.at || 0) < 60000) {
+      this.applyBinance();
+      syncBinanceFeed();
+      return;
+    }
+    const spec = await binanceResolve(m.symbol);
+    if (this.market !== m || this.cfg.tf !== tf) return;
+    if (!spec) { this.bn = { id: m.id, tf, na: true, at: Date.now() }; this.renderIndLegend(); syncBinanceFeed(); return; }
+    const limit = Math.min(1000, Math.max(200, this.data.size + 5));
+    const rows = await fetch(`https://fapi.binance.com/fapi/v1/klines?symbol=${spec.pair}&interval=${iv}&limit=${limit}`)
+      .then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    if (!Array.isArray(rows) || this.market !== m || this.cfg.tf !== tf) return;
+    const map = new Map();
+    for (const r of rows) {
+      const tSec = Math.floor(+r[0] / 1000), v = +r[4] / spec.div;
+      if (isFinite(v) && v > 0) map.set(tSec, v);
+    }
+    this.bn = { id: m.id, tf, pair: spec.pair, div: spec.div, iv, map, at: Date.now() };
+    this.applyBinance();
+    syncBinanceFeed();
+  }
+
+  applyBinance() {
+    const x = (this.inds || []).find((y) => y.c.type === "binance");
+    const bn = this.bn;
+    if (!x || !bn || bn.na || !bn.map || bn.id !== (this.market && this.market.id) || bn.tf !== this.cfg.tf) return;
+    const pts = [], at = new Map();
+    for (const time of this.data.keys()) {
+      const v = bn.map.get(time);
+      if (v !== undefined) { pts.push({ time, value: v }); at.set(time, v); }
+    }
+    x.series[0].setData(pts);
+    x.at = [at];
+    x.lastTime = pts.length ? pts[pts.length - 1].time : 0;
+    this.renderIndLegend();
   }
 
   // the market's hourly funding and the account's payments, for a Funding pane: read again every 5 minutes
@@ -1200,6 +1247,7 @@ class Panel {
         x.unread = r.unread;
         continue;
       }
+      if (x.c.type === "binance") { this.applyBinance(); continue; }
       x.r = indCalc(x.c, bars);
       x.r.lines.forEach((pts, k) => x.series[k].setData(pts));
       if (x.hist) x.hist.setData(x.r.hist.map((p) => this.histPoint(p)));
@@ -1215,7 +1263,8 @@ class Panel {
     if (!this.inds || !this.inds.length || !this.last) return;
     const bars = [...this.data.values()], time = this.last.time;
     for (const x of this.inds) {
-      if (x.c.type === "funding") continue; // hourly: loadFunding brings it
+      if (x.c.type === "funding" || x.c.type === "binance") continue; // external feeds update themselves
+      if (x.c.type === "binance") { this.applyBinance(); continue; }
       x.r = indCalc(x.c, bars);
       x.r.lines.forEach((pts, k) => {
         const p = pts[pts.length - 1];
@@ -1239,6 +1288,15 @@ class Panel {
     const v = (x, k) => { const n = x.at && x.at[k] ? x.at[k].get(b.time) : undefined; return n === undefined ? "—" : x.c.type === "rsi" ? n.toFixed(1) : x.c.type === "zs" ? n.toFixed(2) : fp(n, m); };
     const html = stats + (this.inds || []).map((x) => {
       if (x.c.type === "funding") return "";
+      if (x.c.type === "binance") {
+        if (this.bn && this.bn.na) return `<span><i style="background:${indColor(x.c)}"></i>Binance <em>n/a</em></span>`;
+        const bv = x.at && x.at[0] ? x.at[0].get(b.time) : undefined;
+        if (bv === undefined) return `<span><i style="background:${indColor(x.c)}"></i>Binance <em>—</em></span>`;
+        const pct = b.close > 0 ? ((b.close - bv) / bv) * 100 : 0, bps = pct * 100;
+        const sign = pct >= 0 ? "+" : "−";
+        const sp = `${sign}${Math.abs(pct).toFixed(2)}% · ${sign}${Math.abs(bps).toFixed(1)} bps`;
+        return `<span><i style="background:${indColor(x.c)}"></i>Binance <em>${fp(bv, m)}</em> <em class="${pct >= 0 ? "up" : "down"}">(${sp})</em></span>`;
+      }
       const ks = x.c.type === "bb" ? [1, 0, 2] : x.c.type === "macd" ? [0, 1] : [0];
       return `<span><i style="background:${indColor(x.c)}"></i>${esc(indLabel(x.c))} <em>${ks.map((k) => v(x, k)).join(" ")}</em></span>`;
     }).join("");
@@ -1935,7 +1993,10 @@ function toggleChartEl(k) {
 // Simple: candles, your orders and positions, nothing else. Advanced: indicators and the drawing tools too.
 // Switching back to Simple keeps both: they come back with Advanced.
 let indicators = (load("indicators", []) || []).filter((c) => c && IND_TYPES[c.type]);
-let chartMode = load("chartMode", indicators.length ? "advanced" : "simple") === "advanced" ? "advanced" : "simple";
+if ((qs.get("cmp") || "").toLowerCase() === "binance" && !indicators.some((c) => c.type === "binance")) {
+  indicators.push({ id: "cmp-binance", type: "binance", color: 0 });
+}
+let chartMode = (load("chartMode", indicators.length ? "advanced" : "simple") === "advanced" || (qs.get("cmp") || "").toLowerCase() === "binance") ? "advanced" : "simple";
 // a phone keeps its charts Simple, without the switch (CSS)
 const phoneUI = () => matchMedia("(hover: none), (max-width: 768px)").matches;
 function chartsAdvanced() { return chartMode === "advanced" && !phoneUI(); }
@@ -1958,7 +2019,79 @@ function renderChartMode() {
 
 // ---------- Indicators menu: the same indicators on every chart ----------
 const IND_COLORS = () => [cssVar("--amber"), cssVar("--blue"), "#b48cff", "#3cc8e0", "#ff7eb6", "#e0c341", "#8fd16a", "#ff9a57"];
-const indColor = (c) => { if (c.hex) return c.hex; const p = IND_COLORS(); return p[(c.color || 0) % p.length]; };
+const indColor = (c) => { if (c.hex) return c.hex; if (c.type === "binance") return "#f0b90b"; const p = IND_COLORS(); return p[(c.color || 0) % p.length]; };
+
+// ---------- client-side Binance Futures overlay (klines + live combined WS, zero VPS load) ----------
+const BINANCE_TF = { "1m": "1m", "3m": "3m", "5m": "5m", "15m": "15m", "30m": "30m", "1h": "1h", "2h": "2h", "4h": "4h", "6h": "6h", "8h": "8h", "12h": "12h", "1d": "1d", "1w": "1w" };
+let bnSymsPromise = null;
+function binanceSymbols() {
+  if (!bnSymsPromise) {
+    bnSymsPromise = fetch("https://fapi.binance.com/fapi/v1/exchangeInfo")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => new Set((d && d.symbols || []).filter((s) => s.status === "TRADING" && s.quoteAsset === "USDT").map((s) => s.symbol)))
+      .catch(() => new Set());
+  }
+  return bnSymsPromise;
+}
+async function binanceResolve(sym) {
+  const s = String(sym || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (!s) return null;
+  const set = await binanceSymbols();
+  if (!set.size) return null;
+  if (set.has(s + "USDT")) return { pair: s + "USDT", div: 1 };
+  if (set.has("1000" + s + "USDT")) return { pair: "1000" + s + "USDT", div: 1000 };
+  if (s.startsWith("1000") && set.has(s.slice(4) + "USDT")) return { pair: s.slice(4) + "USDT", div: 0.001 };
+  if (set.has("1000000" + s + "USDT")) return { pair: "1000000" + s + "USDT", div: 1000000 };
+  return null;
+}
+const bnFeed = { ws: null, key: "", timer: null };
+function syncBinanceFeed() {
+  const streams = new Set();
+  for (const p of panels) {
+    if (!p.bn || p.bn.na || !p.bn.pair || !p.bn.iv) continue;
+    if (!(p.inds || []).some((x) => x.c.type === "binance")) continue;
+    streams.add(`${p.bn.pair.toLowerCase()}@kline_${p.bn.iv}`);
+  }
+  const key = [...streams].sort().join("/");
+  if (!key) {
+    clearTimeout(bnFeed.timer);
+    if (bnFeed.ws) { const ws = bnFeed.ws; bnFeed.ws = null; ws.onclose = ws.onmessage = null; try { ws.close(); } catch {} }
+    bnFeed.key = "";
+    return;
+  }
+  if (key === bnFeed.key && bnFeed.ws && bnFeed.ws.readyState <= 1) return;
+  if (bnFeed.ws) { const ws = bnFeed.ws; bnFeed.ws = null; ws.onclose = ws.onmessage = null; try { ws.close(); } catch {} }
+  bnFeed.key = key;
+  const ws = new WebSocket(`wss://fstream.binance.com/stream?streams=${key}`);
+  bnFeed.ws = ws;
+  ws.onmessage = (ev) => {
+    let msg;
+    try { msg = JSON.parse(ev.data); } catch { return; }
+    const k = msg && msg.data && msg.data.k;
+    if (!k) return;
+    const pair = String(msg.data.s || "").toUpperCase(), iv = k.i, tSec = Math.floor(+k.t / 1000), raw = +k.c;
+    if (!isFinite(raw) || raw <= 0) return;
+    for (const p of panels) {
+      if (!p.bn || p.bn.na || p.bn.pair !== pair || p.bn.iv !== iv) continue;
+      const x = (p.inds || []).find((y) => y.c.type === "binance");
+      if (!x) continue;
+      const val = raw / p.bn.div;
+      p.bn.map.set(tSec, val);
+      if (p.data && p.data.has(tSec) && tSec >= (x.lastTime || 0)) {
+        try { x.series[0].update({ time: tSec, value: val }); } catch {}
+        if (x.at && x.at[0]) x.at[0].set(tSec, val);
+        x.lastTime = tSec;
+        p.renderIndLegend();
+      }
+    }
+  };
+  ws.onclose = () => {
+    if (bnFeed.ws !== ws) return;
+    bnFeed.ws = null;
+    bnFeed.key = "";
+    bnFeed.timer = setTimeout(syncBinanceFeed, 3000);
+  };
+}
 const IND_PARAM_NAMES = { len: "Periodo", k: "Deviazioni standard", fast: "Media veloce", slow: "Media lenta", signal: "Segnale" };
 
 function saveIndicators() {
