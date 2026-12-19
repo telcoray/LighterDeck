@@ -7252,7 +7252,7 @@ function wireAutoPage() {
 let changelog = null;
 function loadChangelog() {
   if (changelog) { renderChangelog(); return; }
-  fetch("changelog.json?v=6").then((r) => r.json()).then((d) => { changelog = d; renderChangelog(); }).catch(() => {});
+  fetch("changelog.json?v=7").then((r) => r.json()).then((d) => { changelog = d; renderChangelog(); }).catch(() => {});
 }
 // **bold**, *highlight*, `code`
 const logMd = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\*(.+?)\*/g, "<i>$1</i>").replace(/`(.+?)`/g, "<code>$1</code>");
@@ -7271,7 +7271,9 @@ function renderChangelog() {
   if (!d) return;
   const rels = d.releases, shipped = rels.filter((r) => r.v), latest = shipped[0], next = rels.find((r) => !r.v);
   const count = (items) => items.reduce((n, it) => n + 1 + (typeof it === "object" && it.sub ? count(it.sub) : 0), 0);
-  const nextCount = next ? next.groups.reduce((n, g) => n + count(g.items), 0) : 0;
+  const nextCount = typeof info.commits_since_release === "number"
+    ? info.commits_since_release
+    : (next ? next.groups.reduce((n, g) => n + count(g.items), 0) : 0);
   $("#logLang").classList.toggle("hidden", LANG === "en");
   $("#logStats").innerHTML = [
     [t("Ultima versione"), "v" + latest.v, logDate(latest.date)],

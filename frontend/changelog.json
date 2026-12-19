@@ -6,6 +6,44 @@
  },
  "releases": [
   {
+   "v": null,
+   "from": "2026-12-14",
+   "date": "2026-12-19",
+   "intro": "Multi-device API key management with cross-key preferences sync, smarter charts with crosshair sync, free vertical panning and clustered liquidations, a unified top-bar mode menu, and a read-only MCP server.",
+   "tags": [
+    "Devices & keys",
+    "Crosshair sync",
+    "Bubble clustering",
+    "Free pan",
+    "MCP server"
+   ],
+   "groups": [
+    {
+     "h": "Charts",
+     "items": [
+      "**Crosshair mode and multi-chart sync:** choose Off, Normal or Magnet (OHLC) in the Indicators menu, with thicker 2px lines and cross-chart sync (vertical time line across different markets, full time and price on the same market).",
+      "**Clustered big trades and liquidations:** overlapping circles on the same candle merge into one volume-weighted bubble with a `×N` badge and range tooltip, adapting automatically to zoom and timeframe.",
+      "**Free vertical panning:** dragging vertically on a chart unlocks auto-scale automatically so you can pan freely in every direction; double-click the price axis or press reset to re-fit."
+     ]
+    },
+    {
+     "h": "Keys & devices",
+     "items": [
+      "**Devices & API keys list** in Manage keys: shows all active Lighter API keys on your account, labels each device automatically (renamable inline across devices), warns when the same key is used on multiple devices, and links to Lighter to revoke keys.",
+      "**Cross-key preferences sync:** favourites, indicators, drawings, alerts and chart settings now sync across PC, laptop and phone even when each device uses its own API key.",
+      "**Unified mode & keys menu:** one top-bar button for Paper, Live and Auto, a cleaner Manage keys dialog, keeping your saved browser key when switching between Live and Paper, and in-place replacement for legacy Schnorr keys."
+     ]
+    },
+    {
+     "h": "Automations & MCP",
+     "items": [
+      "**Read-only MCP server at `/mcp`:** connect AI assistants to inspect LighterDeck markets, funding, open interest, orderbooks and run `preview_order` simulations.",
+      "**Automations page rework:** cleaner layout with latency tiles and faster first-paint navigation."
+     ]
+    }
+   ]
+  },
+  {
    "v": "0.10.0",
    "date": "2026-12-14",
    "intro": "Charts get an Advanced mode with indicators, drawing tools, funding and big trades, orders reach Lighter faster over its websocket, the ticket has its own SL and TP buttons, and your preferences follow your API key to your other devices.",

@@ -249,10 +249,28 @@ async def latency():
             "engine": "go" if config.ENGINE_GO else "python"}
 
 
+def _commits_since_release():
+    """Commits on HEAD since the latest v* release tag (computed once at startup)."""
+    import subprocess
+    try:
+        root = Path(__file__).resolve().parent.parent
+        tag = subprocess.check_output(["git", "describe", "--tags", "--abbrev=0", "--match", "v*"],
+                                      cwd=root, text=True, stderr=subprocess.DEVNULL, timeout=3).strip()
+        n = subprocess.check_output(["git", "rev-list", "--count", f"{tag}..HEAD"],
+                                    cwd=root, text=True, stderr=subprocess.DEVNULL, timeout=3).strip()
+        return int(n)
+    except Exception:
+        return None
+
+
+COMMITS_SINCE_RELEASE = _commits_since_release()
+
+
 @app.get("/api/info")
 async def info(request: Request):
     return {
         "public": config.PUBLIC_MODE,
+        "commits_since_release": COMMITS_SINCE_RELEASE,
         "browser_trading": config.PUBLIC_MODE and config.BROWSER_TRADING,
         "browser_automations": users.available,
         "referral_url": config.REFERRAL_URL, "github_url": config.GITHUB_URL,
