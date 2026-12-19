@@ -59,9 +59,15 @@ const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyV
 let crosshairCfg = Object.assign({ mode: "normal", sync: false }, load("crosshair", null) || {});
 let crosshairOwner = null;
 const crosshairModeNum = () => (crosshairCfg.mode === "off" ? 2 : crosshairCfg.mode === "magnet" ? 3 : 0);
+function setSyncHorz(p, hide) {
+  if (!!p._syncHorzOff === hide) return;
+  p._syncHorzOff = hide;
+  p.chart.applyOptions({ crosshair: { horzLine: { visible: !hide, labelVisible: !hide } } });
+}
 function applyCrosshair() {
   const mode = crosshairModeNum();
   for (const p of panels) {
+    setSyncHorz(p, false);
     p.chart.applyOptions({ crosshair: { mode } });
     if (mode === 2 || !crosshairCfg.sync) {
       try { p.chart.clearCrosshairPosition(); } catch {}
@@ -80,18 +86,23 @@ function findBarAt(panel, time) {
 }
 function syncCrosshair(src, time) {
   if (!crosshairCfg.sync || crosshairCfg.mode === "off" || panels.length < 2) return;
+  const normal = crosshairCfg.mode === "normal";
   for (const p of panels) {
     if (p === src) continue;
     if (time != null) {
       const bar = findBarAt(p, time);
       if (bar) {
-        const val = bar.close != null ? bar.close : bar.value;
+        const sameSym = src.cfg && p.cfg && src.cfg.symbol === p.cfg.symbol;
+        const hideHorz = normal && !sameSym;
+        setSyncHorz(p, hideHorz);
+        const val = normal && sameSym && src.pointerPrice != null ? src.pointerPrice : (bar.close != null ? bar.close : bar.value);
         try { p.chart.setCrosshairPosition(val, bar.time, p.series); } catch {}
         p.hover = bar;
         p.renderLegend();
         continue;
       }
     }
+    setSyncHorz(p, false);
     try { p.chart.clearCrosshairPosition(); } catch {}
     if (p.hover) { p.hover = null; p.renderLegend(); }
   }
@@ -509,7 +520,7 @@ class Panel {
       if (crosshairOwner === this) syncCrosshair(this, p && p.time != null ? p.time : null);
     });
     const xhBox = $(".chart", this.el);
-    xhBox.addEventListener("pointermove", () => { crosshairOwner = this; });
+    xhBox.addEventListener("pointermove", () => { crosshairOwner = this; setSyncHorz(this, false); });
     xhBox.addEventListener("pointerleave", () => {
       if (crosshairOwner === this) { crosshairOwner = null; syncCrosshair(this, null); }
     });
