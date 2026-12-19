@@ -1105,7 +1105,7 @@ class Panel {
   drawIndicators() {
     this.clearIndicators();
     const list = this.indList();
-    const hasBn = binanceCfg.on && this.market && this.adv();
+    const hasBn = (binanceCfg.on || binanceCfg.spread) && this.market && this.adv();
     if (!this.marks() || (!list.length && !hasBn) || !this.data.size) { this.renderIndLegend(); return; }
     const dec = this.pair ? this.pairDec || 6 : decimals(this.market);
     const fmt = (d) => ({ type: "price", precision: d, minMove: 1 / 10 ** d });
@@ -1142,15 +1142,17 @@ class Panel {
       this.inds.push(x);
     }
     if (hasBn) {
-      const lighterLine = this.chart.addSeries(LightweightCharts.LineSeries, {
-        color: cssVar("--text") || "#e6edf3", lineWidth: 2, priceLineVisible: false, lastValueVisible: false,
-        crosshairMarkerVisible: false, priceFormat: fmt(dec), autoscaleInfoProvider: () => null,
-      }, 0);
-      const binanceLine = this.chart.addSeries(LightweightCharts.LineSeries, {
-        color: "#f0b90b", lineWidth: 2, lineStyle: binanceCfg.style === "line" ? 2 : 0, priceLineVisible: true, lastValueVisible: true, title: "BN",
-        crosshairMarkerVisible: false, priceFormat: fmt(dec), autoscaleInfoProvider: () => null,
-      }, 0);
-      let spreadLine = null;
+      let lighterLine = null, binanceLine = null, spreadLine = null;
+      if (binanceCfg.on) {
+        lighterLine = this.chart.addSeries(LightweightCharts.LineSeries, {
+          color: cssVar("--text") || "#e6edf3", lineWidth: 2, priceLineVisible: false, lastValueVisible: false,
+          crosshairMarkerVisible: false, priceFormat: fmt(dec), autoscaleInfoProvider: () => null,
+        }, 0);
+        binanceLine = this.chart.addSeries(LightweightCharts.LineSeries, {
+          color: "#f0b90b", lineWidth: 2, lineStyle: binanceCfg.style === "line" ? 2 : 0, priceLineVisible: true, lastValueVisible: true, title: "BN",
+          crosshairMarkerVisible: false, priceFormat: fmt(dec), autoscaleInfoProvider: () => null,
+        }, 0);
+      }
       if (binanceCfg.spread) {
         const spAt = ++pane;
         spreadLine = this.chart.addSeries(LightweightCharts.BaselineSeries, {
@@ -1167,7 +1169,7 @@ class Panel {
         lighter: lighterLine,
         binance: binanceLine,
         spread: spreadLine,
-        series: spreadLine ? [lighterLine, binanceLine, spreadLine] : [lighterLine, binanceLine],
+        series: [lighterLine, binanceLine, spreadLine].filter(Boolean),
         hist: null,
       };
       this.inds.push(x);
@@ -1225,10 +1227,10 @@ class Panel {
         if (v > 0 && bar.close > 0) sPts.push({ time, value: ((bar.close - v) / v) * 10000 });
       }
     }
-    const useLine = pts.length > 0 && binanceCfg.style === "line";
+    const useLine = binanceCfg.on && pts.length > 0 && binanceCfg.style === "line";
     this.syncCandleMode(useLine);
-    x.lighter.setData(useLine ? lPts : []);
-    x.binance.setData(pts);
+    if (x.lighter) x.lighter.setData(useLine ? lPts : []);
+    if (x.binance) x.binance.setData(pts);
     if (x.spread) x.spread.setData(sPts);
     x.at = [at];
     x.lastTime = pts.length ? pts[pts.length - 1].time : 0;
@@ -2057,10 +2059,10 @@ function toggleChartEl(k) {
 const rawInds = load("indicators", []) || [];
 const hadLegacyBn = rawInds.some((c) => c && c.type === "binance");
 let indicators = rawInds.filter((c) => c && IND_TYPES[c.type]);
-let binanceCfg = Object.assign({ on: false, style: "line", spread: true }, load("binanceCfg", null) || {});
+let binanceCfg = Object.assign({ on: false, style: "line", spread: false }, load("binanceCfg", null) || {});
 if (hadLegacyBn && !binanceCfg.on) { binanceCfg.on = true; store("binanceCfg", binanceCfg); store("indicators", indicators); }
-if ((qs.get("cmp") || "").toLowerCase() === "binance") binanceCfg.on = true;
-let chartMode = (load("chartMode", indicators.length || binanceCfg.on ? "advanced" : "simple") === "advanced" || (qs.get("cmp") || "").toLowerCase() === "binance") ? "advanced" : "simple";
+if ((qs.get("cmp") || "").toLowerCase() === "binance") { binanceCfg.on = true; binanceCfg.spread = true; }
+let chartMode = (load("chartMode", indicators.length || binanceCfg.on || binanceCfg.spread ? "advanced" : "simple") === "advanced" || (qs.get("cmp") || "").toLowerCase() === "binance") ? "advanced" : "simple";
 // a phone keeps its charts Simple, without the switch (CSS)
 const phoneUI = () => matchMedia("(hover: none), (max-width: 768px)").matches;
 function chartsAdvanced() { return chartMode === "advanced" && !phoneUI(); }
@@ -2142,7 +2144,7 @@ function syncBinanceFeed() {
       const val = raw / p.bn.div;
       p.bn.map.set(tSec, val);
       if (p.data && p.data.has(tSec) && tSec >= (x.lastTime || 0)) {
-        try { x.binance.update({ time: tSec, value: val }); } catch {}
+        if (x.binance) { try { x.binance.update({ time: tSec, value: val }); } catch {} }
         if (x.at && x.at[0]) x.at[0].set(tSec, val);
         const bar = p.data.get(tSec);
         if (x.spread && bar && bar.close > 0 && val > 0) {
@@ -2184,9 +2186,9 @@ function binanceMenuHtml() {
   const seg = [["candles", t("Candele")], ["line", t("Linea")]]
     .map(([v, lbl]) => `<button type="button" data-bnstyle="${v}" class="${c.style === v ? "active" : ""}">${lbl}</button>`).join("");
   return `<div class="caps muted ind-add-h">Binance</div><div class="bn-cfg">`
-    + `<div class="ind-row"><label class="bub-on"><input type="checkbox" data-bnon ${c.on ? "checked" : ""}><span>${t("Confronta con Binance")}</span></label></div>`
-    + (c.on ? `<div class="ind-row"><span class="ind-name">${t("Grafico Lighter")}</span><div class="seg">${seg}</div></div>`
-      + `<div class="ind-row"><label class="bub-on"><input type="checkbox" data-bnspread ${c.spread ? "checked" : ""}><span>${t("Pannello spread (bps)")}</span></label></div>` : "")
+    + `<div class="ind-row"><label class="bub-on"><input type="checkbox" data-bnspread ${c.spread ? "checked" : ""}><span>${t("Pannello spread (bps)")}</span></label></div>`
+    + `<div class="ind-row"><label class="bub-on"><input type="checkbox" data-bnon ${c.on ? "checked" : ""}><span>${t("Grafico Binance")}</span></label></div>`
+    + (c.on ? `<div class="ind-row"><span class="ind-name">${t("Grafico Lighter")}</span><div class="seg">${seg}</div></div>` : "")
     + `</div>`;
 }
 function saveBinanceCfg() {

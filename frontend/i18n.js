@@ -909,6 +909,7 @@ const EN = {
   "Normale": "Normal",
   "Sincronizza tra grafici": "Sync across charts",
   "Confronta con Binance": "Compare with Binance",
+  "Grafico Binance": "Binance chart",
   "Grafico Lighter": "Lighter chart",
   "Candele": "Candles",
   "Linea": "Line",
