@@ -250,7 +250,7 @@ async def latency():
 
 
 def _commits_since_release():
-    """Commits on HEAD since the latest v* release tag (computed once at startup)."""
+    """Commits on HEAD since the latest v* release tag (when running from a git checkout)."""
     import subprocess
     try:
         root = Path(__file__).resolve().parent.parent
@@ -264,13 +264,53 @@ def _commits_since_release():
 
 
 COMMITS_SINCE_RELEASE = _commits_since_release()
+_gh_commits = {"n": COMMITS_SINCE_RELEASE, "at": 0.0, "busy": False}
+
+
+def _latest_changelog_tag():
+    try:
+        data = json.loads((Path(__file__).resolve().parent.parent / "frontend" / "changelog.json").read_text(encoding="utf-8"))
+        for r in data.get("releases") or []:
+            if r.get("v"):
+                return "v" + str(r["v"])
+    except Exception:
+        pass
+    return None
+
+
+async def _refresh_gh_commits():
+    if _gh_commits["busy"]:
+        return
+    _gh_commits["busy"] = True
+    try:
+        tag = _latest_changelog_tag()
+        repo = (config.GITHUB_URL or "").rstrip("/").split("github.com/")[-1]
+        if not tag or "/" not in repo:
+            return
+        import urllib.request
+        url = f"https://api.github.com/repos/{repo}/compare/{tag}...main?per_page=1"
+        req = urllib.request.Request(url, headers={"User-Agent": "LighterDeck", "Accept": "application/vnd.github+json"})
+        def _fetch():
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                return json.loads(resp.read().decode())
+        body = await asyncio.to_thread(_fetch)
+        ahead = body.get("ahead_by")
+        if isinstance(ahead, int):
+            _gh_commits["n"] = ahead
+    except Exception:
+        pass
+    finally:
+        _gh_commits["at"] = time.time()
+        _gh_commits["busy"] = False
 
 
 @app.get("/api/info")
 async def info(request: Request):
+    if COMMITS_SINCE_RELEASE is None and time.time() - _gh_commits["at"] > 900 and not _gh_commits["busy"]:
+        asyncio.create_task(_refresh_gh_commits())
     return {
         "public": config.PUBLIC_MODE,
-        "commits_since_release": COMMITS_SINCE_RELEASE,
+        "commits_since_release": _gh_commits["n"],
         "browser_trading": config.PUBLIC_MODE and config.BROWSER_TRADING,
         "browser_automations": users.available,
         "referral_url": config.REFERRAL_URL, "github_url": config.GITHUB_URL,
