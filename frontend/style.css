@@ -2164,6 +2164,7 @@ body.pos-hidden :is(#accMgBar, #accMgTick, #accMgLegend) { visibility: hidden; }
 .ind-leg:empty { display: none; }
 .ind-leg span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .ind-leg i, .ind-menu .ind-sw { flex: none; width: 8px; height: 2px; border-radius: 1px; }
+.ind-leg i.bn-dash { width: 10px; height: 0; border-top: 2px dashed #f0b90b; background: none; border-radius: 0; }
 .ind-leg em { font-style: normal; color: var(--text-2); }
 .ind-leg em.up { color: var(--green); }
 .ind-leg em.down { color: var(--red); }
@@ -2242,8 +2243,8 @@ body:not(.charts-adv) :is(#indBtn, #indMenu, #drawBar) { display: none !importan
 .bubble-tip span { font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
 .bubble-tip b.liq { color: var(--amber); }
 /* big trades and liquidations, in the Indicators menu */
-.bub-cfg .ind-row, .xh-cfg .ind-row { gap: 8px; }
-.bub-cfg .ind-row .seg, .xh-cfg .ind-row .seg { margin-left: auto; }
+.bub-cfg .ind-row, .bn-cfg .ind-row, .xh-cfg .ind-row { gap: 8px; }
+.bub-cfg .ind-row .seg, .bn-cfg .ind-row .seg, .xh-cfg .ind-row .seg { margin-left: auto; }
 .bub-on { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 7px; cursor: pointer; white-space: nowrap; }
 .ind-menu .bub-on input { margin: 0; }
 .bub-usd { display: inline-flex; align-items: center; gap: 3px; font-family: var(--mono); font-size: 11px; color: var(--faint); }

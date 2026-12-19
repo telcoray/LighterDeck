@@ -1105,13 +1105,14 @@ class Panel {
   drawIndicators() {
     this.clearIndicators();
     const list = this.indList();
-    if (!this.marks() || !list.length || !this.data.size) { this.renderIndLegend(); return; }
+    const hasBn = binanceCfg.on && this.market && this.adv();
+    if (!this.marks() || (!list.length && !hasBn) || !this.data.size) { this.renderIndLegend(); return; }
     const dec = this.pair ? this.pairDec || 6 : decimals(this.market);
     const fmt = (d) => ({ type: "price", precision: d, minMove: 1 / 10 ** d });
     let pane = 0;
     for (const c of list) {
       const ty = indType(c.type);
-      if (!ty || ((c.type === "funding" || c.type === "binance") && !this.market)) continue; // spreads have no funding/binance of their own
+      if (!ty || (c.type === "funding" && !this.market)) continue; // a spread has no funding of its own
       const at = ty.overlay ? 0 : ++pane, color = indColor(c), d = c.type === "rsi" ? 1 : c.type === "zs" ? 2 : dec;
       const line = (o = {}) => this.chart.addSeries(LightweightCharts.LineSeries, { color, lineWidth: 1, priceLineVisible: false,
         lastValueVisible: !ty.overlay, crosshairMarkerVisible: false, priceFormat: fmt(d),
@@ -1133,15 +1134,42 @@ class Panel {
         continue;
       }
       if (c.type === "bb") x.series.push(line({ lineStyle: 2 }), line(), line());
-      else if (c.type === "binance") x.series.push(
-        line({ lineWidth: 2, priceLineVisible: true, lastValueVisible: true }),
-        line({ color: cssVar("--text") || "#e6edf3", lineWidth: 2, priceLineVisible: false, lastValueVisible: false }),
-      );
       else if (c.type === "macd") {
         x.hist = this.chart.addSeries(LightweightCharts.HistogramSeries, { priceLineVisible: false, lastValueVisible: false, priceFormat: fmt(d) }, at);
         x.series.push(line(), line({ color: cssVar("--amber") }), x.hist);
       } else x.series.push(line());
       if (ty.levels) for (const v of ty.levels) x.series[0].createPriceLine({ price: v, color: cssVar("--line-3"), lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
+      this.inds.push(x);
+    }
+    if (hasBn) {
+      const lighterLine = this.chart.addSeries(LightweightCharts.LineSeries, {
+        color: cssVar("--text") || "#e6edf3", lineWidth: 2, priceLineVisible: false, lastValueVisible: false,
+        crosshairMarkerVisible: false, priceFormat: fmt(dec), autoscaleInfoProvider: () => null,
+      }, 0);
+      const binanceLine = this.chart.addSeries(LightweightCharts.LineSeries, {
+        color: "#f0b90b", lineWidth: 2, lineStyle: 2, priceLineVisible: true, lastValueVisible: true, title: "BN",
+        crosshairMarkerVisible: false, priceFormat: fmt(dec), autoscaleInfoProvider: () => null,
+      }, 0);
+      let spreadLine = null;
+      if (binanceCfg.spread) {
+        const spAt = ++pane;
+        spreadLine = this.chart.addSeries(LightweightCharts.BaselineSeries, {
+          baseValue: { type: "price", price: 0 },
+          topLineColor: C.green, topFillColor1: C.green + "38", topFillColor2: C.green + "06",
+          bottomLineColor: C.red, bottomFillColor1: C.red + "06", bottomFillColor2: C.red + "38",
+          lineWidth: 1.5, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false, title: "Spread",
+          priceFormat: { type: "custom", minMove: 0.1, formatter: (v) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(1)} bps` },
+        }, spAt);
+        spreadLine.createPriceLine({ price: 0, color: cssVar("--line-3"), lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
+      }
+      const x = {
+        c: { type: "binance", hex: "#f0b90b" },
+        lighter: lighterLine,
+        binance: binanceLine,
+        spread: spreadLine,
+        series: spreadLine ? [lighterLine, binanceLine, spreadLine] : [lighterLine, binanceLine],
+        hist: null,
+      };
       this.inds.push(x);
     }
     const panes = this.chart.panes();
@@ -1187,15 +1215,21 @@ class Panel {
       this.syncCandleMode(false);
       return;
     }
-    const pts = [], lPts = [], at = new Map();
+    const pts = [], lPts = [], sPts = [], at = new Map();
     for (const [time, bar] of this.data) {
       lPts.push({ time, value: bar.close });
       const v = bn.map.get(time);
-      if (v !== undefined) { pts.push({ time, value: v }); at.set(time, v); }
+      if (v !== undefined) {
+        pts.push({ time, value: v });
+        at.set(time, v);
+        if (v > 0 && bar.close > 0) sPts.push({ time, value: ((bar.close - v) / v) * 10000 });
+      }
     }
-    this.syncCandleMode(pts.length > 0);
-    x.series[0].setData(pts);
-    if (x.series[1]) x.series[1].setData(pts.length > 0 ? lPts : []);
+    const useLine = pts.length > 0 && binanceCfg.style === "line";
+    this.syncCandleMode(useLine);
+    x.lighter.setData(useLine ? lPts : []);
+    x.binance.setData(pts);
+    if (x.spread) x.spread.setData(sPts);
     x.at = [at];
     x.lastTime = pts.length ? pts[pts.length - 1].time : 0;
     this.renderIndLegend();
@@ -1283,7 +1317,11 @@ class Panel {
     for (const x of this.inds) {
       if (x.c.type === "funding") continue; // hourly: loadFunding brings it
       if (x.c.type === "binance") {
-        if (this._lineMode && x.series[1]) x.series[1].update({ time, value: this.last.close });
+        if (this._lineMode && x.lighter) x.lighter.update({ time, value: this.last.close });
+        const bv = x.at && x.at[0] ? x.at[0].get(time) : undefined;
+        if (x.spread && bv > 0 && this.last.close > 0 && time >= (x.lastTime || 0)) {
+          try { x.spread.update({ time, value: ((this.last.close - bv) / bv) * 10000 }); } catch {}
+        }
         continue;
       }
       if (x.c.type === "binance") { this.applyBinance(); continue; }
@@ -1317,7 +1355,8 @@ class Panel {
         const pct = b.close > 0 ? ((b.close - bv) / bv) * 100 : 0, bps = pct * 100;
         const sign = pct >= 0 ? "+" : "−";
         const sp = `${sign}${Math.abs(pct).toFixed(2)}% · ${sign}${Math.abs(bps).toFixed(1)} bps`;
-        return `<span><i style="background:${cssVar("--text") || "#e6edf3"}"></i>Lighter</span><span><i style="background:${indColor(x.c)}"></i>Binance <em>${fp(bv, m)}</em> <em class="${pct >= 0 ? "up" : "down"}">(${sp})</em></span>`;
+        const lt = this._lineMode ? `<span><i style="background:${cssVar("--text") || "#e6edf3"}"></i>Lighter</span>` : "";
+        return `${lt}<span><i class="bn-dash" style="border-color:${indColor(x.c)}"></i>Binance <em>${fp(bv, m)}</em> <em class="${pct >= 0 ? "up" : "down"}">(${sp})</em></span>`;
       }
       const ks = x.c.type === "bb" ? [1, 0, 2] : x.c.type === "macd" ? [0, 1] : [0];
       return `<span><i style="background:${indColor(x.c)}"></i>${esc(indLabel(x.c))} <em>${ks.map((k) => v(x, k)).join(" ")}</em></span>`;
@@ -2014,11 +2053,13 @@ function toggleChartEl(k) {
 // ---------- Simple / Advanced charts ----------
 // Simple: candles, your orders and positions, nothing else. Advanced: indicators and the drawing tools too.
 // Switching back to Simple keeps both: they come back with Advanced.
-let indicators = (load("indicators", []) || []).filter((c) => c && IND_TYPES[c.type]);
-if ((qs.get("cmp") || "").toLowerCase() === "binance" && !indicators.some((c) => c.type === "binance")) {
-  indicators.push({ id: "cmp-binance", type: "binance", color: 0 });
-}
-let chartMode = (load("chartMode", indicators.length ? "advanced" : "simple") === "advanced" || (qs.get("cmp") || "").toLowerCase() === "binance") ? "advanced" : "simple";
+const rawInds = load("indicators", []) || [];
+const hadLegacyBn = rawInds.some((c) => c && c.type === "binance");
+let indicators = rawInds.filter((c) => c && IND_TYPES[c.type]);
+let binanceCfg = Object.assign({ on: false, style: "line", spread: true }, load("binanceCfg", null) || {});
+if (hadLegacyBn && !binanceCfg.on) { binanceCfg.on = true; store("binanceCfg", binanceCfg); store("indicators", indicators); }
+if ((qs.get("cmp") || "").toLowerCase() === "binance") binanceCfg.on = true;
+let chartMode = (load("chartMode", indicators.length || binanceCfg.on ? "advanced" : "simple") === "advanced" || (qs.get("cmp") || "").toLowerCase() === "binance") ? "advanced" : "simple";
 // a phone keeps its charts Simple, without the switch (CSS)
 const phoneUI = () => matchMedia("(hover: none), (max-width: 768px)").matches;
 function chartsAdvanced() { return chartMode === "advanced" && !phoneUI(); }
@@ -2100,8 +2141,12 @@ function syncBinanceFeed() {
       const val = raw / p.bn.div;
       p.bn.map.set(tSec, val);
       if (p.data && p.data.has(tSec) && tSec >= (x.lastTime || 0)) {
-        try { x.series[0].update({ time: tSec, value: val }); } catch {}
+        try { x.binance.update({ time: tSec, value: val }); } catch {}
         if (x.at && x.at[0]) x.at[0].set(tSec, val);
+        const bar = p.data.get(tSec);
+        if (x.spread && bar && bar.close > 0 && val > 0) {
+          try { x.spread.update({ time: tSec, value: ((bar.close - val) / val) * 10000 }); } catch {}
+        }
         x.lastTime = tSec;
         p.renderIndLegend();
       }
@@ -2131,6 +2176,38 @@ function addIndicator(type) {
   indicators.push(c);
   saveIndicators();
   renderIndMenu();
+}
+
+function binanceMenuHtml() {
+  const c = binanceCfg;
+  const seg = [["candles", t("Candele")], ["line", t("Linea")]]
+    .map(([v, lbl]) => `<button type="button" data-bnstyle="${v}" class="${c.style === v ? "active" : ""}">${lbl}</button>`).join("");
+  return `<div class="caps muted ind-add-h">Binance</div><div class="bn-cfg">`
+    + `<div class="ind-row"><label class="bub-on"><input type="checkbox" data-bnon ${c.on ? "checked" : ""}><span>${t("Confronta con Binance")}</span></label></div>`
+    + (c.on ? `<div class="ind-row"><span class="ind-name">${t("Grafico Lighter")}</span><div class="seg">${seg}</div></div>`
+      + `<div class="ind-row"><label class="bub-on"><input type="checkbox" data-bnspread ${c.spread ? "checked" : ""}><span>${t("Pannello spread (bps)")}</span></label></div>` : "")
+    + `</div>`;
+}
+function saveBinanceCfg() {
+  store("binanceCfg", binanceCfg);
+  panels.forEach((p) => { p.drawIndicators(); p.renderLegend(); });
+  renderIndMenu();
+}
+function binanceMenuEvent(e) {
+  if (e.type === "click") {
+    const b = e.target.closest("[data-bnstyle]");
+    if (!b) return false;
+    binanceCfg.style = b.dataset.bnstyle;
+    saveBinanceCfg();
+    return true;
+  }
+  if (e.type === "change") {
+    const on = e.target.closest("input[data-bnon]");
+    if (on) { binanceCfg.on = on.checked; saveBinanceCfg(); return true; }
+    const sp = e.target.closest("input[data-bnspread]");
+    if (sp) { binanceCfg.spread = sp.checked; saveBinanceCfg(); return true; }
+  }
+  return false;
 }
 
 function crosshairMenuHtml() {
@@ -2183,6 +2260,7 @@ function renderIndMenu() {
     + `<div class="ind-add">${add}</div>`
     + (full ? `<p class="hint">${t("Al massimo {n} indicatori", { n: IND_MAX })}</p>` : "")
     + bubbleMenuHtml() // bubbles.js
+    + binanceMenuHtml()
     + crosshairMenuHtml();
 }
 
@@ -2198,7 +2276,7 @@ function wireIndMenu() {
   const menu = $("#indMenu");
   menu.onclick = (e) => {
     e.stopPropagation();
-    if (bubbleMenuEvent(e) || crosshairMenuEvent(e)) return;
+    if (bubbleMenuEvent(e) || binanceMenuEvent(e) || crosshairMenuEvent(e)) return;
     const add = e.target.closest("[data-add]"), del = e.target.closest("[data-del]");
     const off = add && !IND_TYPES[add.dataset.add].params.length && indicators.findIndex((c) => c.type === add.dataset.add);
     if (add && off >= 0 && off !== false) { indicators.splice(off, 1); saveIndicators(); renderIndMenu(); } // a second VWAP or Funding would be the same
@@ -2207,7 +2285,7 @@ function wireIndMenu() {
   };
   menu.addEventListener("input", (e) => { if (e.target.matches("[data-bc]")) bubbleMenuEvent(e); }); // a colour as it is picked
   menu.addEventListener("change", (e) => {
-    if (bubbleMenuEvent(e) || crosshairMenuEvent(e)) return;
+    if (bubbleMenuEvent(e) || binanceMenuEvent(e) || crosshairMenuEvent(e)) return;
     const box = e.target.closest("input[data-adv]");
     if (!box) return;
     const p = panels[+box.dataset.adv];
