@@ -1147,7 +1147,7 @@ class Panel {
         crosshairMarkerVisible: false, priceFormat: fmt(dec), autoscaleInfoProvider: () => null,
       }, 0);
       const binanceLine = this.chart.addSeries(LightweightCharts.LineSeries, {
-        color: "#f0b90b", lineWidth: 2, lineStyle: 2, priceLineVisible: true, lastValueVisible: true, title: "BN",
+        color: "#f0b90b", lineWidth: 2, lineStyle: binanceCfg.style === "line" ? 2 : 0, priceLineVisible: true, lastValueVisible: true, title: "BN",
         crosshairMarkerVisible: false, priceFormat: fmt(dec), autoscaleInfoProvider: () => null,
       }, 0);
       let spreadLine = null;
@@ -1356,7 +1356,8 @@ class Panel {
         const sign = pct >= 0 ? "+" : "−";
         const sp = `${sign}${Math.abs(pct).toFixed(2)}% · ${sign}${Math.abs(bps).toFixed(1)} bps`;
         const lt = this._lineMode ? `<span><i style="background:${cssVar("--text") || "#e6edf3"}"></i>Lighter</span>` : "";
-        return `${lt}<span><i class="bn-dash" style="border-color:${indColor(x.c)}"></i>Binance <em>${fp(bv, m)}</em> <em class="${pct >= 0 ? "up" : "down"}">(${sp})</em></span>`;
+        const bnIco = this._lineMode ? `<i class="bn-dash" style="border-color:${indColor(x.c)}"></i>` : `<i style="background:${indColor(x.c)}"></i>`;
+        return `${lt}<span>${bnIco}Binance <em>${fp(bv, m)}</em> <em class="${pct >= 0 ? "up" : "down"}">(${sp})</em></span>`;
       }
       const ks = x.c.type === "bb" ? [1, 0, 2] : x.c.type === "macd" ? [0, 1] : [0];
       return `<span><i style="background:${indColor(x.c)}"></i>${esc(indLabel(x.c))} <em>${ks.map((k) => v(x, k)).join(" ")}</em></span>`;

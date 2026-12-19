@@ -2244,7 +2244,8 @@ body:not(.charts-adv) :is(#indBtn, #indMenu, #drawBar) { display: none !importan
 .bubble-tip b.liq { color: var(--amber); }
 /* big trades and liquidations, in the Indicators menu */
 .bub-cfg .ind-row, .bn-cfg .ind-row, .xh-cfg .ind-row { gap: 8px; }
-.bub-cfg .ind-row .seg, .bn-cfg .ind-row .seg, .xh-cfg .ind-row .seg { margin-left: auto; }
+.bub-cfg .ind-row .seg, .bn-cfg .ind-row .seg, .xh-cfg .ind-row .seg { margin-left: auto; flex: none; }
+.ind-menu .seg button { width: auto; flex: none; white-space: nowrap; padding: 0 8px; }
 .bub-on { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 7px; cursor: pointer; white-space: nowrap; }
 .ind-menu .bub-on input { margin: 0; }
 .bub-usd { display: inline-flex; align-items: center; gap: 3px; font-family: var(--mono); font-size: 11px; color: var(--faint); }
