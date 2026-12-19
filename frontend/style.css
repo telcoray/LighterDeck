@@ -2358,3 +2358,13 @@ button.b-busy::before { display: none; }
 button.b-busy svg { display: none; }
 button.b-busy::after { content: ""; flex: none; width: 10px; height: 10px; margin-left: 2px; border: 1.5px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: b-spin .7s linear infinite; }
 @keyframes b-spin { to { transform: rotate(360deg); } }
+/* tablet / split-screen (861-1160px): tighter ticket rail, margins and strips to give charts more horizontal room */
+@media (min-width: 861px) and (max-width: 1160px) {
+  .rail { width: 258px; }
+  .rail > .card { padding: 10px 9px; }
+  .ticker { padding: 4px 6px 0 4px; }
+  .ticker.wrap { padding-bottom: 4px; }
+  .tk { padding: 4px 6px; gap: 5px; }
+  .marketbar { gap: 16px; padding: 0 10px; }
+  .mkt-spread { margin-left: -8px; }
+}

@@ -108,6 +108,12 @@ function syncCrosshair(src, time) {
   }
 }
 
+function applyChartFont() {
+  const fs = innerWidth > 860 && innerWidth <= 1160 ? 10 : 11;
+  for (const p of panels) p.chart.applyOptions({ layout: { fontSize: fs } });
+}
+window.addEventListener("resize", applyChartFont);
+
 function chartTheme() {
   return {
     // panes: the indicators' own (RSI, MACD, ATR) under the candles, split by a line in the theme's colour
@@ -453,8 +459,8 @@ class Panel {
     this.wireNav();
     this.chart = LightweightCharts.createChart($(".chart", this.el), {
       autoSize: true,
-      layout: { background: { color: "transparent" }, fontSize: 11, fontFamily: "JetBrains Mono, monospace" },
-      rightPriceScale: { scaleMargins: { top: 0.12, bottom: 0.08 } },
+      layout: { background: { color: "transparent" }, fontSize: innerWidth > 860 && innerWidth <= 1160 ? 10 : 11, fontFamily: "JetBrains Mono, monospace" },
+      rightPriceScale: { scaleMargins: { top: 0.12, bottom: 0.08 }, minimumWidth: 0 },
       timeScale: { timeVisible: true, secondsVisible: false, rightOffset: rightGap(), barSpacing: 8 },
       crosshair: { mode: crosshairModeNum(), vertLine: { style: 2, width: 2 }, horzLine: { style: 2, width: 2 } },
     });
