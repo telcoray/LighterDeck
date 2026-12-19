@@ -2211,35 +2211,6 @@ function binanceMenuEvent(e) {
   return false;
 }
 
-function crosshairMenuHtml() {
-  const m = crosshairCfg.mode || "normal";
-  const seg = [["off", "Off"], ["normal", t("Normale")], ["magnet", "Magnet"]]
-    .map(([v, lbl]) => `<button type="button" data-xh="${v}" class="${m === v ? "active" : ""}">${lbl}</button>`).join("");
-  return `<div class="caps muted ind-add-h">Crosshair</div><div class="xh-cfg">`
-    + `<div class="ind-row"><span class="ind-name">${t("Modalità")}</span><div class="seg">${seg}</div></div>`
-    + `<div class="ind-row"><label class="bub-on"><input type="checkbox" data-xhsync ${crosshairCfg.sync ? "checked" : ""}><span>${t("Sincronizza tra grafici")}</span></label></div></div>`;
-}
-function crosshairMenuEvent(e) {
-  if (e.type === "click") {
-    const b = e.target.closest("[data-xh]");
-    if (!b) return false;
-    crosshairCfg.mode = b.dataset.xh;
-    store("crosshair", crosshairCfg);
-    applyCrosshair();
-    renderIndMenu();
-    return true;
-  }
-  if (e.type === "change") {
-    const s = e.target.closest("input[data-xhsync]");
-    if (!s) return false;
-    crosshairCfg.sync = s.checked;
-    store("crosshair", crosshairCfg);
-    applyCrosshair();
-    return true;
-  }
-  return false;
-}
-
 function renderIndMenu() {
   const rows = indicators.map((c, i) => {
     const ty = IND_TYPES[c.type];
@@ -2261,8 +2232,7 @@ function renderIndMenu() {
     + `<div class="ind-add">${add}</div>`
     + (full ? `<p class="hint">${t("Al massimo {n} indicatori", { n: IND_MAX })}</p>` : "")
     + bubbleMenuHtml() // bubbles.js
-    + binanceMenuHtml()
-    + crosshairMenuHtml();
+    + binanceMenuHtml();
 }
 
 function wireIndMenu() {
@@ -2277,7 +2247,7 @@ function wireIndMenu() {
   const menu = $("#indMenu");
   menu.onclick = (e) => {
     e.stopPropagation();
-    if (bubbleMenuEvent(e) || binanceMenuEvent(e) || crosshairMenuEvent(e)) return;
+    if (bubbleMenuEvent(e) || binanceMenuEvent(e)) return;
     const add = e.target.closest("[data-add]"), del = e.target.closest("[data-del]");
     const off = add && !IND_TYPES[add.dataset.add].params.length && indicators.findIndex((c) => c.type === add.dataset.add);
     if (add && off >= 0 && off !== false) { indicators.splice(off, 1); saveIndicators(); renderIndMenu(); } // a second VWAP or Funding would be the same
@@ -2286,7 +2256,7 @@ function wireIndMenu() {
   };
   menu.addEventListener("input", (e) => { if (e.target.matches("[data-bc]")) bubbleMenuEvent(e); }); // a colour as it is picked
   menu.addEventListener("change", (e) => {
-    if (bubbleMenuEvent(e) || binanceMenuEvent(e) || crosshairMenuEvent(e)) return;
+    if (bubbleMenuEvent(e) || binanceMenuEvent(e)) return;
     const box = e.target.closest("input[data-adv]");
     if (!box) return;
     const p = panels[+box.dataset.adv];

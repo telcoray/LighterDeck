@@ -38,6 +38,7 @@ function setDrawTool(tool) {
   renderDrawBar();
 }
 
+let xhPopOpen = false;
 function renderDrawBar() {
   const bar = $("#drawBar");
   if (!bar) return;
@@ -45,13 +46,46 @@ function renderDrawBar() {
   // with a drawing selected the bin takes that one away; with none, all of the market's (after a second click)
   const one = !!(p && p.drawings && p.drawings.sel && p.adv());
   const title = one ? t("Togli il disegno selezionato (Canc)") : n ? t("Togli tutti i disegni di {sym} ({n}). Per toglierne uno, selezionalo prima", { sym: esc(sym), n }) : t("Nessun disegno su questo mercato");
-  bar.innerHTML = DRAW_TOOLS.map(([k, name, icon]) => `<button type="button" data-tool="${k}" class="${drawTool === k ? "active" : ""}" title="${t(name)}" aria-label="${t(name)}" aria-pressed="${drawTool === k}"><svg viewBox="0 0 14 14" aria-hidden="true">${icon}</svg></button>`).join("")
+  const mode = (typeof crosshairCfg !== "undefined" && crosshairCfg.mode) || "normal";
+  const sync = typeof crosshairCfg !== "undefined" && !!crosshairCfg.sync;
+  const xhActive = !drawTool && mode !== "off";
+  const xhOpts = [["off", "Off"], ["normal", t("Normale")], ["magnet", "Magnet"]]
+    .map(([v, lbl]) => `<button type="button" class="db-xh-opt${mode === v ? " on" : ""}" data-xh="${v}"><span>${lbl}</span>${mode === v ? "<b>✓</b>" : ""}</button>`).join("");
+  const xhHtml = `<div class="db-xh-wrap">`
+    + `<button type="button" data-xh-btn class="db-xh${xhActive ? " active" : ""}" title="${t("Crosshair")}" aria-label="${t("Crosshair")}" aria-expanded="${xhPopOpen}">`
+    + `<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1.5v3.2M7 9.3v3.2M1.5 7h3.2M9.3 7h3.2"/><circle cx="7" cy="7" r="1"/></svg></button>`
+    + `<div class="db-xh-pop${xhPopOpen ? "" : " hidden"}" id="xhPop" role="menu">${xhOpts}`
+    + `<span class="db-xh-sep"></span>`
+    + `<label class="db-xh-sync"><input type="checkbox" data-xhsync ${sync ? "checked" : ""}><span>${t("Sincronizza tra grafici")}</span></label>`
+    + `</div></div><span class="db-sep"></span>`;
+  bar.innerHTML = xhHtml
+    + DRAW_TOOLS.map(([k, name, icon]) => `<button type="button" data-tool="${k}" class="${drawTool === k ? "active" : ""}" title="${t(name)}" aria-label="${t(name)}" aria-pressed="${drawTool === k}"><svg viewBox="0 0 14 14" aria-hidden="true">${icon}</svg></button>`).join("")
     + `<span class="db-sep"></span><button type="button" data-clear class="${one ? "one" : ""}" ${n ? "" : "disabled"} title="${title}" aria-label="${one ? t("Togli il disegno selezionato (Canc)") : t("Togli tutti i disegni")}"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 4h9M5.5 4V2.5h3V4M3.5 4l.7 8h5.6l.7-8"/></svg></button>`;
 }
 
 function wireDrawBar() {
   const bar = $("#drawBar");
   bar.onclick = (e) => {
+    const xhBtn = e.target.closest("[data-xh-btn]");
+    if (xhBtn) {
+      e.stopPropagation();
+      if (drawTool) setDrawTool(null);
+      xhPopOpen = !xhPopOpen;
+      renderDrawBar();
+      return;
+    }
+    const xhOpt = e.target.closest("[data-xh]");
+    if (xhOpt) {
+      e.stopPropagation();
+      crosshairCfg.mode = xhOpt.dataset.xh;
+      store("crosshair", crosshairCfg);
+      applyCrosshair();
+      xhPopOpen = false;
+      renderDrawBar();
+      return;
+    }
+    if (e.target.closest("#xhPop")) { e.stopPropagation(); return; }
+    xhPopOpen = false;
     const tool = e.target.closest("[data-tool]");
     if (tool) return setDrawTool(tool.dataset.tool);
     const clear = e.target.closest("[data-clear]");
@@ -68,9 +102,20 @@ function wireDrawBar() {
     saveDrawings(sym, []);
     renderDrawBar();
   };
+  bar.addEventListener("change", (e) => {
+    const s = e.target.closest("input[data-xhsync]");
+    if (!s) return;
+    crosshairCfg.sync = s.checked;
+    store("crosshair", crosshairCfg);
+    applyCrosshair();
+  });
+  document.addEventListener("click", (e) => {
+    if (xhPopOpen && !e.target.closest(".db-xh-wrap")) { xhPopOpen = false; renderDrawBar(); }
+  });
   document.addEventListener("keydown", (e) => {
     if (e.target.closest && e.target.closest("input, textarea, select, [contenteditable]")) return;
     if (e.key === "Escape") {
+      if (xhPopOpen) { xhPopOpen = false; renderDrawBar(); }
       if (drawTool) setDrawTool(null);
       panels.forEach((p) => p.drawings && p.drawings.cancel(true));
     }
