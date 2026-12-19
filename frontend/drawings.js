@@ -47,13 +47,19 @@ function renderDrawBar() {
   const one = !!(p && p.drawings && p.drawings.sel && p.adv());
   const title = one ? t("Togli il disegno selezionato (Canc)") : n ? t("Togli tutti i disegni di {sym} ({n}). Per toglierne uno, selezionalo prima", { sym: esc(sym), n }) : t("Nessun disegno su questo mercato");
   const mode = (typeof crosshairCfg !== "undefined" && crosshairCfg.mode) || "normal";
-  const sync = typeof crosshairCfg !== "undefined" && !!crosshairCfg.sync;
+  const lastMode = (typeof crosshairCfg !== "undefined" && crosshairCfg.last) || (mode === "magnet" ? "magnet" : "normal");
+  const sync = typeof crosshairCfg !== "undefined" ? !!crosshairCfg.sync : true;
   const xhActive = !drawTool && mode !== "off";
-  const xhOpts = [["off", "Off"], ["normal", t("Normale")], ["magnet", "Magnet"]]
-    .map(([v, lbl]) => `<button type="button" class="db-xh-opt${mode === v ? " on" : ""}" data-xh="${v}"><span>${lbl}</span>${mode === v ? "<b>✓</b>" : ""}</button>`).join("");
+  const xhOpts = [["normal", t("Normale")], ["magnet", "Magnet"]]
+    .map(([v, lbl]) => {
+      const on = (mode === "off" ? lastMode : mode) === v;
+      return `<button type="button" class="db-xh-opt${on ? " on" : ""}" data-xh="${v}"><span>${lbl}</span>${on ? "<b>✓</b>" : ""}</button>`;
+    }).join("");
   const xhHtml = `<div class="db-xh-wrap">`
-    + `<button type="button" data-xh-btn class="db-xh${xhActive ? " active" : ""}" title="${t("Crosshair")}" aria-label="${t("Crosshair")}" aria-expanded="${xhPopOpen}">`
+    + `<button type="button" data-xh-toggle class="db-xh${xhActive ? " active" : ""}" title="${t("Crosshair")}" aria-label="${t("Crosshair")}" aria-pressed="${xhActive}">`
     + `<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1.5v3.2M7 9.3v3.2M1.5 7h3.2M9.3 7h3.2"/><circle cx="7" cy="7" r="1"/></svg></button>`
+    + `<button type="button" data-xh-menu class="db-xh-arr${xhPopOpen ? " open" : ""}" title="${t("Crosshair")}" aria-label="${t("Crosshair")}" aria-expanded="${xhPopOpen}">`
+    + `<svg viewBox="0 0 10 6" aria-hidden="true"><path d="M2 1.5l3 3 3-3"/></svg></button>`
     + `<div class="db-xh-pop${xhPopOpen ? "" : " hidden"}" id="xhPop" role="menu">${xhOpts}`
     + `<span class="db-xh-sep"></span>`
     + `<label class="db-xh-sync"><input type="checkbox" data-xhsync ${sync ? "checked" : ""}><span>${t("Sincronizza tra grafici")}</span></label>`
@@ -66,10 +72,33 @@ function renderDrawBar() {
 function wireDrawBar() {
   const bar = $("#drawBar");
   bar.onclick = (e) => {
-    const xhBtn = e.target.closest("[data-xh-btn]");
-    if (xhBtn) {
+    const xhToggle = e.target.closest("[data-xh-toggle]");
+    if (xhToggle) {
       e.stopPropagation();
-      if (drawTool) setDrawTool(null);
+      xhPopOpen = false;
+      if (drawTool) {
+        setDrawTool(null);
+        if (crosshairCfg.mode === "off") {
+          crosshairCfg.mode = crosshairCfg.last || "normal";
+          store("crosshair", crosshairCfg);
+          applyCrosshair();
+        }
+      } else {
+        if (crosshairCfg.mode === "off") {
+          crosshairCfg.mode = crosshairCfg.last || "normal";
+        } else {
+          crosshairCfg.last = crosshairCfg.mode;
+          crosshairCfg.mode = "off";
+        }
+        store("crosshair", crosshairCfg);
+        applyCrosshair();
+      }
+      renderDrawBar();
+      return;
+    }
+    const xhMenu = e.target.closest("[data-xh-menu]");
+    if (xhMenu) {
+      e.stopPropagation();
       xhPopOpen = !xhPopOpen;
       renderDrawBar();
       return;
@@ -78,9 +107,9 @@ function wireDrawBar() {
     if (xhOpt) {
       e.stopPropagation();
       crosshairCfg.mode = xhOpt.dataset.xh;
+      crosshairCfg.last = xhOpt.dataset.xh;
       store("crosshair", crosshairCfg);
       applyCrosshair();
-      if (xhOpt.dataset.xh === "off") xhPopOpen = false;
       renderDrawBar();
       return;
     }

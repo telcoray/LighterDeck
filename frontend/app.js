@@ -56,7 +56,7 @@ const THEMES = [ // Classic first, then alphabetical
 ];
 const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
-let crosshairCfg = Object.assign({ mode: "normal", sync: false }, load("crosshair", null) || {});
+let crosshairCfg = Object.assign({ mode: "normal", last: "normal", sync: true }, load("crosshair", null) || {});
 let crosshairOwner = null;
 const crosshairModeNum = () => (crosshairCfg.mode === "off" ? 2 : crosshairCfg.mode === "magnet" ? 3 : 0);
 function setSyncHorz(p, hide) {
