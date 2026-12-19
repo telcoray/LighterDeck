@@ -1080,9 +1080,18 @@ class Panel {
   }
 
   // ---------- indicators (indicators.js): overlays on the candles, RSI/MACD/ATR each in a pane under them ----------
+  syncCandleMode(lineMode) {
+    if (!!this._lineMode === !!lineMode) return;
+    this._lineMode = !!lineMode;
+    this.series.applyOptions(lineMode
+      ? { upColor: "transparent", downColor: "transparent", wickUpColor: "transparent", wickDownColor: "transparent" }
+      : { upColor: C.green, downColor: C.red, wickUpColor: C.green, wickDownColor: C.red });
+  }
+
   clearIndicators() {
     for (const x of this.inds || []) for (const s of x.series) this.chart.removeSeries(s);
     this.inds = [];
+    this.syncCandleMode(false);
     const panes = this.chart.panes(); // a pane left with nothing in it goes
     for (let i = panes.length - 1; i > 0; i--) if (!panes[i].getSeries().length) this.chart.removePane(i);
     syncBinanceFeed();
@@ -1124,7 +1133,10 @@ class Panel {
         continue;
       }
       if (c.type === "bb") x.series.push(line({ lineStyle: 2 }), line(), line());
-      else if (c.type === "binance") x.series.push(line({ lineWidth: 1.5, lastValueVisible: true }));
+      else if (c.type === "binance") x.series.push(
+        line({ lineWidth: 2, priceLineVisible: true, lastValueVisible: true }),
+        line({ color: cssVar("--text") || "#e6edf3", lineWidth: 2, priceLineVisible: false, lastValueVisible: false }),
+      );
       else if (c.type === "macd") {
         x.hist = this.chart.addSeries(LightweightCharts.HistogramSeries, { priceLineVisible: false, lastValueVisible: false, priceFormat: fmt(d) }, at);
         x.series.push(line(), line({ color: cssVar("--amber") }), x.hist);
@@ -1171,13 +1183,19 @@ class Panel {
   applyBinance() {
     const x = (this.inds || []).find((y) => y.c.type === "binance");
     const bn = this.bn;
-    if (!x || !bn || bn.na || !bn.map || bn.id !== (this.market && this.market.id) || bn.tf !== this.cfg.tf) return;
-    const pts = [], at = new Map();
-    for (const time of this.data.keys()) {
+    if (!x || !bn || bn.na || !bn.map || bn.id !== (this.market && this.market.id) || bn.tf !== this.cfg.tf) {
+      this.syncCandleMode(false);
+      return;
+    }
+    const pts = [], lPts = [], at = new Map();
+    for (const [time, bar] of this.data) {
+      lPts.push({ time, value: bar.close });
       const v = bn.map.get(time);
       if (v !== undefined) { pts.push({ time, value: v }); at.set(time, v); }
     }
+    this.syncCandleMode(pts.length > 0);
     x.series[0].setData(pts);
+    if (x.series[1]) x.series[1].setData(pts.length > 0 ? lPts : []);
     x.at = [at];
     x.lastTime = pts.length ? pts[pts.length - 1].time : 0;
     this.renderIndLegend();
@@ -1263,7 +1281,11 @@ class Panel {
     if (!this.inds || !this.inds.length || !this.last) return;
     const bars = [...this.data.values()], time = this.last.time;
     for (const x of this.inds) {
-      if (x.c.type === "funding" || x.c.type === "binance") continue; // external feeds update themselves
+      if (x.c.type === "funding") continue; // hourly: loadFunding brings it
+      if (x.c.type === "binance") {
+        if (this._lineMode && x.series[1]) x.series[1].update({ time, value: this.last.close });
+        continue;
+      }
       if (x.c.type === "binance") { this.applyBinance(); continue; }
       x.r = indCalc(x.c, bars);
       x.r.lines.forEach((pts, k) => {
@@ -1295,7 +1317,7 @@ class Panel {
         const pct = b.close > 0 ? ((b.close - bv) / bv) * 100 : 0, bps = pct * 100;
         const sign = pct >= 0 ? "+" : "−";
         const sp = `${sign}${Math.abs(pct).toFixed(2)}% · ${sign}${Math.abs(bps).toFixed(1)} bps`;
-        return `<span><i style="background:${indColor(x.c)}"></i>Binance <em>${fp(bv, m)}</em> <em class="${pct >= 0 ? "up" : "down"}">(${sp})</em></span>`;
+        return `<span><i style="background:${cssVar("--text") || "#e6edf3"}"></i>Lighter</span><span><i style="background:${indColor(x.c)}"></i>Binance <em>${fp(bv, m)}</em> <em class="${pct >= 0 ? "up" : "down"}">(${sp})</em></span>`;
       }
       const ks = x.c.type === "bb" ? [1, 0, 2] : x.c.type === "macd" ? [0, 1] : [0];
       return `<span><i style="background:${indColor(x.c)}"></i>${esc(indLabel(x.c))} <em>${ks.map((k) => v(x, k)).join(" ")}</em></span>`;
