@@ -1857,7 +1857,7 @@ option { background: var(--surface); color: var(--text); }
 .log-nav a { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 6px 10px; border-radius: 6px; color: var(--text-2); text-decoration: none; font-size: 12px; }
 .log-nav a span { font-family: var(--mono); font-size: 10px; color: var(--muted); }
 .log-nav a:hover { background: var(--raised); color: var(--text); }
-.log-nav a.on { background: var(--raised); color: var(--text); box-shadow: inset 2px 0 0 var(--green); }
+.log-nav a.on { background: var(--raised); color: var(--text); }
 .log-main { position: relative; max-width: 980px; min-width: 0; }
 .log-main::before { content: ""; position: absolute; left: 5px; top: 10px; bottom: 10px; width: 1px; background: var(--line-2); }
 .log-rel { position: relative; padding: 0 0 34px 30px; scroll-margin-top: 8px; }
