@@ -167,8 +167,8 @@ def _security_headers():
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
         "font-src 'self' https://fonts.gstatic.com data:",
         "img-src 'self' data: blob:",
-        # this site (API, price websocket) and Lighter, where the browser's signed orders go
-        f"connect-src 'self' {lighter} {lighter.replace('https://', 'wss://')}",
+        # this site (API, price websocket), Lighter (signed orders), and Binance Futures (optional chart overlay)
+        f"connect-src 'self' {lighter} {lighter.replace('https://', 'wss://')} https://fapi.binance.com wss://fstream.binance.com",
         "worker-src 'self'",
         "manifest-src 'self'",
         "object-src 'none'",
