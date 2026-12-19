@@ -80,7 +80,7 @@ function wireDrawBar() {
       crosshairCfg.mode = xhOpt.dataset.xh;
       store("crosshair", crosshairCfg);
       applyCrosshair();
-      xhPopOpen = false;
+      if (xhOpt.dataset.xh === "off") xhPopOpen = false;
       renderDrawBar();
       return;
     }
