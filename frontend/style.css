@@ -2211,7 +2211,7 @@ body:not(.charts-adv) :is(#indBtn, #indMenu, #drawBar) { display: none !importan
 .draw-bar button.db-xh-arr svg { width: 8px; height: 5px; stroke-width: 1.15; transition: transform .15s ease; }
 .draw-bar button.db-xh-arr.open { background: var(--raised); color: var(--text); }
 .draw-bar button.db-xh-arr.open svg { transform: rotate(-90deg); }
-.db-xh-pop { position: absolute; left: calc(100% + 7px); top: 0; z-index: 30; min-width: 174px; padding: 5px; border: 1px solid var(--float-border); border-radius: var(--float-radius); background: var(--surface); box-shadow: var(--float-shadow); display: flex; flex-direction: column; gap: 2px; }
+.db-xh-pop { position: absolute; left: calc(100% + 7px); top: 0; z-index: 30; width: max-content; padding: 5px; border: 1px solid var(--float-border); border-radius: var(--float-radius); background: var(--surface); box-shadow: var(--float-shadow); display: flex; flex-direction: column; gap: 2px; }
 .db-xh-pop.hidden { display: none; }
 .draw-bar .db-xh-opt { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 28px; padding: 0 9px; border-radius: 5px; font-size: 12px; color: var(--text-2); text-align: left; }
 .draw-bar .db-xh-opt:hover { background: var(--raised); color: var(--text); }
