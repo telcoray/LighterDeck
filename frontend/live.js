@@ -1126,7 +1126,7 @@ const Live = (() => {
         })
         .catch(() => {});
     }
-    if (window.Sync && Sync.now) Sync.now();
+    if (typeof Sync !== "undefined" && Sync.now) Sync.now();
     clearInterval(autoTimer);
     autoTimer = setInterval(() => pollAuto().catch(() => {}), 3000);
   }

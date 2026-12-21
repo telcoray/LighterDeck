@@ -135,6 +135,7 @@ function applyTheme(id) {
   panels.forEach((p) => {
     p.chart.applyOptions(chartTheme());
     p.series.applyOptions({ upColor: C.green, downColor: C.red, wickUpColor: C.green, wickDownColor: C.red });
+    p._lineMode = false;
     p.drawLines();
     p.drawMarkers();
     p.drawIndicators();
@@ -1224,14 +1225,30 @@ class Panel {
       return;
     }
     const pts = [], lPts = [], sPts = [], at = new Map();
+    let lastL = null, lastB = null;
     for (const [time, bar] of this.data) {
       lPts.push({ time, value: bar.close });
       const v = bn.map.get(time);
       if (v !== undefined) {
         pts.push({ time, value: v });
         at.set(time, v);
-        if (v > 0 && bar.close > 0) sPts.push({ time, value: ((bar.close - v) / v) * 10000 });
+        if (v > 0 && bar.close > 0) {
+          sPts.push({ time, value: ((bar.close - v) / v) * 10000 });
+          lastL = bar.close; lastB = v;
+        }
       }
+    }
+    // guard against different assets sharing the same ticker (e.g. BB, PRL): >50% price mismatch -> n/a
+    if (lastL && lastB && Math.abs(lastL - lastB) / lastB > 0.5) {
+      bn.na = true;
+      this.syncCandleMode(false);
+      if (x.lighter) x.lighter.setData([]);
+      if (x.binance) x.binance.setData([]);
+      if (x.spread) x.spread.setData([]);
+      x.at = [new Map()];
+      this.renderIndLegend();
+      syncBinanceFeed();
+      return;
     }
     const useLine = binanceCfg.on && pts.length > 0 && binanceCfg.style === "line";
     this.syncCandleMode(useLine);

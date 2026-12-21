@@ -71,7 +71,7 @@ const Sync = (() => {
     if (!r.ok) throw new Error(`prefs: ${r.status}`);
   }
   async function liveAuth() {
-    try { return window.Live && Live.on && Live.authToken ? await Live.authToken() : null; } catch { return null; }
+    try { return typeof Live !== "undefined" && Live.on && Live.authToken ? await Live.authToken() : null; } catch { return null; }
   }
   async function pullAccount(tok) {
     const r = await fetch("/api/u/prefs", { headers: { ...headers(), "X-Lighter-Auth": tok }, cache: "no-store" });
