@@ -2370,14 +2370,23 @@ button.b-busy::after { content: ""; flex: none; width: 10px; height: 10px; margi
   .marketbar { gap: 16px; padding: 0 10px; }
   .mkt-spread { margin-left: -8px; }
 }
-/* PnL share button in Positions / Trade history and PnL Card modal */
-.pnl-cell { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; }
-.pnl-cell > span { display: inline-flex; flex-direction: column; align-items: flex-end; }
-.pnl-share { flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 1px solid transparent; border-radius: 4px; background: transparent; color: var(--text-2); cursor: pointer; }
+/* PnL share button in Positions / Trade history header and PnL Card modal */
+.pnl-th { display: inline-flex; align-items: center; justify-content: flex-end; gap: 5px; }
+.pnl-share { flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 1px solid transparent; border-radius: 4px; background: transparent; color: var(--text-2); cursor: pointer; vertical-align: middle; }
 .pnl-share:hover { color: var(--text); border-color: var(--line-3); background: var(--raised); }
 #pnlModal { width: min(580px, calc(100vw - 24px)); }
 .pnl-preview { position: relative; display: flex; justify-content: center; align-items: center; margin: 4px 0 12px; }
 .pnl-preview canvas { display: block; max-width: 100%; width: auto; height: auto; max-height: 304px; border: 1px solid var(--line-2); border-radius: 8px; background: #080b10; }
+.pnl-pick { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.pnl-pick.hidden { display: none; }
+.pnl-chip { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; border: 1px solid var(--line-2); border-radius: 999px; background: var(--bg); color: var(--text-2); font: 500 11px/1 var(--mono); cursor: pointer; }
+.pnl-chip:hover { color: var(--text); border-color: var(--line-3); }
+.pnl-chip.on { color: var(--text); background: var(--raised); border-color: var(--up); }
+.pnl-chip.on.down { border-color: var(--down); }
+.pnl-chip b { font-weight: 600; color: var(--text); }
+.pnl-chip small { font-size: 10.5px; }
+.pnl-chip small.up { color: var(--up); }
+.pnl-chip small.down { color: var(--down); }
 .pnl-gif-live { position: absolute; left: 55%; top: 15.41%; width: 41.67%; height: 71.7%; border-radius: 7px; object-fit: cover; pointer-events: none; border: 1px solid rgba(255,255,255,.14); }
 .pnl-gif-live.hidden { display: none; }
 .pnl-opts { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0 0 10px; font-size: 12px; color: var(--text); }

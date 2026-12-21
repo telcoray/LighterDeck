@@ -5426,7 +5426,7 @@ function renderPositions() {
   // a position wholly inside pairs is shown by them; one partly in pairs stays, with how much is paired
   const whole = (p) => paired[p.market_id] && paired[p.market_id] >= Math.abs(p.size) - 10 ** -(byId[p.market_id] ? byId[p.market_id].size_decimals : 8);
   const rows = [...live.map((x) => pairRow(x)), ...list.filter((p) => !whole(p))];
-  box.innerHTML = `<table class="table"><thead><tr><th>${t("Mercato")}</th><th class="r">Size</th><th class="r">${t("Valore")}</th><th class="r" title="${t("Il tuo capitale impegnato: valore all'entrata diviso la leva.")}">${t("Margine")}</th><th class="r">Entry</th><th class="r">Mark</th><th class="r">${t("Liquidazione")}</th><th class="r" title="${t("PnL non realizzato")} · ${t("La percentuale è calcolata sul margine iniziale.")}">PnL</th><th class="r" title="${t("Funding da quando la posizione è aperta: + incassato, − pagato.")}">Funding</th><th class="r">TP / SL</th><th>${t("Trailing SL")}${runsIcon("trail")}</th><th>${t("Chiudi a mercato")}</th><th>${t("Coppia")}</th></tr></thead><tbody>${
+  box.innerHTML = `<table class="table"><thead><tr><th>${t("Mercato")}</th><th class="r">Size</th><th class="r">${t("Valore")}</th><th class="r" title="${t("Il tuo capitale impegnato: valore all'entrata diviso la leva.")}">${t("Margine")}</th><th class="r">Entry</th><th class="r">Mark</th><th class="r">${t("Liquidazione")}</th><th class="r" title="${t("PnL non realizzato")} · ${t("La percentuale è calcolata sul margine iniziale.")}"><span class="pnl-th">PnL<button type="button" class="pnl-share" data-share-open="positions" title="${t("Condividi PnL card")}" aria-label="${t("Condividi PnL card")}">${SHARE_ICO}</button></span></th><th class="r" title="${t("Funding da quando la posizione è aperta: + incassato, − pagato.")}">Funding</th><th class="r">TP / SL</th><th>${t("Trailing SL")}${runsIcon("trail")}</th><th>${t("Chiudi a mercato")}</th><th>${t("Coppia")}</th></tr></thead><tbody>${
     rows.map((p) => {
       if (typeof p === "string") return p; // a pair's own row
       const m = byId[p.market_id];
@@ -5437,7 +5437,7 @@ function renderPositions() {
       return `<tr><td class="mk">${gotoBtn(p.symbol)}${p.leverage ? `<span class="mk-lev">${p.leverage}x</span>` : ""}<small class="${p.size > 0 ? "up" : "down"}">${p.size > 0 ? "Long" : "Short"}${marginTag(p)}</small></td>
         <td class="r ${p.size > 0 ? "up" : "down"}">${fsize(p.size, m)}${paired[p.market_id] ? `<small class="pos-lev">${t("di cui {q} in coppia", { q: fsize(paired[p.market_id], m) })}</small>` : ""}</td><td class="r main">${fusd(p.value)}</td>
         <td class="r">${margin ? fusd(margin) : "—"}</td><td class="r">${fp(p.entry, m)}</td><td class="r main">${fp(mark, m)}</td>
-        <td class="r liq" title="${p.cross === false ? t("Isolated: si liquida quando la perdita si mangia il margine di questa posizione.") : t("Cross: si liquida solo quando la perdita si mangia il collaterale di tutto l'account, non solo il margine di questa posizione. Per questo può essere molto lontana.")}">${fp(p.liq, m)}</td><td class="r pnl ${cls(p.upnl)}"><span class="pnl-cell"><span>${fusd(p.upnl)}<small>${isFinite(pct) ? fpct(pct) : ""}</small></span><button type="button" class="pnl-share" data-share-pos="${p.market_id}" title="${t("Condividi PnL card")}" aria-label="${t("Condividi PnL card")}">${SHARE_ICO}</button></span></td>
+        <td class="r liq" title="${p.cross === false ? t("Isolated: si liquida quando la perdita si mangia il margine di questa posizione.") : t("Cross: si liquida solo quando la perdita si mangia il collaterale di tutto l'account, non solo il margine di questa posizione. Per questo può essere molto lontana.")}">${fp(p.liq, m)}</td><td class="r pnl ${cls(p.upnl)}">${fusd(p.upnl)}<small>${isFinite(pct) ? fpct(pct) : ""}</small></td>
         ${fundCell(p.funding)}
         <td class="r sltp">${sltpCell(p, m)}</td>
         <td>${trailButton(p.market_id, m)}</td>
@@ -5584,7 +5584,7 @@ function pairRow(x) {
     <td class="r main">${fusd(sum("value"))}<small class="pos-lev" title="${t("Funding all'ora delle due gambe insieme")}">funding ${fsmall(fundH)}/h</small></td>
     <td class="r">${margin ? fusd(margin) : "—"}</td><td class="r" title="${t("Rapporto all'entrata")}">${fmt(entry)}</td><td class="r main" title="${t("Rapporto attuale")}">${fmt(now)}</td>
     <td class="r liq" title="${t("La liquidazione più vicina fra le due gambe")}">${near ? `<span class="${near.pct < BADGE_LIQ ? "down" : ""}">${near.pct > 100 ? "> 100%" : near.pct.toFixed(1) + "%"}</span><small class="pos-lev">${esc(near.m.symbol)}</small>` : "—"}</td>
-    <td class="r pnl ${cls(upnl)}"><span class="pnl-cell"><span>${fusd(upnl)}<small>${isFinite(pct) ? fpct(pct) : ""}</small></span><button type="button" class="pnl-share" data-share-pair="${x.id}" title="${t("Condividi PnL card")}" aria-label="${t("Condividi PnL card")}">${SHARE_ICO}</button></span></td>
+    <td class="r pnl ${cls(upnl)}">${fusd(upnl)}<small>${isFinite(pct) ? fpct(pct) : ""}</small></td>
     ${fundCell(pairFund)}
     <td class="r sltp">${stop("tp")}<span class="sltp-sep">/</span>${stop("sl")}</td><td></td>
     <td><span class="qbtn">${[50, 100].map((f) => `<button data-pclose="${x.id}" data-f="${f}" class="${f === 100 ? "all" : ""}" data-ck="pclose:${x.id}${f === 100 ? "" : ":" + f}">${f}%</button>`).join("")}<button class="unpair" data-unpair="${x.id}" title="${t("Separa: le due posizioni restano aperte, non più come coppia")}">${t("Separa")}</button></span></td><td></td></tr>`
@@ -5819,16 +5819,17 @@ function renderTrades() {
   const rows = split ? fills : aggregateTrades(fills);
   const time = (ts) => new Date(ts).toLocaleString(LOCALE, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
   renderTrades.rows = rows;
+  const hasPnl = rows.some((r) => r.pnl);
   box.innerHTML = `<div class="btab-bar"><span class="muted">${split ? t("{n} fill", { n: fills.length }) : t("{n} ordini da {f} fill", { n: rows.length, f: fills.length })}</span>
     <div class="seg" id="tradesMode"><button data-split="0" class="${split ? "" : "active"}">${t("Aggregati")}</button><button data-split="1" class="${split ? "active" : ""}">${t("Fill singoli")}</button></div></div>
-    <table class="table"><thead><tr><th>${t("Ora")}</th><th>${t("Mercato")}</th><th>${t("Lato")}</th><th class="r">Size</th><th class="r">${split ? t("Prezzo") : t("Prezzo medio")}</th><th class="r">${t("Valore")}</th><th>${t("Ruolo")}</th><th class="r" title="${t("Calcolato da LighterDeck dal prezzo medio di entrata: commissioni e funding esclusi. — per i fill che aprono o aumentano la posizione.")}">${t("PnL realizzato")}</th></tr></thead><tbody>${
-    rows.map((r, i) => {
+    <table class="table"><thead><tr><th>${t("Ora")}</th><th>${t("Mercato")}</th><th>${t("Lato")}</th><th class="r">Size</th><th class="r">${split ? t("Prezzo") : t("Prezzo medio")}</th><th class="r">${t("Valore")}</th><th>${t("Ruolo")}</th><th class="r" title="${t("Calcolato da LighterDeck dal prezzo medio di entrata: commissioni e funding esclusi. — per i fill che aprono o aumentano la posizione.")}"><span class="pnl-th">${t("PnL realizzato")}${hasPnl ? `<button type="button" class="pnl-share" data-share-open="trades" title="${t("Condividi PnL card")}" aria-label="${t("Condividi PnL card")}">${SHARE_ICO}</button>` : ""}</span></th></tr></thead><tbody>${
+    rows.map((r) => {
       const m = byId[r.market_id];
       const count = !split && r.fills > 1 ? `<span class="fills" title="${t("Primo fill: {t}", { t: time(r.first) })}">${t("{n} fill", { n: r.fills })}</span>` : "";
       return `<tr><td>${time(r.ts)}</td>
         <td class="mk">${gotoBtn(r.symbol)}${count}</td><td class="${r.side === "buy" ? "up" : "down"}">${r.side === "buy" ? "Buy" : "Sell"}</td>
         <td class="r main">${fsize(r.size, m)}</td><td class="r">${fp(r.price, m)}</td><td class="r main">${fusd(r.usd)}</td><td>${r.role}</td>
-        <td class="r ${r.pnl ? cls(r.pnl) : ""}">${r.pnl ? `<span class="pnl-cell"><span>${fusd(r.pnl)}</span><button type="button" class="pnl-share" data-share-trade="${i}" title="${t("Condividi PnL card")}" aria-label="${t("Condividi PnL card")}">${SHARE_ICO}</button></span>` : "—"}</td></tr>`;
+        <td class="r ${r.pnl ? cls(r.pnl) : ""}">${r.pnl ? fusd(r.pnl) : "—"}</td></tr>`;
     }).join("")}</tbody></table>`;
   $("#tradesMode").onclick = (e) => {
     const b = e.target.closest("[data-split]");
@@ -7799,10 +7800,8 @@ function wire() {
   });
   $("#accMgLegend").onclick = (e) => { const b = e.target.closest("[data-sym]"); if (b) setSymbol(b.dataset.sym); };
   $("#btab-positions").onclick = async (e) => {
-    const sp = e.target.closest("[data-share-pos]");
-    if (sp) { e.stopPropagation(); openPnlCardPos(+sp.dataset.sharePos); return; }
-    const spr = e.target.closest("[data-share-pair]");
-    if (spr) { e.stopPropagation(); openPnlCardPair(spr.dataset.sharePair); return; }
+    const so = e.target.closest("[data-share-open]");
+    if (so) { e.stopPropagation(); openPnlCardPositions(); return; }
     const ps = e.target.closest("[data-pstop]");
     if (ps && info.trading) return editPairStop(ps);
     const na = e.target.closest("[data-pstopna]");
@@ -9735,18 +9734,18 @@ async function init() {
 const SHARE_ICO = `<svg viewBox="0 0 14 14" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 2.5H3a1 1 0 0 0-1 1v7.5a1 1 0 0 0 1 1h7.5a1 1 0 0 0 1-1V8.5M8.5 2h3.5v3.5M6 8l6-6"/></svg>`;
 const PNL_GIF_MAX = 10;
 let pnlCardData = null;
+let pnlItems = [];
+let pnlSel = new Set();
 let pnlGifs = (load("pnlGifs", []) || []).slice(0, PNL_GIF_MAX);
 let pnlGifSel = null;
 let pnlGifResults = [];
 
-function openPnlCardPos(marketId) {
-  const p = account && (account.positions || []).find((x) => x.market_id === marketId);
-  if (!p) return;
+function buildPosCardItem(p) {
   const m = byId[p.market_id];
   const mark = prices[p.market_id] ? prices[p.market_id].mark : 0;
   const margin = p.leverage ? (Math.abs(p.size) * p.entry) / p.leverage : 0;
   const pct = margin ? (p.upnl / margin) * 100 : null;
-  openPnlCard({
+  return {
     marketId: p.market_id,
     symbol: p.symbol,
     side: p.size > 0 ? "LONG" : "SHORT",
@@ -9764,14 +9763,12 @@ function openPnlCardPos(marketId) {
     exitNum: mark,
     ts: Date.now(),
     paper: Paper.on,
-  });
+  };
 }
 
-function openPnlCardPair(pairId) {
-  const x = pairs.find((z) => String(z.id) === String(pairId));
-  if (!x) return;
+function buildPairCardItem(x) {
   const ml = byId[x.long_id], ms = byId[x.short_id];
-  if (!ml || !ms) return;
+  if (!ml || !ms) return null;
   const lev = (m) => { const s = account && account.settings && account.settings[m.id]; return (s && s.leverage) || m.default_leverage || 1; };
   const pl = pairPrice(ml), ps = pairPrice(ms);
   const legs = [[ml, x.long_qty, x.long_entry, pl, 1], [ms, x.short_qty, x.short_entry, ps, -1]].map(([m, qty, entry, mark, side]) => {
@@ -9784,7 +9781,7 @@ function openPnlCardPair(pairId) {
   const pct = margin ? (upnl / margin) * 100 : null;
   const entry = x.long_entry / x.short_entry, now = pl && ps ? pl / ps : null;
   const fmt = (r) => (r ? fp(r, { price_decimals: ratioDecimals(r) }) : "—");
-  openPnlCard({
+  return {
     pairIds: [ml.id, ms.id],
     symbol: `${ml.symbol}/${ms.symbol}`,
     side: "PAIR",
@@ -9802,24 +9799,24 @@ function openPnlCardPair(pairId) {
     exitNum: now,
     ts: Date.now(),
     paper: Paper.on,
-  });
+  };
 }
 
-function openPnlCardTrade(idx) {
-  const r = renderTrades.rows && renderTrades.rows[idx];
-  if (!r || !r.pnl) return;
+function buildTradeCardItem(r) {
   const m = byId[r.market_id];
   const wasLong = r.side === "sell";
   const size = Math.abs(r.size || 0);
   const entry = size > 0 ? (wasLong ? r.price - r.pnl / size : r.price + r.pnl / size) : null;
   const pct = entry && entry > 0 ? ((wasLong ? r.price - entry : entry - r.price) / entry) * 100 : null;
-  openPnlCard({
+  return {
     marketId: r.market_id,
     symbol: r.symbol,
     side: wasLong ? "LONG" : "SHORT",
     leverage: null,
     status: "CLOSED",
     pnl: r.pnl,
+    funding: null,
+    margin: 0,
     pct,
     entryLabel: "AVG ENTRY",
     entryVal: entry && entry > 0 ? fp(entry, m) : "—",
@@ -9829,31 +9826,91 @@ function openPnlCardTrade(idx) {
     exitNum: r.price,
     ts: r.ts || Date.now(),
     paper: Paper.on,
-  });
+  };
 }
 
-function openPnlCard(data) {
-  pnlCardData = data;
-  $("#pnlOptFundWrap").classList.toggle("hidden", data.funding == null);
-  // Reuse the open chart panel's real candles right away when this asset is already on screen
+function openPnlCardPositions() {
+  const list = (account && account.positions) || [];
+  if (!list.length) return;
+  const sizeOf = (id) => { const p = list.find((x) => x.market_id === id); return p ? p.size : 0; };
+  const live = pairs.filter((x) => sizeOf(x.long_id) > 0 && sizeOf(x.short_id) < 0);
+  const paired = {};
+  for (const x of live) { paired[x.long_id] = (paired[x.long_id] || 0) + x.long_qty; paired[x.short_id] = (paired[x.short_id] || 0) + x.short_qty; }
+  const whole = (p) => paired[p.market_id] && paired[p.market_id] >= Math.abs(p.size) - 10 ** -(byId[p.market_id] ? byId[p.market_id].size_decimals : 8);
+  const items = [
+    ...live.map(buildPairCardItem).filter(Boolean),
+    ...list.filter((p) => !whole(p)).map(buildPosCardItem),
+  ];
+  if (items.length) openPnlCardList(items);
+}
+
+function openPnlCardTrades() {
+  const rows = (renderTrades.rows || []).filter((r) => r && r.pnl).slice(0, 12);
+  if (!rows.length) return;
+  openPnlCardList(rows.map(buildTradeCardItem));
+}
+
+function pnlActiveItems() {
+  const out = pnlItems.filter((_, i) => pnlSel.has(i));
+  return out.length ? out : (pnlCardData ? [pnlCardData] : []);
+}
+
+function ensurePnlCandles(data) {
+  if (!data || data.candles || data._candlesReq) return;
   const match = (panels || []).find((p) => p && p.cfg && p.cfg.symbol === data.symbol && p.data && p.data.size >= 8);
   if (match) {
     data.candles = [...match.data.values()].slice(-28);
     data.tf = match.cfg.tf || "1h";
-  } else {
-    const tf = "1h";
-    const req = data.pairIds
-      ? Promise.all(data.pairIds.map((id) => api(`/candles?market_id=${id}&resolution=${tf}&count=28`))).then(([a, b]) => ratioCandles(a, b))
-      : data.marketId != null
-        ? api(`/candles?market_id=${data.marketId}&resolution=${tf}&count=28`)
-        : Promise.resolve(null);
-    req.then((bars) => {
-      if (pnlCardData !== data || !bars || bars.length < 4) return;
-      data.candles = bars.slice(-28);
-      data.tf = tf;
-      drawPnlCard();
-    }).catch(() => {});
+    return;
   }
+  data._candlesReq = true;
+  const tf = "1h";
+  const req = data.pairIds
+    ? Promise.all(data.pairIds.map((id) => api(`/candles?market_id=${id}&resolution=${tf}&count=28`))).then(([a, b]) => ratioCandles(a, b))
+    : data.marketId != null
+      ? api(`/candles?market_id=${data.marketId}&resolution=${tf}&count=28`)
+      : Promise.resolve(null);
+  req.then((bars) => {
+    if (!bars || bars.length < 4) return;
+    data.candles = bars.slice(-28);
+    data.tf = tf;
+    if (pnlActiveItems().length === 1 && pnlActiveItems()[0] === data) drawPnlCard();
+  }).catch(() => {});
+}
+
+function syncPnlOpts() {
+  const active = pnlActiveItems();
+  const multi = active.length > 1;
+  $("#pnlOptPricesWrap").classList.toggle("hidden", multi);
+  $("#pnlOptChartWrap").classList.toggle("hidden", multi);
+  $("#pnlOptFundWrap").classList.toggle("hidden", !active.some((x) => x.funding != null));
+}
+
+function renderPnlPick() {
+  const box = $("#pnlPick");
+  if (!box) return;
+  if (pnlItems.length <= 1) { box.classList.add("hidden"); box.innerHTML = ""; return; }
+  box.classList.remove("hidden");
+  const allOn = pnlSel.size === pnlItems.length;
+  const allBtn = `<button type="button" class="pnl-chip${allOn ? " on" : ""}" data-pnl-all>${t("Tutte")} (${pnlItems.length})</button>`;
+  const chips = pnlItems.map((it, i) => {
+    const on = pnlSel.has(i);
+    const pos = (it.pnl || 0) >= 0;
+    const tag = it.pct != null && isFinite(it.pct)
+      ? `${it.pct >= 0 ? "+" : "−"}${Math.abs(it.pct).toFixed(1)}%`
+      : `${pos ? "+" : "−"}$${Math.abs(it.pnl || 0).toFixed(0)}`;
+    return `<button type="button" class="pnl-chip${on ? " on" : ""}${!pos ? " down" : ""}" data-pnl-idx="${i}"><b>${esc(it.symbol)}</b><small class="${pos ? "up" : "down"}">${tag}</small></button>`;
+  }).join("");
+  box.innerHTML = allBtn + chips;
+}
+
+function openPnlCardList(items) {
+  pnlItems = items;
+  pnlSel = new Set(items.slice(0, 6).map((_, i) => i));
+  pnlCardData = items[0] || null;
+  if (pnlSel.size === 1 && items[0]) ensurePnlCandles(items[0]);
+  renderPnlPick();
+  syncPnlOpts();
   $("#pnlShade").classList.remove("hidden");
   $("#pnlModal").classList.remove("hidden");
   drawPnlCard();
@@ -10115,14 +10172,132 @@ function drawPnlDefaultChart(c, d, pos, accent, phase) {
 }
 
 function pnlCardDims() {
-  const showChart = !$("#pnlOptChart") || $("#pnlOptChart").checked;
-  return { W: showChart ? 1200 : 780, H: 675, showChart };
+  const multi = pnlActiveItems().length > 1;
+  const showChart = multi || !$("#pnlOptChart") || $("#pnlOptChart").checked;
+  return { W: showChart ? 1200 : 780, H: 675, showChart, multi };
+}
+
+function drawPnlMultiPanel(c, items, incFund, showUsd, fmtSignedUsd, phase) {
+  const x = 606, y = 104, w = 554, h = 484, r = 16;
+  const maxRows = 6;
+  const overflow = items.length > maxRows;
+  const shown = overflow ? items.slice(0, maxRows - 1) : items;
+  const rowCount = overflow ? maxRows : shown.length;
+
+  c.save();
+  const panelBg = c.createLinearGradient(x, y, x, y + h);
+  panelBg.addColorStop(0, "rgba(15, 23, 36, 0.86)");
+  panelBg.addColorStop(1, "rgba(9, 14, 22, 0.94)");
+  c.fillStyle = panelBg;
+  c.beginPath();
+  c.roundRect(x, y, w, h, r);
+  c.fill();
+  c.clip();
+
+  const padY = 16;
+  const rowH = (h - padY * 2) / rowCount;
+  const compact = rowCount >= 5;
+  const symPx = compact ? 22 : 25;
+  const valPx = compact ? 22 : 25;
+  const subPx = compact ? 15 : 17;
+
+  shown.forEach((it, idx) => {
+    const ry = y + padY + idx * rowH;
+    const midY = ry + rowH / 2;
+    const alpha = phase === null ? 1 : Math.max(0, Math.min(1, (phase - idx * 0.06) / 0.16));
+    c.save();
+    c.globalAlpha = alpha;
+    if (idx > 0) {
+      c.strokeStyle = "rgba(197, 208, 220, 0.09)";
+      c.lineWidth = 1;
+      c.beginPath(); c.moveTo(x + 22, Math.round(ry) + 0.5); c.lineTo(x + w - 22, Math.round(ry) + 0.5); c.stroke();
+    }
+
+    // Left: Symbol + Side/Leverage pill
+    c.fillStyle = "#e6edf3";
+    c.font = `600 ${symPx}px Inter, system-ui, sans-serif`;
+    c.textBaseline = "middle";
+    c.textAlign = "left";
+    c.fillText(it.symbol, x + 24, midY);
+    const pillX = x + 24 + c.measureText(it.symbol).width + 12;
+
+    const sideTxt = it.leverage ? `${it.side} ${it.leverage}x` : it.side;
+    const sideCol = it.side === "SHORT" ? "#f2546d" : it.side === "PAIR" ? "#58a6ff" : "#2bd9a4";
+    const sideBg = it.side === "SHORT" ? "rgba(242,84,109,0.14)" : it.side === "PAIR" ? "rgba(88,166,255,0.14)" : "rgba(43,217,164,0.14)";
+    c.font = "600 13px JetBrains Mono, monospace";
+    const pw = c.measureText(sideTxt).width + 16, ph = 24;
+    c.fillStyle = sideBg;
+    c.strokeStyle = sideCol;
+    c.lineWidth = 1.2;
+    c.beginPath(); c.roundRect(pillX, midY - ph / 2, pw, ph, 6); c.fill(); c.stroke();
+    c.fillStyle = sideCol;
+    c.fillText(sideTxt, pillX + 8, midY + 0.5);
+
+    // Right: % and optional $
+    const effPnl = (it.pnl || 0) + (incFund && it.funding != null ? it.funding : 0);
+    const effPct = incFund && it.funding != null && it.margin ? (effPnl / it.margin) * 100 : it.pct;
+    const pos = effPnl >= 0;
+    const col = pos ? "#2bd9a4" : "#f2546d";
+    const hasPct = effPct != null && isFinite(effPct);
+    const pctTxt = hasPct ? `${effPct >= 0 ? "+" : "−"}${Math.abs(effPct).toFixed(2)}%` : null;
+    const usdTxt = fmtSignedUsd(effPnl);
+
+    c.textAlign = "right";
+    if (pctTxt && showUsd) {
+      c.fillStyle = col;
+      c.font = `700 ${valPx}px JetBrains Mono, monospace`;
+      c.fillText(pctTxt, x + w - 24, midY - (compact ? 11 : 13));
+      c.fillStyle = "#c5d0dc";
+      c.font = `500 ${subPx}px JetBrains Mono, monospace`;
+      c.fillText(usdTxt, x + w - 24, midY + (compact ? 12 : 14));
+    } else if (pctTxt) {
+      c.fillStyle = col;
+      c.font = `700 ${valPx}px JetBrains Mono, monospace`;
+      c.fillText(pctTxt, x + w - 24, midY);
+    } else {
+      c.fillStyle = col;
+      c.font = `700 ${valPx}px JetBrains Mono, monospace`;
+      c.fillText(showUsd ? usdTxt : (pos ? "+%" : "−%"), x + w - 24, midY);
+    }
+    c.textAlign = "left";
+    c.restore();
+  });
+
+  if (overflow) {
+    const rest = items.slice(maxRows - 1);
+    const ry = y + padY + (maxRows - 1) * rowH;
+    const midY = ry + rowH / 2;
+    const restPnl = rest.reduce((s, it) => s + (it.pnl || 0) + (incFund && it.funding != null ? it.funding : 0), 0);
+    c.strokeStyle = "rgba(197, 208, 220, 0.09)";
+    c.lineWidth = 1;
+    c.beginPath(); c.moveTo(x + 22, Math.round(ry) + 0.5); c.lineTo(x + w - 22, Math.round(ry) + 0.5); c.stroke();
+    c.fillStyle = "#c5d0dc";
+    c.font = "500 18px Inter, system-ui, sans-serif";
+    c.textBaseline = "middle";
+    c.fillText(`+${rest.length} more`, x + 24, midY);
+    if (showUsd) {
+      c.textAlign = "right";
+      c.fillStyle = restPnl >= 0 ? "#2bd9a4" : "#f2546d";
+      c.font = "600 20px JetBrains Mono, monospace";
+      c.fillText(fmtSignedUsd(restPnl), x + w - 24, midY);
+      c.textAlign = "left";
+    }
+  }
+  c.restore();
+
+  c.strokeStyle = "rgba(197, 208, 220, 0.14)";
+  c.lineWidth = 1.5;
+  c.beginPath();
+  c.roundRect(x, y, w, h, r);
+  c.stroke();
 }
 
 function drawPnlCard(targetCv = $("#pnlCanvas"), phase = null) {
-  const d = pnlCardData, cv = targetCv;
-  if (!d || !cv) return;
-  const { W, H, showChart } = pnlCardDims();
+  const active = pnlActiveItems();
+  const cv = targetCv;
+  if (!active.length || !cv) return;
+  const d = active[0];
+  const { W, H, showChart, multi } = pnlCardDims();
   if (cv.id === "pnlCanvas") {
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
     cv.style.aspectRatio = `${W} / ${H}`;
@@ -10135,9 +10310,17 @@ function drawPnlCard(targetCv = $("#pnlCanvas"), phase = null) {
   const showUsd = $("#pnlOptUsd").checked, showPrices = $("#pnlOptPrices").checked;
   const padX = showChart ? 40 : 48;
   const bodyX = showChart ? 40 : 76;
-  const incFund = d.funding != null && $("#pnlOptFund").checked;
-  const effPnl = (d.pnl || 0) + (incFund ? d.funding : 0);
-  const effPct = incFund && d.margin ? (effPnl / d.margin) * 100 : d.pct;
+  const incFund = active.some((x) => x.funding != null) && $("#pnlOptFund").checked;
+  const fmtSignedUsd = (v) => `${v >= 0 ? "+" : "−"}$${Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+  const totalFund = active.reduce((s, x) => s + (x.funding || 0), 0);
+  const effPnl = multi
+    ? active.reduce((s, x) => s + (x.pnl || 0) + (incFund && x.funding != null ? x.funding : 0), 0)
+    : (d.pnl || 0) + (incFund && d.funding != null ? d.funding : 0);
+  const totalMargin = active.reduce((s, x) => s + (x.margin || 0), 0);
+  const effPct = multi
+    ? (totalMargin > 0 ? (effPnl / totalMargin) * 100 : null)
+    : (incFund && d.funding != null && d.margin ? (effPnl / d.margin) * 100 : d.pct);
   const pos = effPnl >= 0;
   const accent = pos ? "#2bd9a4" : "#f2546d";
   const pulse = phase === null ? 0.16 : 0.13 + 0.08 * (0.5 + 0.5 * Math.sin(phase * Math.PI * 2));
@@ -10157,15 +10340,16 @@ function drawPnlCard(targetCv = $("#pnlCanvas"), phase = null) {
   for (let y = 75; y < H; y += 75) { c.beginPath(); c.moveTo(0, y + 0.5); c.lineTo(W, y + 0.5); c.stroke(); }
 
   // 3. Soft radial glow behind hero PnL
-  const radX = showChart ? 320 : Math.round(W / 2);
+  const radX = showChart ? 310 : Math.round(W / 2);
   const rad = c.createRadialGradient(radX, 305, 20, radX, 305, 430);
   rad.addColorStop(0, accentGlow);
   rad.addColorStop(1, "rgba(0,0,0,0)");
   c.fillStyle = rad;
   c.fillRect(0, 0, W, H);
 
-  // 4. Right visual: stylized candlestick chart panel (optional)
-  if (showChart) drawPnlDefaultChart(c, d, pos, accent, phase);
+  // 4. Right visual: multi-position table OR single-position candlestick chart
+  if (multi) drawPnlMultiPanel(c, active, incFund, showUsd, fmtSignedUsd, phase);
+  else if (showChart) drawPnlDefaultChart(c, d, pos, accent, phase);
 
   // 5. Official LighterDeck square-L logo (top-left)
   const ox = padX, oy = 26, k = 52 / 64;
@@ -10208,36 +10392,53 @@ function drawPnlCard(targetCv = $("#pnlCanvas"), phase = null) {
   }
   c.textAlign = "left";
 
-  // 6. Symbol + Side + Leverage + Status pills
+  // 6. Title + Pills (single symbol OR multi-position summary)
   const symY = 156;
-  c.fillStyle = "#e6edf3";
-  c.font = `600 ${String(d.symbol).length > 9 ? 46 : 52}px Inter, system-ui, sans-serif`;
-  c.fillText(d.symbol, bodyX, symY);
-  let px = bodyX + c.measureText(d.symbol).width + 16;
+  if (multi) {
+    const isClosed = active.every((x) => x.status === "CLOSED");
+    const title = isClosed ? `${active.length} TRADES` : `${active.length} POSITIONS`;
+    c.fillStyle = "#e6edf3";
+    c.font = "600 46px Inter, system-ui, sans-serif";
+    c.fillText(title, bodyX, symY);
+    const px = bodyX + c.measureText(title).width + 16;
+    const stTxt = isClosed ? "CLOSED" : "OPEN";
+    c.font = "600 19px JetBrains Mono, monospace";
+    const sw2 = c.measureText(stTxt).width + 22;
+    c.fillStyle = "rgba(197,208,220,0.08)";
+    c.strokeStyle = "rgba(197,208,220,0.28)";
+    c.lineWidth = 1.5;
+    c.beginPath(); c.roundRect(px, symY - 18, sw2, 36, 8); c.fill(); c.stroke();
+    c.fillStyle = "#c5d0dc";
+    c.fillText(stTxt, px + 11, symY + 1);
+  } else {
+    c.fillStyle = "#e6edf3";
+    c.font = `600 ${String(d.symbol).length > 9 ? 46 : 52}px Inter, system-ui, sans-serif`;
+    c.fillText(d.symbol, bodyX, symY);
+    let px = bodyX + c.measureText(d.symbol).width + 16;
 
-  const sideTxt = d.leverage ? `${d.side} · ${d.leverage}x` : d.side;
-  const sideCol = d.side === "SHORT" ? "#f2546d" : d.side === "PAIR" ? "#58a6ff" : "#2bd9a4";
-  const sideBg = d.side === "SHORT" ? "rgba(242,84,109,0.14)" : d.side === "PAIR" ? "rgba(88,166,255,0.14)" : "rgba(43,217,164,0.14)";
-  c.font = "600 19px JetBrains Mono, monospace";
-  const sw1 = c.measureText(sideTxt).width + 24;
-  c.fillStyle = sideBg;
-  c.strokeStyle = sideCol;
-  c.lineWidth = 1.5;
-  c.beginPath(); c.roundRect(px, symY - 18, sw1, 36, 8); c.fill(); c.stroke();
-  c.fillStyle = sideCol;
-  c.fillText(sideTxt, px + 12, symY + 1);
-  px += sw1 + 10;
+    const sideTxt = d.leverage ? `${d.side} · ${d.leverage}x` : d.side;
+    const sideCol = d.side === "SHORT" ? "#f2546d" : d.side === "PAIR" ? "#58a6ff" : "#2bd9a4";
+    const sideBg = d.side === "SHORT" ? "rgba(242,84,109,0.14)" : d.side === "PAIR" ? "rgba(88,166,255,0.14)" : "rgba(43,217,164,0.14)";
+    c.font = "600 19px JetBrains Mono, monospace";
+    const sw1 = c.measureText(sideTxt).width + 24;
+    c.fillStyle = sideBg;
+    c.strokeStyle = sideCol;
+    c.lineWidth = 1.5;
+    c.beginPath(); c.roundRect(px, symY - 18, sw1, 36, 8); c.fill(); c.stroke();
+    c.fillStyle = sideCol;
+    c.fillText(sideTxt, px + 12, symY + 1);
+    px += sw1 + 10;
 
-  const stTxt = d.status;
-  const sw2 = c.measureText(stTxt).width + 22;
-  c.fillStyle = "rgba(197,208,220,0.08)";
-  c.strokeStyle = "rgba(197,208,220,0.28)";
-  c.beginPath(); c.roundRect(px, symY - 18, sw2, 36, 8); c.fill(); c.stroke();
-  c.fillStyle = "#c5d0dc";
-  c.fillText(stTxt, px + 11, symY + 1);
+    const stTxt = d.status;
+    const sw2 = c.measureText(stTxt).width + 22;
+    c.fillStyle = "rgba(197,208,220,0.08)";
+    c.strokeStyle = "rgba(197,208,220,0.28)";
+    c.beginPath(); c.roundRect(px, symY - 18, sw2, 36, 8); c.fill(); c.stroke();
+    c.fillStyle = "#c5d0dc";
+    c.fillText(stTxt, px + 11, symY + 1);
+  }
 
   // 7. Hero PnL
-  const fmtSignedUsd = (v) => `${v >= 0 ? "+" : "−"}$${Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const usdStr = fmtSignedUsd(effPnl);
   const pctStr = effPct != null && isFinite(effPct) ? `${effPct >= 0 ? "+" : "−"}${Math.abs(effPct).toFixed(2)}%` : null;
 
@@ -10256,13 +10457,30 @@ function drawPnlCard(targetCv = $("#pnlCanvas"), phase = null) {
       c.fillText("incl. funding", bodyX + 4, 376);
     }
   } else {
-    c.font = "700 92px JetBrains Mono, monospace";
+    const heroPx = usdStr.length >= 11 ? 64 : usdStr.length >= 9 ? 76 : 88;
+    c.font = `700 ${heroPx}px JetBrains Mono, monospace`;
     c.fillText(showUsd ? usdStr : (pos ? "+%" : "−%"), bodyX, 306);
   }
 
-  // 8. Entry / Mark (or Exit) prices + optional Funding column
-  if (showPrices || (incFund && showUsd)) {
-    const py = 502;
+  // 8. Bottom-left metrics: Entry/Mark/Funding (single) OR Winners/Total Funding (multi)
+  const py = 502;
+  if (multi) {
+    const wins = active.filter((x) => ((x.pnl || 0) + (incFund && x.funding != null ? x.funding : 0)) >= 0).length;
+    c.font = "600 19px Inter, system-ui, sans-serif";
+    c.fillStyle = "#c5d0dc";
+    c.fillText("WINNERS", bodyX, py);
+    c.font = "600 36px JetBrains Mono, monospace";
+    c.fillStyle = "#e6edf3";
+    c.fillText(`${wins} / ${active.length}`, bodyX, py + 44);
+    if (incFund && showUsd) {
+      c.font = "600 19px Inter, system-ui, sans-serif";
+      c.fillStyle = "#c5d0dc";
+      c.fillText("FUNDING", bodyX + 240, py);
+      c.font = "600 36px JetBrains Mono, monospace";
+      c.fillStyle = totalFund >= 0 ? "#2bd9a4" : "#f2546d";
+      c.fillText(fmtSignedUsd(totalFund), bodyX + 240, py + 44);
+    }
+  } else if (showPrices || (incFund && showUsd)) {
     const three = showPrices && incFund && showUsd;
     const step = three ? (showChart ? 202 : 210) : 295;
     const valFont = three ? "600 29px JetBrains Mono, monospace" : "600 36px JetBrains Mono, monospace";
@@ -10305,15 +10523,41 @@ function drawPnlCard(targetCv = $("#pnlCanvas"), phase = null) {
 
 function wirePnlModal() {
   $("#btab-trades").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-share-trade]");
-    if (b) { e.stopPropagation(); openPnlCardTrade(+b.dataset.shareTrade); }
+    const b = e.target.closest("[data-share-open]");
+    if (b) { e.stopPropagation(); openPnlCardTrades(); }
   });
+  $("#pnlPick").onclick = (e) => {
+    const all = e.target.closest("[data-pnl-all]");
+    if (all) {
+      pnlSel = pnlSel.size === pnlItems.length ? new Set([0]) : new Set(pnlItems.map((_, i) => i));
+    } else {
+      const chip = e.target.closest("[data-pnl-idx]");
+      if (!chip) return;
+      const idx = +chip.dataset.pnlIdx;
+      if (pnlSel.has(idx)) {
+        if (pnlSel.size === 1) return; // keep at least 1 selected
+        pnlSel.delete(idx);
+      } else {
+        pnlSel.add(idx);
+      }
+    }
+    const active = pnlActiveItems();
+    if (active.length === 1) ensurePnlCandles(active[0]);
+    renderPnlPick();
+    syncPnlOpts();
+    drawPnlCard();
+  };
   $("#pnlClose").onclick = closePnlCard;
   $("#pnlShade").onclick = closePnlCard;
   $("#pnlOptUsd").onchange = () => drawPnlCard();
   $("#pnlOptPrices").onchange = () => drawPnlCard();
   $("#pnlOptChart").onchange = () => drawPnlCard();
   $("#pnlOptFund").onchange = () => drawPnlCard();
+  const pnlFileSlug = () => {
+    const active = pnlActiveItems();
+    if (active.length > 1) return `${active.length}-${active.every((x) => x.status === "CLOSED") ? "trades" : "positions"}`;
+    return String(active[0].symbol).replace(/[^a-z0-9]/gi, "-");
+  };
   const renderStaticExport = () => {
     const { W, H } = pnlCardDims();
     const off = document.createElement("canvas");
@@ -10322,17 +10566,16 @@ function wirePnlModal() {
     return off;
   };
   $("#pnlDownload").onclick = () => {
-    const d = pnlCardData;
-    if (!d) return;
+    if (!pnlActiveItems().length) return;
     const off = renderStaticExport();
     const a = document.createElement("a");
-    a.download = `lighterdeck-${String(d.symbol).replace(/[^a-z0-9]/gi, "-")}-pnl.png`.toLowerCase();
+    a.download = `lighterdeck-${pnlFileSlug()}-pnl.png`.toLowerCase();
     a.href = off.toDataURL("image/png");
     a.click();
   };
   $("#pnlGif").onclick = async () => {
-    const btn = $("#pnlGif"), d = pnlCardData;
-    if (!d || typeof PnlGif === "undefined") return;
+    const btn = $("#pnlGif");
+    if (!pnlActiveItems().length || typeof PnlGif === "undefined") return;
     btn.classList.add("b-busy");
     try {
       await new Promise((r) => setTimeout(r, 20)); // let button paint busy state
@@ -10349,7 +10592,7 @@ function wirePnlModal() {
       const bytes = PnlGif.encode(w, h, frames, 8);
       const url = URL.createObjectURL(new Blob([bytes], { type: "image/gif" }));
       const a = document.createElement("a");
-      a.download = `lighterdeck-${String(d.symbol).replace(/[^a-z0-9]/gi, "-")}-pnl.gif`.toLowerCase();
+      a.download = `lighterdeck-${pnlFileSlug()}-pnl.gif`.toLowerCase();
       a.href = url;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
@@ -10358,7 +10601,7 @@ function wirePnlModal() {
     }
   };
   $("#pnlCopy").onclick = () => {
-    if (!pnlCardData) return;
+    if (!pnlActiveItems().length) return;
     const off = renderStaticExport();
     off.toBlob(async (blob) => {
       if (!blob) return;

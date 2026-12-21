@@ -915,6 +915,7 @@ const EN = {
   "Mostra importo ($)": "Show amount ($)",
   "Mostra Entry / Mark": "Show Entry / Mark",
   "Mostra grafico": "Show chart",
+  "Tutte": "All",
   "Includi funding": "Include funding",
   "Scarica PNG": "Download PNG",
   "Scarica GIF": "Download GIF",
