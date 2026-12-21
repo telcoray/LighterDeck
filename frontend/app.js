@@ -3406,7 +3406,29 @@ function askConfirm(key, text) {
   return false;
 }
 
+const busyQbtns = new Map();
+function markBusyQbtns() {
+  for (const el of $$(".qbtn button.q-busy")) {
+    if (!busyQbtns.has(el.dataset.ck)) { el.classList.remove("q-busy"); el.style.width = ""; }
+  }
+  for (const [ck, w] of busyQbtns) {
+    for (const el of $$(`.qbtn button[data-ck="${ck}"]`)) {
+      if (w) el.style.width = w + "px";
+      el.classList.add("q-busy");
+    }
+  }
+}
+async function runPosBusy(ck, fn) {
+  if (busyQbtns.has(ck)) return;
+  const el = $(`.qbtn button[data-ck="${ck}"]`);
+  busyQbtns.set(ck, el ? el.offsetWidth : 0);
+  markBusyQbtns();
+  try { return await fn(); }
+  finally { busyQbtns.delete(ck); markBusyQbtns(); }
+}
+
 function markConfirm() {
+  markBusyQbtns();
   if (!pendingConfirm) return;
   for (const el of $$(`[data-ck="${pendingConfirm.key}"]`)) {
     if (!el.classList.contains("confirming")) {
@@ -5666,11 +5688,14 @@ async function loadPairs() {
 }
 
 async function closePair(id, f) {
-  try {
-    await api(`/pairs/${encodeURIComponent(id)}/close?fraction=${f / 100}`, { method: "POST" });
-    toast(t("Chiusura {f}% della coppia: ordini accettati", { f }), "ok");
-  } catch (err) { toast(err.message, true); }
-  loadOrders(true);
+  const ck = f === 100 ? `pclose:${id}` : `pclose:${id}:${f}`;
+  return runPosBusy(ck, async () => {
+    try {
+      await api(`/pairs/${encodeURIComponent(id)}/close?fraction=${f / 100}`, { method: "POST" });
+      toast(t("Chiusura {f}% della coppia: ordini accettati", { f }), "ok");
+    } catch (err) { toast(err.message, true); }
+    loadOrders(true);
+  });
 }
 
 // open orders on the markets in use (positions + charts); fresh skips the server's few-second cache
@@ -7824,9 +7849,13 @@ function wire() {
     const b = e.target.closest("[data-close]");
     if (!b) return;
     const mid = +b.dataset.close, f = +b.dataset.f;
-    if (f === 100 && !askConfirm(`close:${mid}`, t("Chiudi tutto"))) return;
-    if (f < 100 && !askConfirm(`close:${mid}:${f}`, t("Conferma {f}%", { f }))) return;
-    try { await api(`/close?market_id=${mid}&fraction=${f / 100}`, { method: "POST" }); toast(t("Chiusura {f}%: ordine accettato", { f }), "ok"); } catch (err) { toast(err.message, true); }
+    const ck = f === 100 ? `close:${mid}` : `close:${mid}:${f}`;
+    if (f === 100 && !askConfirm(ck, t("Chiudi tutto"))) return;
+    if (f < 100 && !askConfirm(ck, t("Conferma {f}%", { f }))) return;
+    return runPosBusy(ck, async () => {
+      try { await api(`/close?market_id=${mid}&fraction=${f / 100}`, { method: "POST" }); toast(t("Chiusura {f}%: ordine accettato", { f }), "ok"); }
+      catch (err) { toast(err.message, true); }
+    });
   };
   $("#btab-alerts").onchange = (e) => {
     const c = e.target.closest("[data-auto]");
@@ -9169,8 +9198,11 @@ async function hotkeyClose(m, fraction) {
   if (!pos) return toast(t("Nessuna posizione su {sym}", { sym: m.symbol }), true);
   const key = fraction >= 1 ? `close:${m.id}` : `hk:half:${m.id}`;
   if (!hotkeyConfirm(key, t(fraction >= 1 ? "Premi di nuovo F: chiudi {sym}" : "Premi di nuovo H: chiudi metà {sym}", { sym: m.symbol }))) return;
-  try { await api(`/close?market_id=${m.id}&fraction=${fraction}`, { method: "POST" }); toast(t("Chiusura {f}%: ordine accettato", { f: Math.round(fraction * 100) }), "ok"); }
-  catch (err) { toast(err.message, true); }
+  const ck = fraction >= 1 ? `close:${m.id}` : `close:${m.id}:${Math.round(fraction * 100)}`;
+  return runPosBusy(ck, async () => {
+    try { await api(`/close?market_id=${m.id}&fraction=${fraction}`, { method: "POST" }); toast(t("Chiusura {f}%: ordine accettato", { f: Math.round(fraction * 100) }), "ok"); }
+    catch (err) { toast(err.message, true); }
+  });
 }
 
 // one market order for twice the size: the other side, same size; a second click or press confirms
@@ -9181,8 +9213,10 @@ async function reversePosition(mid, viaKey = false) {
   const ok = viaKey ? hotkeyConfirm(`reverse:${mid}`, t("Premi di nuovo R: reverse {sym} a {side}", { sym: m.symbol, side: to }))
     : askConfirm(`reverse:${mid}`, t("Conferma → {side}", { side: to }));
   if (!ok) return;
-  try { await api(`/reverse?market_id=${mid}`, { method: "POST" }); toast(t("Reverse accettato: {sym} {side}", { sym: m.symbol, side: to }), "ok"); loadOrders(true); }
-  catch (err) { toast(err.message, true); }
+  return runPosBusy(`reverse:${mid}`, async () => {
+    try { await api(`/reverse?market_id=${mid}`, { method: "POST" }); toast(t("Reverse accettato: {sym} {side}", { sym: m.symbol, side: to }), "ok"); loadOrders(true); }
+    catch (err) { toast(err.message, true); }
+  });
 }
 
 async function hotkeyCancel(m) {

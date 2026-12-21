@@ -724,6 +724,10 @@ body.dragging-line, body.dragging-line * { cursor: ns-resize !important; user-se
 .execute.confirming { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--amber); }
 .qbtn button.confirming, .rule .actions button.confirming { border-color: var(--amber); color: var(--amber); }
 .qbtn button.confirming { background: color-mix(in srgb, var(--amber) 16%, transparent); font-weight: 600; white-space: nowrap; overflow: hidden; }
+.qbtn button.q-busy { position: relative; pointer-events: none; color: transparent !important; border-color: var(--amber); background: color-mix(in srgb, var(--amber) 14%, transparent); }
+.qbtn button.q-busy span { visibility: hidden; }
+.qbtn button.q-busy::after { display: none !important; }
+.qbtn button.q-busy::before { content: ""; position: absolute; top: 50%; left: 50%; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border: 1.6px solid var(--amber); border-right-color: transparent; border-radius: 50%; animation: b-spin .65s linear infinite; }
 .ticket-msg { margin-top: 10px; padding: 9px 10px; border-radius: var(--r); font-size: 11px; line-height: 1.45; border: 1px solid var(--line-2); color: var(--text-2); }
 .ticket-msg.ok { border-color: rgba(43,217,164,.3); color: var(--green); background: var(--green-soft); }
 .ticket-msg.err { border-color: rgba(242,84,109,.3); color: var(--red); background: var(--red-soft); }
