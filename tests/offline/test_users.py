@@ -37,11 +37,13 @@ class FakeEngine:
 
 
 class FakeGo:
+    accepts = True  # whether Lighter accepts the revoke
+
     async def start_user(self, account, index, key, folder):
         return FakeEngine(index)
 
-    async def stop_user(self, account):
-        pass
+    async def stop_user(self, account, revoke=False):
+        return revoke and self.accepts
 
 
 def check(name, ok):
@@ -69,6 +71,9 @@ async def main():
     third = U.Users(None, None, None, go=FakeGo())
     await third.start()
     check("after a restart each key's type is known", third.schnorr == {8} and set(third.engines) == {7, 8})
+    check("turning off says the key was revoked", await third.turn_off(7, revoke=True) is True and not third._dir(7).exists())
+    third.go.accepts = False
+    check("a revoke Lighter refuses is told, the key is deleted anyway", await third.turn_off(8, revoke=True) is False and not third._dir(8).exists())
 
 
 try:

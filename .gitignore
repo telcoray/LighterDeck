@@ -18,5 +18,6 @@ __pycache__/
 .DS_Store
 Thumbs.db
 
-# local Claude Code settings
+# local agent settings and rules
 .claude/
+AGENTS.md

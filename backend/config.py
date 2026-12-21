@@ -67,7 +67,6 @@ ENGINE_FAST = _env("ENGINE_FAST", "").lower() in ("1", "true", "yes")
 REFERRAL_URL = _env("REFERRAL_URL", "https://app.lighter.xyz/?referral=7658993U&source=none")  # "open a Lighter account": the project's referral
 GITHUB_URL = "https://github.com/telcoray/LighterDeck"
 SITE_URL = _env("SITE_URL", "https://lighterdeck.xyz").rstrip("/")
-GIPHY_API_KEY = _env("GIPHY_API_KEY", "").strip()
 # the same LighterDeck on Lighter's other networks, one site each (the badge at the top right switches between
 # them): "mainnet=https://lighterdeck.xyz,testnet=https://testnet.lighterdeck.xyz". Empty: no switch.
 NETWORK_SITES = {k.strip(): v.strip().rstrip("/") for k, v in

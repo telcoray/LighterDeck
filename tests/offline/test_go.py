@@ -31,6 +31,7 @@ class FakeLighter:
         self.txs = []          # (time received, decoded tx_info)
         self.orders = {}       # coi -> order as accountActiveOrders lists it
         self.nonce = 0
+        self.refuse_revoke = False
         self.ws = set()
         self.book_nonce = 1
         self.bid, self.ask = 100000.0, 100000.5
@@ -65,6 +66,8 @@ class FakeLighter:
     # a signed transaction, from REST or the websocket (where tx_info is an object, as Lighter wants it there)
     def accept(self, tx):
         self.txs.append((time.perf_counter(), tx))
+        if "PubKey" in tx and self.refuse_revoke:
+            return {"code": 21000, "message": "refused"}
         if "ClientOrderIndex" in tx:  # a new order rests on the book
             self.orders[tx["ClientOrderIndex"]] = {
                 "order_index": 9000 + len(self.orders), "client_order_index": tx["ClientOrderIndex"], "market_index": 1,
@@ -266,6 +269,18 @@ async def main():
         await host.stop_user(777)
         st = await asyncio.to_thread(host.call, "GET", "/v1/state?since=-1")
         check("visitor engine stopped", "777" not in st["engines"], list(st["engines"]))
+
+        # ---- turning automations off revokes the key with its own signature, for both kinds of key
+        for kind, key, zero in (("Schnorr", "01" + "00" * 39, "00" * 40), ("ECDSA", "0x" + "11" * 32, "02" + "00" * 32)):
+            for refuse in (False, True):
+                fake.refuse_revoke = refuse
+                await host.start_user(778, 6, key, Path(os.environ["DATA_DIR"]) / "users" / "778")
+                n = len(fake.txs)
+                done = await host.stop_user(778, revoke=True)
+                sent = [tx for _, tx in fake.txs[n:] if "PubKey" in tx]
+                check(f"{kind} key: revoke {'refused is reported' if refuse else 'accepted'}", done is not refuse, done)
+                check(f"{kind} key: the zero key, no wallet signature", bool(sent) and sent[0]["ApiKeyIndex"] == 6
+                      and bytes(sent[0]["PubKey"]).hex() == zero and not sent[0].get("L1Sig"), sent)
     finally:
         await host.close()
     check("ldengine stopped with the server", host.proc.returncode is not None)

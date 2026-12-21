@@ -5822,13 +5822,16 @@ function goToMarket(sym) {
 function aggregateTrades(fills) {
   const byOrder = new Map();
   for (const f of fills) {
+    const closed = f.pnl == null ? 0 : f.closed ?? f.size; // paper fills from before `closed` was kept have no such field
     const key = `${f.market_id}:${f.side}:${f.order_id ?? f.ts}`;
     const g = byOrder.get(key);
-    if (!g) { byOrder.set(key, { ...f, fills: 1, first: f.ts, roles: new Set([f.role]) }); continue; }
+    if (!g) { byOrder.set(key, { ...f, closed, closed_usd: closed * f.price, fills: 1, first: f.ts, roles: new Set([f.role]) }); continue; }
     g.fills += 1;
     g.size += f.size;
     g.usd += f.usd;
     g.pnl += f.pnl;
+    g.closed += closed;
+    g.closed_usd += closed * f.price;
     g.fee = (g.fee || 0) + (f.fee || 0);
     g.ts = Math.max(g.ts, f.ts);
     g.first = Math.min(g.first, f.ts);
@@ -9468,7 +9471,7 @@ function wireKeyDialog() {
       renderKeyDevices();
       toast(res && res.revoked
         ? t("Automazioni disattivate: chiave revocata su Lighter e cancellata dal server")
-        : t("Automazioni disattivate: la chiave è stata cancellata dal server"));
+        : t("Automazioni disattivate e chiave cancellata dal server, ma la revoca su Lighter non è confermata: controlla l'API key {k} su Lighter e revocala lì", { k: res && res.api_key_index != null ? "#" + res.api_key_index : "" }), !(res && res.revoked));
     } catch (err) { toast(err.message, true); }
   };
   // one-time Lighter Partner Attribution / integrator fee approval modal (Plus/Advanced accounts)
@@ -9766,13 +9769,9 @@ async function init() {
 
 // ================= PnL share card (100% client-side canvas) =================
 const SHARE_ICO = `<svg viewBox="0 0 14 14" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 2.5H3a1 1 0 0 0-1 1v7.5a1 1 0 0 0 1 1h7.5a1 1 0 0 0 1-1V8.5M8.5 2h3.5v3.5M6 8l6-6"/></svg>`;
-const PNL_GIF_MAX = 10;
 let pnlCardData = null;
 let pnlItems = [];
 let pnlSel = new Set();
-let pnlGifs = (load("pnlGifs", []) || []).slice(0, PNL_GIF_MAX);
-let pnlGifSel = null;
-let pnlGifResults = [];
 
 function buildPosCardItem(p) {
   const m = byId[p.market_id];
@@ -9839,9 +9838,11 @@ function buildPairCardItem(x) {
 function buildTradeCardItem(r) {
   const m = byId[r.market_id];
   const wasLong = r.side === "sell";
-  const size = Math.abs(r.size || 0);
-  const entry = size > 0 ? (wasLong ? r.price - r.pnl / size : r.price + r.pnl / size) : null;
-  const pct = entry && entry > 0 ? ((wasLong ? r.price - entry : entry - r.price) / entry) * 100 : null;
+  // only the part that closed the position made this PnL: a reverse is one order for twice the size
+  const size = Math.abs(r.closed ?? r.size ?? 0);
+  const exit = r.closed_usd && size ? r.closed_usd / size : r.price;
+  const entry = size > 0 ? (wasLong ? exit - r.pnl / size : exit + r.pnl / size) : null;
+  const pct = entry && entry > 0 ? ((wasLong ? exit - entry : entry - exit) / entry) * 100 : null;
   return {
     marketId: r.market_id,
     symbol: r.symbol,
@@ -9850,14 +9851,14 @@ function buildTradeCardItem(r) {
     status: "CLOSED",
     pnl: r.pnl,
     funding: null,
-    margin: 0,
+    margin: entry && entry > 0 ? entry * size : 0, // no leverage known: the % is on the value at entry
     pct,
     entryLabel: "AVG ENTRY",
     entryVal: entry && entry > 0 ? fp(entry, m) : "—",
     entryNum: entry && entry > 0 ? entry : null,
     exitLabel: "EXIT PRICE",
-    exitVal: fp(r.price, m),
-    exitNum: r.price,
+    exitVal: fp(exit, m),
+    exitNum: exit,
     ts: r.ts || Date.now(),
     paper: Paper.on,
   };
@@ -9891,25 +9892,30 @@ function pnlActiveItems() {
 
 function ensurePnlCandles(data) {
   if (!data || data.candles || data._candlesReq) return;
-  const match = (panels || []).find((p) => p && p.cfg && p.cfg.symbol === data.symbol && p.data && p.data.size >= 8);
+  const closed = data.status === "CLOSED";
+  const match = !closed && (panels || []).find((p) => p && p.cfg && p.cfg.symbol === data.symbol && p.data && p.data.size >= 8);
   if (match) {
     data.candles = [...match.data.values()].slice(-28);
     data.tf = match.cfg.tf || "1h";
     return;
   }
   data._candlesReq = true;
-  const tf = "1h";
+  // a closed trade shows the candles up to its close: asked back to that time, in hundreds so requests are shared
+  const back = closed ? (Date.now() - data.ts) / 3600e3 : 0;
+  const tf = back + 30 > 1000 ? "1d" : "1h", secs = tf === "1d" ? 86400 : 3600;
+  const count = closed ? Math.min(1000, Math.ceil((back * 3600 / secs + 30) / 100) * 100) : 28;
   const req = data.pairIds
-    ? Promise.all(data.pairIds.map((id) => api(`/candles?market_id=${id}&resolution=${tf}&count=28`))).then(([a, b]) => ratioCandles(a, b))
+    ? Promise.all(data.pairIds.map((id) => api(`/candles?market_id=${id}&resolution=${tf}&count=${count}`))).then(([a, b]) => ratioCandles(a, b))
     : data.marketId != null
-      ? api(`/candles?market_id=${data.marketId}&resolution=${tf}&count=28`)
+      ? api(`/candles?market_id=${data.marketId}&resolution=${tf}&count=${count}`)
       : Promise.resolve(null);
   req.then((bars) => {
+    if (bars && closed) bars = bars.filter((b) => b.time * 1000 <= data.ts);
     if (!bars || bars.length < 4) return;
     data.candles = bars.slice(-28);
     data.tf = tf;
     if (pnlActiveItems().length === 1 && pnlActiveItems()[0] === data) drawPnlCard();
-  }).catch(() => {});
+  }).catch(() => { data._candlesReq = false; }); // asked again when the card is next picked
 }
 
 function syncPnlOpts() {
@@ -9955,88 +9961,15 @@ function closePnlCard() {
   $("#pnlModal").classList.add("hidden");
 }
 
-function syncPnlGifLive() {
-  const img = $("#pnlGifLive");
-  if (!img) return;
-  if (pnlGifSel && pnlGifSel.url) {
-    if (img.src !== pnlGifSel.url) img.src = pnlGifSel.url;
-    img.classList.remove("hidden");
-  } else {
-    img.classList.add("hidden");
-    img.removeAttribute("src");
-  }
-}
-
-function renderPnlGifFavs() {
-  const box = $("#pnlGifFavs");
-  if (!box) return;
-  const selId = pnlGifSel ? pnlGifSel.id : "";
-  const noneBtn = `<button type="button" class="pnl-gif-none${!selId ? " on" : ""}" data-gif-none>${t("Default")}</button>`;
-  const favs = pnlGifs.map((g, i) => `<div class="pnl-gif-thumb${selId === g.id ? " on" : ""}" data-gif-pick="fav:${i}" title="${esc(g.title || "GIF")}">`
-    + `<img src="${esc(g.preview)}" alt="" loading="lazy">`
-    + `<button type="button" class="pnl-gif-star saved" data-gif-unfav="${i}" title="${t("Rimuovi dai preferiti")}">★</button></div>`).join("");
-  box.innerHTML = noneBtn + favs;
-}
-
-function renderPnlGifGrid() {
-  const box = $("#pnlGifGrid");
-  if (!box) return;
-  if (!pnlGifResults.length) { box.classList.add("hidden"); box.innerHTML = ""; return; }
-  const selId = pnlGifSel ? pnlGifSel.id : "";
-  const favIds = new Set(pnlGifs.map((g) => g.id));
-  box.classList.remove("hidden");
-  box.innerHTML = pnlGifResults.map((g, i) => {
-    const saved = favIds.has(g.id);
-    return `<div class="pnl-gif-thumb${selId === g.id ? " on" : ""}" data-gif-pick="res:${i}" title="${esc(g.title || "GIF")}">`
-      + `<img src="${esc(g.preview)}" alt="" loading="lazy">`
-      + `<button type="button" class="pnl-gif-star${saved ? " saved" : ""}" data-gif-fav="${i}" title="${t(saved ? "Rimuovi dai preferiti" : "Salva nei preferiti (max 10)")}">${saved ? "★" : "☆"}</button></div>`;
-  }).join("");
-}
-
-function togglePnlGifFav(g) {
-  const idx = pnlGifs.findIndex((x) => x.id === g.id);
-  if (idx >= 0) {
-    pnlGifs.splice(idx, 1);
-  } else {
-    if (pnlGifs.length >= PNL_GIF_MAX) {
-      toast(t("Puoi salvare al massimo {n} GIF preferite", { n: PNL_GIF_MAX }), true);
-      return;
-    }
-    pnlGifs.unshift({ id: g.id, title: g.title || "", preview: g.preview, url: g.url });
-  }
-  store("pnlGifs", pnlGifs);
-  renderPnlGifFavs();
-  renderPnlGifGrid();
-}
-
-function drawCoverMedia(c, media, x, y, w, h, r) {
-  const mw = media.displayWidth || media.naturalWidth || media.width || 0;
-  const mh = media.displayHeight || media.naturalHeight || media.height || 0;
-  if (!mw || !mh) return;
-  const scale = Math.max(w / mw, h / mh);
-  const dw = mw * scale, dh = mh * scale;
-  c.save();
-  c.beginPath();
-  c.roundRect(x, y, w, h, r);
-  c.clip();
-  c.drawImage(media, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
-  c.restore();
-  c.strokeStyle = "rgba(255,255,255,0.14)";
-  c.lineWidth = 1.5;
-  c.beginPath();
-  c.roundRect(x, y, w, h, r);
-  c.stroke();
-}
-
 function drawPnlDefaultChart(c, d, pos, accent, phase) {
   const x = 656, y = 104, w = 504, h = 484, r = 16;
   const dir = d.side === "SHORT" ? (pos ? -1 : 1) : (pos ? 1 : -1);
 
   let candles = [], entryNorm = null, hasVol = true;
   if (d.candles && d.candles.length >= 4) {
-    // Use real asset candles from Lighter (clone last bar with live mark price for open positions)
+    // Use real asset candles from Lighter (cloned; the last bar ends at the mark price, or at the exit of a closed trade)
     const raw = d.candles.map((b) => ({ o: +b.open, h: +b.high, l: +b.low, cl: +b.close, vol: +(b.volume || 0) }));
-    if (d.status === "OPEN" && d.exitNum > 0 && isFinite(d.exitNum)) {
+    if (d.exitNum > 0 && isFinite(d.exitNum)) {
       const last = raw[raw.length - 1];
       last.cl = d.exitNum;
       if (d.exitNum > last.h) last.h = d.exitNum;
@@ -10299,7 +10232,7 @@ function drawPnlMultiPanel(c, items, incFund, showUsd, fmtSignedUsd, phase) {
     } else {
       c.fillStyle = col;
       c.font = `700 ${spec.val}px JetBrains Mono, monospace`;
-      c.fillText(showUsd ? usdTxt : (pos ? "+%" : "−%"), x + w - spec.padX, midY);
+      c.fillText(showUsd ? usdTxt : "—", x + w - spec.padX, midY);
     }
     c.textAlign = "left";
     c.restore();
@@ -10502,7 +10435,7 @@ function drawPnlCard(targetCv = $("#pnlCanvas"), phase = null) {
   } else {
     const heroPx = usdStr.length >= 11 ? 64 : usdStr.length >= 9 ? 76 : 88;
     c.font = `700 ${heroPx}px JetBrains Mono, monospace`;
-    c.fillText(showUsd ? usdStr : (pos ? "+%" : "−%"), bodyX, 306);
+    c.fillText(showUsd ? usdStr : "—", bodyX, 306);
   }
 
   // 8. Bottom-left metrics: Entry/Mark/Funding (single) OR Winners/Total Funding (multi)

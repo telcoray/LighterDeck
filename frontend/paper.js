@@ -102,10 +102,11 @@ const Paper = (() => {
     const m = mkt(id);
     const pos = S.positions[id] || { size: 0, entry: 0, rpnl: 0 };
     const fee = Math.abs(qty) * price * ((role === "maker" ? m.maker_fee : m.taker_fee) || 0);
-    let pnl = 0;
+    let pnl = 0, closed = 0; // closed: the part of the fill that reduces the position (a flip closes less than its size)
     const newSize = roundSize(pos.size + qty, m);
     if (pos.size && Math.sign(qty) !== Math.sign(pos.size)) {
-      pnl = (price - pos.entry) * Math.min(Math.abs(qty), Math.abs(pos.size)) * Math.sign(pos.size);
+      closed = Math.min(Math.abs(qty), Math.abs(pos.size));
+      pnl = (price - pos.entry) * closed * Math.sign(pos.size);
       if (newSize && Math.sign(newSize) !== Math.sign(pos.size)) pos.entry = price; // flipped
     } else if (newSize) {
       pos.entry = (Math.abs(pos.size) * pos.entry + Math.abs(qty) * price) / Math.abs(newSize);
@@ -123,7 +124,7 @@ const Paper = (() => {
       delete S.exits[id];
     }
     S.trades.unshift({ ts: now(), market_id: +id, symbol: m.symbol, side: qty > 0 ? "buy" : "sell", size: Math.abs(qty),
-      price, usd: Math.abs(qty) * price, role, pnl, fee, order_id: orderId || S.next++ });
+      price, usd: Math.abs(qty) * price, role, pnl, closed, fee, order_id: orderId || S.next++ });
     if (S.trades.length > MAX_TRADES) S.trades.length = MAX_TRADES;
     changed = true;
   }

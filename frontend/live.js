@@ -553,16 +553,16 @@ const Live = (() => {
     return list;
   }
 
-  // realized PnL of each fill from the position before it (the server's realized_pnl, see lighter_api.py)
+  // [realized PnL, size closed] of each fill from the position before it (the server's realized_pnl, see lighter_api.py)
   function realizedPnl(fills, positions) {
     const after = { ...positions };
     return fills.map((f) => {
       let signed = (after[f.market_id] || 0) - f.side * f.size;
       if (Math.abs(Math.abs(signed) - f.before) > Math.max(1e-9, f.before * 1e-6)) signed = Math.sign(signed || -f.side) * f.before;
       after[f.market_id] = signed;
-      if (f.self_trade || f.before <= 0 || signed * f.side > 0) return null;
+      if (f.self_trade || f.before <= 0 || signed * f.side > 0) return [null, 0];
       const closed = Math.min(f.size, f.before), entryPx = f.entry_quote / f.before;
-      return +((signed > 0 ? 1 : -1) * closed * (f.price - entryPx)).toFixed(6);
+      return [+((signed > 0 ? 1 : -1) * closed * (f.price - entryPx)).toFixed(6), closed];
     });
   }
 
@@ -590,7 +590,7 @@ const Live = (() => {
     });
     const real = {};
     for (const p of (acc || {}).positions || []) if (marketId === null || p.market_id === marketId) real[p.market_id] = p.size / (byId[p.market_id] || { multiplier: 1 }).multiplier;
-    realizedPnl(fills, real).forEach((pnl, i) => (out[i].pnl = pnl));
+    realizedPnl(fills, real).forEach(([pnl, closed], i) => { out[i].pnl = pnl; out[i].closed = dispSize(byId[out[i].market_id], closed); });
     return out;
   }
 

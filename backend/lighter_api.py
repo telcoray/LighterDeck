@@ -67,7 +67,8 @@ def _fee_rate(tick):
 
 
 def realized_pnl(fills, positions):
-    """Realized PnL of each fill (None for fills that only open or add), in USD, before fees and funding.
+    """(realized PnL, size closed) of each fill: the PnL in USD, before fees and funding, None for fills that only
+    open or add; the size is the part of the fill that closed a position (a flip closes less than its size).
 
     Lighter's fills stopped carrying their PnL, but each still has the position size and entry
     value (avg entry x size) just before it. The size has no sign, so the direction is found by
@@ -82,11 +83,11 @@ def realized_pnl(fills, positions):
             signed = math.copysign(before, signed or -side)
         after[f["market_id"]] = signed
         if f["self_trade"] or before <= 0 or signed * side > 0:  # opens or adds to the position
-            out.append(None)
+            out.append((None, 0.0))
             continue
         closed = min(size, before)  # a flip closes the old position, the rest opens a new one
         entry = f["entry_quote"] / before
-        out.append(round((1 if signed > 0 else -1) * closed * (f["price"] - entry), 6))
+        out.append((round((1 if signed > 0 else -1) * closed * (f["price"] - entry), 6), closed))
     return out
 
 
@@ -475,8 +476,9 @@ class LighterAPI:
             })
         real_positions = {mid: size / self.markets[mid].multiplier if mid in self.markets else size
                           for mid, size in (positions or {}).items()}
-        for row, pnl in zip(out, realized_pnl(fills, real_positions)):
-            row["pnl"] = pnl
+        for row, (pnl, closed) in zip(out, realized_pnl(fills, real_positions)):
+            m = self.markets.get(row["market_id"])
+            row["pnl"], row["closed"] = pnl, m.disp_size(closed) if m else closed
         return [r for r in out if not since_ms or r["ts"] >= since_ms]
 
     async def pnl_points(self, start, end, resolution="1d"):

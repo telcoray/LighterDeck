@@ -548,9 +548,6 @@ func (t *Trader) WarmNonce(ctx context.Context) error {
 	return nil
 }
 
-// send signs one transaction with the cached next nonce (fetched once per key and incremented locally) and sends it.
-// Any send error invalidates the cached nonce; a refused nonce (e.g. when the Python server used the same key) is
-// refreshed from Lighter and retried once.
 // RevokeSelf revokes this API key on Lighter using its own L2 signature (no L1 wallet signature required).
 // Open orders on Lighter are untouched.
 func (t *Trader) RevokeSelf(ctx context.Context) error {
@@ -570,6 +567,9 @@ func (t *Trader) RevokeSelf(ctx context.Context) error {
 	})
 }
 
+// send signs one transaction with the cached next nonce (fetched once per key and incremented locally) and sends it.
+// Any send error invalidates the cached nonce; a refused nonce (e.g. when the Python server used the same key) is
+// refreshed from Lighter and retried once.
 func (t *Trader) send(ctx context.Context, what string, sign func(tx *lgclient.TxClient, ops *lgtypes.TransactOpts) (txtypes.TxInfo, error)) error {
 	t.sendMu.Lock()
 	defer t.sendMu.Unlock()
