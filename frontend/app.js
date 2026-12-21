@@ -10054,28 +10054,13 @@ function drawPnlDefaultChart(c, d, pos, accent, phase) {
     c.restore();
   }
 
-  // Gradient area fill beneath the price trajectory
-  const areaGrad = c.createLinearGradient(0, y + padT, 0, y + h);
-  areaGrad.addColorStop(0, pos ? "rgba(43, 217, 164, 0.24)" : "rgba(242, 84, 109, 0.24)");
-  areaGrad.addColorStop(0.75, pos ? "rgba(43, 217, 164, 0.04)" : "rgba(242, 84, 109, 0.04)");
-  areaGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
-  c.fillStyle = areaGrad;
-  c.beginPath();
-  c.moveTo(xOf(0), y + h);
-  c.lineTo(xOf(0), yOf(candles[0].cl));
-  for (let i = 1; i <= lastFull; i++) c.lineTo(xOf(i), yOf(candles[i].cl));
-  c.lineTo(tipX, tipY);
-  c.lineTo(tipX, y + h);
-  c.closePath();
-  c.fill();
-
   // Subtle volume bars along the bottom
   if (hasVol) {
     const volBaseY = y + h - 14;
     for (let i = 0; i <= lastFull; i++) {
       const cd = candles[i], up = cd.cl >= cd.o;
       const vh = Math.max(2, Math.round(cd.vol * 42));
-      c.fillStyle = up ? "rgba(43, 217, 164, 0.16)" : "rgba(242, 84, 109, 0.16)";
+      c.fillStyle = up ? "rgba(43, 217, 164, 0.22)" : "rgba(242, 84, 109, 0.22)";
       c.fillRect(Math.round(xOf(i) - barW / 2), volBaseY - vh, barW, vh);
     }
   }
@@ -10087,29 +10072,12 @@ function drawPnlDefaultChart(c, d, pos, accent, phase) {
     const yHi = yOf(cd.h), yLo = yOf(cd.l);
     const yTop = Math.min(yOf(cd.o), yOf(cd.cl));
     const bodyH = Math.max(3, Math.abs(yOf(cd.cl) - yOf(cd.o)));
-    c.strokeStyle = up ? "rgba(43, 217, 164, 0.82)" : "rgba(242, 84, 109, 0.82)";
+    c.strokeStyle = up ? "rgba(43, 217, 164, 0.92)" : "rgba(242, 84, 109, 0.92)";
     c.lineWidth = 2;
     c.beginPath(); c.moveTo(cx + 0.5, yHi); c.lineTo(cx + 0.5, yLo); c.stroke();
-    c.fillStyle = up ? "rgba(43, 217, 164, 0.62)" : "rgba(242, 84, 109, 0.58)";
+    c.fillStyle = up ? "rgba(43, 217, 164, 0.86)" : "rgba(242, 84, 109, 0.84)";
     c.beginPath(); c.roundRect(cx - barW / 2, yTop, barW, bodyH, 2); c.fill();
   }
-
-  // Glowing smooth close-price line
-  const strokeCurve = () => {
-    c.beginPath();
-    c.moveTo(xOf(0), yOf(candles[0].cl));
-    for (let i = 1; i <= lastFull; i++) c.lineTo(xOf(i), yOf(candles[i].cl));
-    c.lineTo(tipX, tipY);
-    c.stroke();
-  };
-  c.lineJoin = "round";
-  c.lineCap = "round";
-  c.strokeStyle = pos ? "rgba(43, 217, 164, 0.24)" : "rgba(242, 84, 109, 0.24)";
-  c.lineWidth = 8;
-  strokeCurve();
-  c.strokeStyle = accent;
-  c.lineWidth = 3;
-  strokeCurve();
 
   // ENTRY pill badge on the reference line
   if (entryY != null) {
