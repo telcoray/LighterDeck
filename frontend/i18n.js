@@ -916,6 +916,7 @@ const EN = {
   "Mostra Entry / Mark": "Show Entry / Mark",
   "Includi funding": "Include funding",
   "Scarica PNG": "Download PNG",
+  "Scarica GIF": "Download GIF",
   "Copia immagine": "Copy image",
   "PnL card copiata negli appunti": "PnL card copied to clipboard",
   "Copia non supportata dal browser: usa Scarica PNG": "Clipboard copy not supported: use Download PNG",

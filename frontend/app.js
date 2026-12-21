@@ -9832,17 +9832,20 @@ function closePnlCard() {
   $("#pnlModal").classList.add("hidden");
 }
 
-function drawPnlCard() {
-  const d = pnlCardData, cv = $("#pnlCanvas");
+function drawPnlCard(targetCv = $("#pnlCanvas"), phase = null) {
+  const d = pnlCardData, cv = targetCv;
   if (!d || !cv) return;
-  const c = cv.getContext("2d"), W = 1200, H = 675;
+  const c = cv.getContext("2d", { willReadFrequently: phase !== null }), W = 1200, H = 675;
+  c.save();
+  c.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
   const showUsd = $("#pnlOptUsd").checked, showPrices = $("#pnlOptPrices").checked;
   const incFund = d.funding != null && $("#pnlOptFund").checked;
   const effPnl = (d.pnl || 0) + (incFund ? d.funding : 0);
   const effPct = incFund && d.margin ? (effPnl / d.margin) * 100 : d.pct;
   const pos = effPnl >= 0;
   const accent = pos ? "#2bd9a4" : "#f2546d";
-  const accentGlow = pos ? "rgba(43,217,164,0.16)" : "rgba(242,84,109,0.16)";
+  const pulse = phase === null ? 0.16 : 0.13 + 0.08 * (0.5 + 0.5 * Math.sin(phase * Math.PI * 2));
+  const accentGlow = pos ? `rgba(43,217,164,${pulse.toFixed(3)})` : `rgba(242,84,109,${pulse.toFixed(3)})`;
 
   // 1. Background gradient
   const bg = c.createLinearGradient(0, 0, 0, H);
@@ -9864,16 +9867,34 @@ function drawPnlCard() {
   c.fillStyle = rad;
   c.fillRect(0, 0, W, H);
 
-  // 4. Decorative minimal trend curve on the right
+  // 4. Decorative minimal trend curve on the right (animated traveling pulse when phase !== null)
   c.save();
-  c.strokeStyle = pos ? "rgba(43,217,164,0.22)" : "rgba(242,84,109,0.22)";
-  c.lineWidth = 3;
-  c.beginPath();
   const pts = pos
     ? [[740, 460], [810, 430], [860, 445], [930, 360], [995, 380], [1070, 250], [1145, 205]]
     : [[740, 220], [810, 260], [865, 240], [930, 330], [995, 315], [1070, 425], [1145, 470]];
+  c.strokeStyle = pos ? "rgba(43,217,164,0.22)" : "rgba(242,84,109,0.22)";
+  c.lineWidth = 3;
+  c.beginPath();
   pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
   c.stroke();
+  if (phase !== null) {
+    const segs = pts.length - 1, u = Math.min(1, phase * 1.15) * segs;
+    const idx = Math.min(segs - 1, Math.floor(u)), frac = u - idx;
+    const tx = pts[idx][0] + (pts[idx + 1][0] - pts[idx][0]) * frac;
+    const ty = pts[idx][1] + (pts[idx + 1][1] - pts[idx][1]) * frac;
+    c.strokeStyle = accent;
+    c.lineWidth = 3.5;
+    c.beginPath();
+    c.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i <= idx; i++) c.lineTo(pts[i][0], pts[i][1]);
+    c.lineTo(tx, ty);
+    c.stroke();
+    // Glowing leading dot
+    c.fillStyle = pos ? "rgba(43,217,164,0.35)" : "rgba(242,84,109,0.35)";
+    c.beginPath(); c.arc(tx, ty, 12, 0, Math.PI * 2); c.fill();
+    c.fillStyle = accent;
+    c.beginPath(); c.arc(tx, ty, 5.5, 0, Math.PI * 2); c.fill();
+  }
   c.restore();
 
   // 5. Official LighterDeck square-L logo (top-left)
@@ -10005,6 +10026,7 @@ function drawPnlCard() {
   c.textAlign = "right";
   c.fillText("Trading terminal for Lighter perpetuals", W - 64, H - 36);
   c.textAlign = "left";
+  c.restore();
 }
 
 function wirePnlModal() {
@@ -10014,9 +10036,9 @@ function wirePnlModal() {
   });
   $("#pnlClose").onclick = closePnlCard;
   $("#pnlShade").onclick = closePnlCard;
-  $("#pnlOptUsd").onchange = drawPnlCard;
-  $("#pnlOptPrices").onchange = drawPnlCard;
-  $("#pnlOptFund").onchange = drawPnlCard;
+  $("#pnlOptUsd").onchange = () => drawPnlCard();
+  $("#pnlOptPrices").onchange = () => drawPnlCard();
+  $("#pnlOptFund").onchange = () => drawPnlCard();
   $("#pnlDownload").onclick = () => {
     const cv = $("#pnlCanvas"), d = pnlCardData;
     if (!cv || !d) return;
@@ -10024,6 +10046,32 @@ function wirePnlModal() {
     a.download = `lighterdeck-${String(d.symbol).replace(/[^a-z0-9]/gi, "-")}-pnl.png`.toLowerCase();
     a.href = cv.toDataURL("image/png");
     a.click();
+  };
+  $("#pnlGif").onclick = async () => {
+    const btn = $("#pnlGif"), d = pnlCardData;
+    if (!d || typeof PnlGif === "undefined") return;
+    btn.classList.add("b-busy");
+    try {
+      await new Promise((r) => setTimeout(r, 20)); // let button paint busy state
+      const w = 800, h = 450, nFrames = 24;
+      const off = document.createElement("canvas");
+      off.width = w; off.height = h;
+      const ctx = off.getContext("2d", { willReadFrequently: true });
+      const frames = [];
+      for (let i = 0; i < nFrames; i++) {
+        drawPnlCard(off, i / nFrames);
+        frames.push(ctx.getImageData(0, 0, w, h).data);
+      }
+      const bytes = PnlGif.encode(w, h, frames, 8);
+      const url = URL.createObjectURL(new Blob([bytes], { type: "image/gif" }));
+      const a = document.createElement("a");
+      a.download = `lighterdeck-${String(d.symbol).replace(/[^a-z0-9]/gi, "-")}-pnl.gif`.toLowerCase();
+      a.href = url;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    } finally {
+      btn.classList.remove("b-busy");
+    }
   };
   $("#pnlCopy").onclick = () => {
     const cv = $("#pnlCanvas");
