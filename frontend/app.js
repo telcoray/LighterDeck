@@ -10114,16 +10114,27 @@ function drawPnlDefaultChart(c, d, pos, accent, phase) {
   c.stroke();
 }
 
+function pnlCardDims() {
+  const showChart = !$("#pnlOptChart") || $("#pnlOptChart").checked;
+  return { W: showChart ? 1200 : 780, H: 675, showChart };
+}
+
 function drawPnlCard(targetCv = $("#pnlCanvas"), phase = null) {
   const d = pnlCardData, cv = targetCv;
   if (!d || !cv) return;
-  const c = cv.getContext("2d", { willReadFrequently: phase !== null }), W = 1200, H = 675;
+  const { W, H, showChart } = pnlCardDims();
+  if (cv.id === "pnlCanvas") {
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    cv.style.aspectRatio = `${W} / ${H}`;
+  }
+  const c = cv.getContext("2d", { willReadFrequently: phase !== null });
   c.save();
   c.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
   c.imageSmoothingEnabled = true;
   c.imageSmoothingQuality = "high";
   const showUsd = $("#pnlOptUsd").checked, showPrices = $("#pnlOptPrices").checked;
-  const showChart = !$("#pnlOptChart") || $("#pnlOptChart").checked;
+  const padX = showChart ? 40 : 48;
+  const bodyX = showChart ? 40 : 76;
   const incFund = d.funding != null && $("#pnlOptFund").checked;
   const effPnl = (d.pnl || 0) + (incFund ? d.funding : 0);
   const effPct = incFund && d.margin ? (effPnl / d.margin) * 100 : d.pct;
@@ -10146,7 +10157,8 @@ function drawPnlCard(targetCv = $("#pnlCanvas"), phase = null) {
   for (let y = 75; y < H; y += 75) { c.beginPath(); c.moveTo(0, y + 0.5); c.lineTo(W, y + 0.5); c.stroke(); }
 
   // 3. Soft radial glow behind hero PnL
-  const rad = c.createRadialGradient(320, 305, 20, 320, 305, 430);
+  const radX = showChart ? 320 : Math.round(W / 2);
+  const rad = c.createRadialGradient(radX, 305, 20, radX, 305, 430);
   rad.addColorStop(0, accentGlow);
   rad.addColorStop(1, "rgba(0,0,0,0)");
   c.fillStyle = rad;
@@ -10156,7 +10168,7 @@ function drawPnlCard(targetCv = $("#pnlCanvas"), phase = null) {
   if (showChart) drawPnlDefaultChart(c, d, pos, accent, phase);
 
   // 5. Official LighterDeck square-L logo (top-left)
-  const ox = 40, oy = 26, k = 52 / 64;
+  const ox = padX, oy = 26, k = 52 / 64;
   const sw = 7.5 * k, half = sw / 2;
   c.fillStyle = "#e4e6ea";
   c.fillRect(ox + 17 * k - half, oy + 13 * k - half, sw, (49 - 13) * k + sw);
@@ -10180,7 +10192,7 @@ function drawPnlCard(targetCv = $("#pnlCanvas"), phase = null) {
   c.font = "500 22px JetBrains Mono, monospace";
   c.textAlign = "right";
   c.fillStyle = "#c5d0dc";
-  let rx = W - 40;
+  let rx = W - padX;
   c.fillText(dt, rx, oy + 28);
   if (d.paper) {
     rx -= c.measureText(dt).width + 18;
@@ -10200,8 +10212,8 @@ function drawPnlCard(targetCv = $("#pnlCanvas"), phase = null) {
   const symY = 156;
   c.fillStyle = "#e6edf3";
   c.font = `600 ${String(d.symbol).length > 9 ? 46 : 52}px Inter, system-ui, sans-serif`;
-  c.fillText(d.symbol, 40, symY);
-  let px = 40 + c.measureText(d.symbol).width + 16;
+  c.fillText(d.symbol, bodyX, symY);
+  let px = bodyX + c.measureText(d.symbol).width + 16;
 
   const sideTxt = d.leverage ? `${d.side} · ${d.leverage}x` : d.side;
   const sideCol = d.side === "SHORT" ? "#f2546d" : d.side === "PAIR" ? "#58a6ff" : "#2bd9a4";
@@ -10233,28 +10245,28 @@ function drawPnlCard(targetCv = $("#pnlCanvas"), phase = null) {
   if (pctStr) {
     const heroPx = pctStr.length >= 9 ? 82 : pctStr.length >= 8 ? 92 : 102;
     c.font = `700 ${heroPx}px JetBrains Mono, monospace`;
-    c.fillText(pctStr, 40, 294);
+    c.fillText(pctStr, bodyX, 294);
     if (showUsd) {
       c.fillStyle = "#e6edf3";
       c.font = "600 38px JetBrains Mono, monospace";
-      c.fillText(usdStr, 44, 382);
+      c.fillText(usdStr, bodyX + 4, 382);
     } else if (incFund) {
       c.fillStyle = "#c5d0dc";
       c.font = "500 22px Inter, system-ui, sans-serif";
-      c.fillText("incl. funding", 44, 376);
+      c.fillText("incl. funding", bodyX + 4, 376);
     }
   } else {
     c.font = "700 92px JetBrains Mono, monospace";
-    c.fillText(showUsd ? usdStr : (pos ? "+%" : "−%"), 40, 306);
+    c.fillText(showUsd ? usdStr : (pos ? "+%" : "−%"), bodyX, 306);
   }
 
-  // 8. Entry / Mark (or Exit) prices + optional Funding column (kept cleanly in left half x < 640)
+  // 8. Entry / Mark (or Exit) prices + optional Funding column
   if (showPrices || (incFund && showUsd)) {
     const py = 502;
     const three = showPrices && incFund && showUsd;
-    const step = three ? 202 : 295;
+    const step = three ? (showChart ? 202 : 210) : 295;
     const valFont = three ? "600 29px JetBrains Mono, monospace" : "600 36px JetBrains Mono, monospace";
-    let cx = 40;
+    let cx = bodyX;
     if (showPrices) {
       c.font = "600 19px Inter, system-ui, sans-serif";
       c.fillStyle = "#c5d0dc";
@@ -10279,14 +10291,14 @@ function drawPnlCard(targetCv = $("#pnlCanvas"), phase = null) {
   // 9. Footer
   c.strokeStyle = "rgba(255,255,255,0.09)";
   c.lineWidth = 1;
-  c.beginPath(); c.moveTo(40, H - 62); c.lineTo(W - 40, H - 62); c.stroke();
+  c.beginPath(); c.moveTo(padX, H - 62); c.lineTo(W - padX, H - 62); c.stroke();
   c.font = "500 24px JetBrains Mono, monospace";
   c.fillStyle = "#2bd9a4";
-  c.fillText("lighterdeck.xyz", 40, H - 30);
+  c.fillText("lighterdeck.xyz", padX, H - 30);
   c.font = "400 22px Inter, system-ui, sans-serif";
   c.fillStyle = "#c5d0dc";
   c.textAlign = "right";
-  c.fillText("Trading terminal for Lighter perpetuals", W - 40, H - 30);
+  c.fillText("Trading terminal for Lighter perpetuals", W - padX, H - 30);
   c.textAlign = "left";
   c.restore();
 }
@@ -10303,8 +10315,9 @@ function wirePnlModal() {
   $("#pnlOptChart").onchange = () => drawPnlCard();
   $("#pnlOptFund").onchange = () => drawPnlCard();
   const renderStaticExport = () => {
+    const { W, H } = pnlCardDims();
     const off = document.createElement("canvas");
-    off.width = 2400; off.height = 1350;
+    off.width = W * 2; off.height = H * 2;
     drawPnlCard(off, null);
     return off;
   };
@@ -10323,7 +10336,7 @@ function wirePnlModal() {
     btn.classList.add("b-busy");
     try {
       await new Promise((r) => setTimeout(r, 20)); // let button paint busy state
-      const w = 1200, h = 675;
+      const { W: w, H: h } = pnlCardDims();
       const off = document.createElement("canvas");
       off.width = w; off.height = h;
       const ctx = off.getContext("2d", { willReadFrequently: true });
