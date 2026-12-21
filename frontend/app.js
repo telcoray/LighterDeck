@@ -9826,11 +9826,6 @@ function openPnlCardTrade(idx) {
 function openPnlCard(data) {
   pnlCardData = data;
   $("#pnlOptFundWrap").classList.toggle("hidden", data.funding == null);
-  const sec = $("#pnlGifSec");
-  if (sec) sec.classList.toggle("hidden", !info.giphy && !pnlGifs.length);
-  if ($("#pnlGifForm")) $("#pnlGifForm").parentElement.classList.toggle("hidden", !info.giphy);
-  renderPnlGifFavs();
-  syncPnlGifLive();
   $("#pnlShade").classList.remove("hidden");
   $("#pnlModal").classList.remove("hidden");
   drawPnlCard();
@@ -9914,7 +9909,180 @@ function drawCoverMedia(c, media, x, y, w, h, r) {
   c.stroke();
 }
 
-function drawPnlCard(targetCv = $("#pnlCanvas"), phase = null, media = null) {
+function drawPnlDefaultChart(c, d, pos, accent, phase) {
+  const x = 656, y = 104, w = 504, h = 484, r = 16;
+  const dir = d.side === "SHORT" ? (pos ? -1 : 1) : (pos ? 1 : -1);
+
+  // Deterministic PRNG seeded per trade so each card gets a natural, unique candlestick pattern
+  const seedStr = `${d.symbol}|${d.entryVal || ""}|${d.ts || 0}`;
+  let seed = 2166136261;
+  for (let i = 0; i < seedStr.length; i++) {
+    seed ^= seedStr.charCodeAt(i);
+    seed = Math.imul(seed, 16777619) >>> 0;
+  }
+  const rnd = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+
+  // Build 18 realistic OHLC candles progressing from Entry level to Mark/Exit level
+  const N = 18;
+  const startV = dir > 0 ? 0.24 : 0.76;
+  const endV = dir > 0 ? 0.80 : 0.20;
+  const candles = [];
+  let prev = startV;
+  for (let i = 0; i < N; i++) {
+    const t = i / (N - 1);
+    const base = startV + (endV - startV) * Math.pow(t, 1.08);
+    const wave = Math.sin(t * Math.PI * 2.5) * 0.055 + (rnd() - 0.5) * 0.095;
+    const cl = i === 0 ? startV : i === N - 1 ? endV : Math.max(0.08, Math.min(0.92, base + wave));
+    const o = i === 0 ? startV - dir * 0.025 : prev;
+    const hi = Math.min(0.96, Math.max(o, cl) + 0.025 + rnd() * 0.055);
+    const lo = Math.max(0.04, Math.min(o, cl) - 0.025 - rnd() * 0.055);
+    const vol = 0.25 + rnd() * 0.75;
+    candles.push({ o, h: hi, l: lo, cl, vol });
+    prev = cl;
+  }
+
+  c.save();
+  // Glass card panel
+  const panelBg = c.createLinearGradient(x, y, x, y + h);
+  panelBg.addColorStop(0, "rgba(15, 23, 36, 0.86)");
+  panelBg.addColorStop(1, "rgba(9, 14, 22, 0.94)");
+  c.fillStyle = panelBg;
+  c.beginPath();
+  c.roundRect(x, y, w, h, r);
+  c.fill();
+  c.clip();
+
+  // Internal subtle chart grid
+  c.strokeStyle = "rgba(197, 208, 220, 0.06)";
+  c.lineWidth = 1;
+  for (let i = 1; i <= 4; i++) {
+    const gy = y + Math.round((h * i) / 5) + 0.5;
+    c.beginPath(); c.moveTo(x, gy); c.lineTo(x + w, gy); c.stroke();
+  }
+  for (let i = 1; i <= 4; i++) {
+    const gx = x + Math.round((w * i) / 5) + 0.5;
+    c.beginPath(); c.moveTo(gx, y); c.lineTo(gx, y + h); c.stroke();
+  }
+
+  const padL = 28, padR = 28, padT = 46, padB = 72;
+  const plotW = w - padL - padR, plotH = h - padT - padB;
+  const xOf = (i) => x + padL + (i / (N - 1)) * plotW;
+  const yOf = (v) => y + padT + (1 - v) * plotH;
+
+  // Reveal progress for animated GIF (draws smoothly over 0..0.65, holds + pulses 0.65..1.0)
+  const rawU = phase === null ? 1 : Math.min(1, phase / 0.65);
+  const reveal = phase === null ? 1 : 0.08 + 0.92 * (1 - Math.pow(1 - rawU, 2));
+  const fIdx = reveal * (N - 1);
+  const lastFull = Math.floor(fIdx);
+  const frac = fIdx - lastFull;
+  const tipX = lastFull < N - 1 ? xOf(lastFull) + (xOf(lastFull + 1) - xOf(lastFull)) * frac : xOf(N - 1);
+  const tipY = lastFull < N - 1 ? yOf(candles[lastFull].cl) + (yOf(candles[lastFull + 1].cl) - yOf(candles[lastFull].cl)) * frac : yOf(candles[N - 1].cl);
+
+  // Horizontal dashed ENTRY reference line
+  const entryY = Math.round(yOf(startV)) + 0.5;
+  c.save();
+  c.strokeStyle = "rgba(197, 208, 220, 0.34)";
+  c.lineWidth = 1.5;
+  c.setLineDash([6, 6]);
+  c.beginPath(); c.moveTo(x + 14, entryY); c.lineTo(x + w - 14, entryY); c.stroke();
+  c.restore();
+
+  // Gradient area fill beneath the price trajectory
+  const areaGrad = c.createLinearGradient(0, y + padT, 0, y + h);
+  areaGrad.addColorStop(0, pos ? "rgba(43, 217, 164, 0.24)" : "rgba(242, 84, 109, 0.24)");
+  areaGrad.addColorStop(0.75, pos ? "rgba(43, 217, 164, 0.04)" : "rgba(242, 84, 109, 0.04)");
+  areaGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+  c.fillStyle = areaGrad;
+  c.beginPath();
+  c.moveTo(xOf(0), y + h);
+  c.lineTo(xOf(0), yOf(candles[0].cl));
+  for (let i = 1; i <= lastFull; i++) c.lineTo(xOf(i), yOf(candles[i].cl));
+  c.lineTo(tipX, tipY);
+  c.lineTo(tipX, y + h);
+  c.closePath();
+  c.fill();
+
+  // Subtle volume bars along the bottom
+  const volBaseY = y + h - 14;
+  for (let i = 0; i <= lastFull; i++) {
+    const cd = candles[i], up = cd.cl >= cd.o;
+    const vh = Math.round(cd.vol * 42);
+    c.fillStyle = up ? "rgba(43, 217, 164, 0.16)" : "rgba(242, 84, 109, 0.16)";
+    c.fillRect(Math.round(xOf(i) - 6), volBaseY - vh, 12, vh);
+  }
+
+  // Crisp OHLC candlesticks
+  for (let i = 0; i <= lastFull; i++) {
+    const cd = candles[i], up = cd.cl >= cd.o;
+    const cx = Math.round(xOf(i));
+    const yHi = yOf(cd.h), yLo = yOf(cd.l);
+    const yTop = Math.min(yOf(cd.o), yOf(cd.cl));
+    const bodyH = Math.max(4, Math.abs(yOf(cd.cl) - yOf(cd.o)));
+    c.strokeStyle = up ? "rgba(43, 217, 164, 0.82)" : "rgba(242, 84, 109, 0.82)";
+    c.lineWidth = 2;
+    c.beginPath(); c.moveTo(cx + 0.5, yHi); c.lineTo(cx + 0.5, yLo); c.stroke();
+    c.fillStyle = up ? "rgba(43, 217, 164, 0.62)" : "rgba(242, 84, 109, 0.58)";
+    c.beginPath(); c.roundRect(cx - 6.5, yTop, 13, bodyH, 2.5); c.fill();
+  }
+
+  // Glowing smooth close-price line
+  const strokeCurve = () => {
+    c.beginPath();
+    c.moveTo(xOf(0), yOf(candles[0].cl));
+    for (let i = 1; i <= lastFull; i++) c.lineTo(xOf(i), yOf(candles[i].cl));
+    c.lineTo(tipX, tipY);
+    c.stroke();
+  };
+  c.lineJoin = "round";
+  c.lineCap = "round";
+  c.strokeStyle = pos ? "rgba(43, 217, 164, 0.24)" : "rgba(242, 84, 109, 0.24)";
+  c.lineWidth = 8;
+  strokeCurve();
+  c.strokeStyle = accent;
+  c.lineWidth = 3;
+  strokeCurve();
+
+  // ENTRY pill badge on the reference line
+  const ew = 68, eh = 24, ex = x + 16, ey = entryY - eh / 2;
+  c.fillStyle = "#0c131d";
+  c.strokeStyle = "rgba(197, 208, 220, 0.32)";
+  c.lineWidth = 1.25;
+  c.beginPath(); c.roundRect(ex, ey, ew, eh, 6); c.fill(); c.stroke();
+  c.fillStyle = "#c5d0dc";
+  c.font = "600 13px JetBrains Mono, monospace";
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.fillText("ENTRY", ex + ew / 2, entryY + 0.5);
+  c.textAlign = "left";
+
+  // Glowing tip marker + expanding sonar pulse
+  const ringT = phase === null ? 0.35 : (phase >= 0.65 ? (phase - 0.65) / 0.35 : (phase * 2) % 1);
+  const ringR = 10 + ringT * 18;
+  const ringA = (1 - ringT) * 0.45;
+  c.strokeStyle = pos ? `rgba(43, 217, 164, ${ringA.toFixed(3)})` : `rgba(242, 84, 109, ${ringA.toFixed(3)})`;
+  c.lineWidth = 2.5;
+  c.beginPath(); c.arc(tipX, tipY, ringR, 0, Math.PI * 2); c.stroke();
+
+  c.fillStyle = pos ? "rgba(43, 217, 164, 0.32)" : "rgba(242, 84, 109, 0.32)";
+  c.beginPath(); c.arc(tipX, tipY, 12, 0, Math.PI * 2); c.fill();
+  c.fillStyle = accent;
+  c.beginPath(); c.arc(tipX, tipY, 6, 0, Math.PI * 2); c.fill();
+  c.fillStyle = "#e6edf3";
+  c.beginPath(); c.arc(tipX, tipY, 2.5, 0, Math.PI * 2); c.fill();
+  c.restore();
+
+  // Crisp outer panel border
+  c.strokeStyle = "rgba(197, 208, 220, 0.14)";
+  c.lineWidth = 1.5;
+  c.beginPath();
+  c.roundRect(x, y, w, h, r);
+  c.stroke();
+}
+
+function drawPnlCard(targetCv = $("#pnlCanvas"), phase = null) {
   const d = pnlCardData, cv = targetCv;
   if (!d || !cv) return;
   const c = cv.getContext("2d", { willReadFrequently: phase !== null }), W = 1200, H = 675;
@@ -9951,38 +10119,8 @@ function drawPnlCard(targetCv = $("#pnlCanvas"), phase = null, media = null) {
   c.fillStyle = rad;
   c.fillRect(0, 0, W, H);
 
-  // 4. Right visual: custom GIF/media box (when selected) or decorative trend curve
-  if (media) {
-    drawCoverMedia(c, media, 660, 104, 500, 484, 16);
-  } else if (!pnlGifSel) {
-    c.save();
-    const pts = pos
-      ? [[705, 495], [785, 460], [845, 478], [925, 375], [995, 398], [1075, 240], [1155, 185]]
-      : [[705, 195], [785, 240], [850, 218], [925, 325], [995, 305], [1075, 445], [1155, 505]];
-    c.strokeStyle = pos ? "rgba(43,217,164,0.22)" : "rgba(242,84,109,0.22)";
-    c.lineWidth = 3.5;
-    c.beginPath();
-    pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
-    c.stroke();
-    if (phase !== null) {
-      const segs = pts.length - 1, u = Math.min(1, phase * 1.15) * segs;
-      const idx = Math.min(segs - 1, Math.floor(u)), frac = u - idx;
-      const tx = pts[idx][0] + (pts[idx + 1][0] - pts[idx][0]) * frac;
-      const ty = pts[idx][1] + (pts[idx + 1][1] - pts[idx][1]) * frac;
-      c.strokeStyle = accent;
-      c.lineWidth = 4;
-      c.beginPath();
-      c.moveTo(pts[0][0], pts[0][1]);
-      for (let i = 1; i <= idx; i++) c.lineTo(pts[i][0], pts[i][1]);
-      c.lineTo(tx, ty);
-      c.stroke();
-      c.fillStyle = pos ? "rgba(43,217,164,0.35)" : "rgba(242,84,109,0.35)";
-      c.beginPath(); c.arc(tx, ty, 13, 0, Math.PI * 2); c.fill();
-      c.fillStyle = accent;
-      c.beginPath(); c.arc(tx, ty, 6, 0, Math.PI * 2); c.fill();
-    }
-    c.restore();
-  }
+  // 4. Right visual: stylized candlestick + glowing trajectory chart panel
+  drawPnlDefaultChart(c, d, pos, accent, phase);
 
   // 5. Official LighterDeck square-L logo (top-left)
   const ox = 40, oy = 26, k = 52 / 64;
@@ -10133,55 +10271,9 @@ function wirePnlModal() {
   const renderStaticExport = () => {
     const off = document.createElement("canvas");
     off.width = 2400; off.height = 1350;
-    const live = $("#pnlGifLive");
-    const media = pnlGifSel && live && live.complete && live.naturalWidth ? live : null;
-    drawPnlCard(off, null, media);
+    drawPnlCard(off, null);
     return off;
   };
-  $("#pnlGifForm").onsubmit = async (e) => {
-    e.preventDefault();
-    const q = ($("#pnlGifQuery").value || "").trim();
-    const res = await api("/gifs" + (q ? `?q=${encodeURIComponent(q)}` : "")).catch(() => ({ items: [] }));
-    pnlGifResults = (res && res.items) || [];
-    renderPnlGifGrid();
-  };
-  const onGifClick = (e) => {
-    const unfav = e.target.closest("[data-gif-unfav]");
-    if (unfav) {
-      e.stopPropagation();
-      const g = pnlGifs[+unfav.dataset.gifUnfav];
-      if (g) togglePnlGifFav(g);
-      return;
-    }
-    const fav = e.target.closest("[data-gif-fav]");
-    if (fav) {
-      e.stopPropagation();
-      const g = pnlGifResults[+fav.dataset.gifFav];
-      if (g) togglePnlGifFav(g);
-      return;
-    }
-    if (e.target.closest("[data-gif-none]")) {
-      pnlGifSel = null;
-      syncPnlGifLive();
-      renderPnlGifFavs();
-      renderPnlGifGrid();
-      drawPnlCard();
-      return;
-    }
-    const pick = e.target.closest("[data-gif-pick]");
-    if (pick) {
-      const [src, idx] = pick.dataset.gifPick.split(":");
-      const g = src === "fav" ? pnlGifs[+idx] : pnlGifResults[+idx];
-      if (!g) return;
-      pnlGifSel = g;
-      syncPnlGifLive();
-      renderPnlGifFavs();
-      renderPnlGifGrid();
-      drawPnlCard();
-    }
-  };
-  $("#pnlGifFavs").onclick = onGifClick;
-  $("#pnlGifGrid").onclick = onGifClick;
   $("#pnlDownload").onclick = () => {
     const d = pnlCardData;
     if (!d) return;
@@ -10202,38 +10294,12 @@ function wirePnlModal() {
       off.width = w; off.height = h;
       const ctx = off.getContext("2d", { willReadFrequently: true });
       const frames = [];
-      let delayCs = 8;
-      if (pnlGifSel && pnlGifSel.url && typeof ImageDecoder !== "undefined") {
-        try {
-          const buf = await fetch(pnlGifSel.url).then((r) => r.arrayBuffer());
-          const dec = new ImageDecoder({ data: buf, type: "image/gif" });
-          await dec.tracks.ready;
-          const total = dec.tracks.selectedTrack ? dec.tracks.selectedTrack.frameCount : 0;
-          const maxF = 28, step = Math.max(1, total / maxF);
-          const count = Math.min(total, maxF);
-          let sumUs = 0;
-          for (let i = 0; i < count; i++) {
-            const idx = Math.min(total - 1, Math.floor(i * step));
-            const { image } = await dec.decode({ frameIndex: idx });
-            sumUs += (image.duration || 80000) * step;
-            drawPnlCard(off, i / Math.max(1, count), image);
-            image.close();
-            frames.push(ctx.getImageData(0, 0, w, h).data);
-          }
-          dec.close();
-          if (count > 0 && sumUs > 0) delayCs = Math.max(4, Math.min(25, Math.round((sumUs / count) / 10000)));
-        } catch {}
+      const nFrames = 24;
+      for (let i = 0; i < nFrames; i++) {
+        drawPnlCard(off, i / nFrames);
+        frames.push(ctx.getImageData(0, 0, w, h).data);
       }
-      if (!frames.length) {
-        const live = $("#pnlGifLive");
-        const media = pnlGifSel && live && live.complete && live.naturalWidth ? live : null;
-        const nFrames = 24;
-        for (let i = 0; i < nFrames; i++) {
-          drawPnlCard(off, i / nFrames, media);
-          frames.push(ctx.getImageData(0, 0, w, h).data);
-        }
-      }
-      const bytes = PnlGif.encode(w, h, frames, delayCs);
+      const bytes = PnlGif.encode(w, h, frames, 8);
       const url = URL.createObjectURL(new Blob([bytes], { type: "image/gif" }));
       const a = document.createElement("a");
       a.download = `lighterdeck-${String(d.symbol).replace(/[^a-z0-9]/gi, "-")}-pnl.gif`.toLowerCase();
