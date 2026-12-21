@@ -9747,6 +9747,7 @@ function openPnlCardPos(marketId) {
   const margin = p.leverage ? (Math.abs(p.size) * p.entry) / p.leverage : 0;
   const pct = margin ? (p.upnl / margin) * 100 : null;
   openPnlCard({
+    marketId: p.market_id,
     symbol: p.symbol,
     side: p.size > 0 ? "LONG" : "SHORT",
     leverage: p.leverage || null,
@@ -9757,8 +9758,10 @@ function openPnlCardPos(marketId) {
     pct,
     entryLabel: "ENTRY PRICE",
     entryVal: fp(p.entry, m),
+    entryNum: p.entry,
     exitLabel: "MARK PRICE",
     exitVal: fp(mark, m),
+    exitNum: mark,
     ts: Date.now(),
     paper: Paper.on,
   });
@@ -9782,6 +9785,7 @@ function openPnlCardPair(pairId) {
   const entry = x.long_entry / x.short_entry, now = pl && ps ? pl / ps : null;
   const fmt = (r) => (r ? fp(r, { price_decimals: ratioDecimals(r) }) : "—");
   openPnlCard({
+    pairIds: [ml.id, ms.id],
     symbol: `${ml.symbol}/${ms.symbol}`,
     side: "PAIR",
     leverage: null,
@@ -9792,8 +9796,10 @@ function openPnlCardPair(pairId) {
     pct,
     entryLabel: "ENTRY RATIO",
     entryVal: fmt(entry),
+    entryNum: entry,
     exitLabel: "MARK RATIO",
     exitVal: fmt(now),
+    exitNum: now,
     ts: Date.now(),
     paper: Paper.on,
   });
@@ -9808,6 +9814,7 @@ function openPnlCardTrade(idx) {
   const entry = size > 0 ? (wasLong ? r.price - r.pnl / size : r.price + r.pnl / size) : null;
   const pct = entry && entry > 0 ? ((wasLong ? r.price - entry : entry - r.price) / entry) * 100 : null;
   openPnlCard({
+    marketId: r.market_id,
     symbol: r.symbol,
     side: wasLong ? "LONG" : "SHORT",
     leverage: null,
@@ -9816,8 +9823,10 @@ function openPnlCardTrade(idx) {
     pct,
     entryLabel: "AVG ENTRY",
     entryVal: entry && entry > 0 ? fp(entry, m) : "—",
+    entryNum: entry && entry > 0 ? entry : null,
     exitLabel: "EXIT PRICE",
     exitVal: fp(r.price, m),
+    exitNum: r.price,
     ts: r.ts || Date.now(),
     paper: Paper.on,
   });
@@ -9826,6 +9835,25 @@ function openPnlCardTrade(idx) {
 function openPnlCard(data) {
   pnlCardData = data;
   $("#pnlOptFundWrap").classList.toggle("hidden", data.funding == null);
+  // Reuse the open chart panel's real candles right away when this asset is already on screen
+  const match = (panels || []).find((p) => p && p.cfg && p.cfg.symbol === data.symbol && p.data && p.data.size >= 8);
+  if (match) {
+    data.candles = [...match.data.values()].slice(-28);
+    data.tf = match.cfg.tf || "1h";
+  } else {
+    const tf = "1h";
+    const req = data.pairIds
+      ? Promise.all(data.pairIds.map((id) => api(`/candles?market_id=${id}&resolution=${tf}&count=28`))).then(([a, b]) => ratioCandles(a, b))
+      : data.marketId != null
+        ? api(`/candles?market_id=${data.marketId}&resolution=${tf}&count=28`)
+        : Promise.resolve(null);
+    req.then((bars) => {
+      if (pnlCardData !== data || !bars || bars.length < 4) return;
+      data.candles = bars.slice(-28);
+      data.tf = tf;
+      drawPnlCard();
+    }).catch(() => {});
+  }
   $("#pnlShade").classList.remove("hidden");
   $("#pnlModal").classList.remove("hidden");
   drawPnlCard();
@@ -9913,36 +9941,69 @@ function drawPnlDefaultChart(c, d, pos, accent, phase) {
   const x = 656, y = 104, w = 504, h = 484, r = 16;
   const dir = d.side === "SHORT" ? (pos ? -1 : 1) : (pos ? 1 : -1);
 
-  // Deterministic PRNG seeded per trade so each card gets a natural, unique candlestick pattern
-  const seedStr = `${d.symbol}|${d.entryVal || ""}|${d.ts || 0}`;
-  let seed = 2166136261;
-  for (let i = 0; i < seedStr.length; i++) {
-    seed ^= seedStr.charCodeAt(i);
-    seed = Math.imul(seed, 16777619) >>> 0;
+  let candles = [], entryNorm = null, hasVol = true;
+  if (d.candles && d.candles.length >= 4) {
+    // Use real asset candles from Lighter (clone last bar with live mark price for open positions)
+    const raw = d.candles.map((b) => ({ o: +b.open, h: +b.high, l: +b.low, cl: +b.close, vol: +(b.volume || 0) }));
+    if (d.status === "OPEN" && d.exitNum > 0 && isFinite(d.exitNum)) {
+      const last = raw[raw.length - 1];
+      last.cl = d.exitNum;
+      if (d.exitNum > last.h) last.h = d.exitNum;
+      if (d.exitNum < last.l) last.l = d.exitNum;
+    }
+    let lo = Infinity, hi = -Infinity, maxVol = 0;
+    for (const b of raw) {
+      if (b.l < lo) lo = b.l;
+      if (b.h > hi) hi = b.h;
+      if (b.vol > maxVol) maxVol = b.vol;
+    }
+    hasVol = maxVol > 0;
+    const rawSpan = Math.max(hi - lo, hi * 1e-6 || 1e-6);
+    // Include real Entry level on the chart if it doesn't squash the candles too much
+    let showEntry = false;
+    if (d.entryNum > 0 && isFinite(d.entryNum)) {
+      const nLo = Math.min(lo, d.entryNum), nHi = Math.max(hi, d.entryNum);
+      if (rawSpan / Math.max(nHi - nLo, rawSpan) >= 0.28) {
+        lo = nLo; hi = nHi; showEntry = true;
+      }
+    }
+    const span = Math.max(hi - lo, hi * 1e-6 || 1e-6);
+    const norm = (v) => 0.08 + ((v - lo) / span) * 0.84;
+    candles = raw.map((b) => ({
+      o: norm(b.o), h: norm(b.h), l: norm(b.l), cl: norm(b.cl),
+      vol: maxVol > 0 ? b.vol / maxVol : 0,
+    }));
+    if (showEntry) entryNorm = norm(d.entryNum);
+  } else {
+    // Fallback stylized candles while real candles are loading
+    const seedStr = `${d.symbol}|${d.entryVal || ""}|${d.ts || 0}`;
+    let seed = 2166136261;
+    for (let i = 0; i < seedStr.length; i++) {
+      seed ^= seedStr.charCodeAt(i);
+      seed = Math.imul(seed, 16777619) >>> 0;
+    }
+    const rnd = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    const N = 18;
+    const startV = dir > 0 ? 0.24 : 0.76;
+    const endV = dir > 0 ? 0.80 : 0.20;
+    let prev = startV;
+    for (let i = 0; i < N; i++) {
+      const t = i / (N - 1);
+      const base = startV + (endV - startV) * Math.pow(t, 1.08);
+      const wave = Math.sin(t * Math.PI * 2.5) * 0.055 + (rnd() - 0.5) * 0.095;
+      const cl = i === 0 ? startV : i === N - 1 ? endV : Math.max(0.08, Math.min(0.92, base + wave));
+      const o = i === 0 ? startV - dir * 0.025 : prev;
+      const hi = Math.min(0.96, Math.max(o, cl) + 0.025 + rnd() * 0.055);
+      const lo = Math.max(0.04, Math.min(o, cl) - 0.025 - rnd() * 0.055);
+      candles.push({ o, h: hi, l: lo, cl, vol: 0.25 + rnd() * 0.75 });
+      prev = cl;
+    }
+    entryNorm = startV;
   }
-  const rnd = () => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-
-  // Build 18 realistic OHLC candles progressing from Entry level to Mark/Exit level
-  const N = 18;
-  const startV = dir > 0 ? 0.24 : 0.76;
-  const endV = dir > 0 ? 0.80 : 0.20;
-  const candles = [];
-  let prev = startV;
-  for (let i = 0; i < N; i++) {
-    const t = i / (N - 1);
-    const base = startV + (endV - startV) * Math.pow(t, 1.08);
-    const wave = Math.sin(t * Math.PI * 2.5) * 0.055 + (rnd() - 0.5) * 0.095;
-    const cl = i === 0 ? startV : i === N - 1 ? endV : Math.max(0.08, Math.min(0.92, base + wave));
-    const o = i === 0 ? startV - dir * 0.025 : prev;
-    const hi = Math.min(0.96, Math.max(o, cl) + 0.025 + rnd() * 0.055);
-    const lo = Math.max(0.04, Math.min(o, cl) - 0.025 - rnd() * 0.055);
-    const vol = 0.25 + rnd() * 0.75;
-    candles.push({ o, h: hi, l: lo, cl, vol });
-    prev = cl;
-  }
+  const N = candles.length;
 
   c.save();
   // Glass card panel
@@ -9967,10 +10028,11 @@ function drawPnlDefaultChart(c, d, pos, accent, phase) {
     c.beginPath(); c.moveTo(gx, y); c.lineTo(gx, y + h); c.stroke();
   }
 
-  const padL = 28, padR = 28, padT = 46, padB = 72;
+  const padL = 26, padR = 26, padT = 44, padB = hasVol ? 68 : 34;
   const plotW = w - padL - padR, plotH = h - padT - padB;
-  const xOf = (i) => x + padL + (i / (N - 1)) * plotW;
+  const xOf = (i) => x + padL + (i / Math.max(1, N - 1)) * plotW;
   const yOf = (v) => y + padT + (1 - v) * plotH;
+  const barW = Math.max(6, Math.min(13, Math.floor((plotW / Math.max(1, N - 1)) * 0.56)));
 
   // Reveal progress for animated GIF (draws smoothly over 0..0.65, holds + pulses 0.65..1.0)
   const rawU = phase === null ? 1 : Math.min(1, phase / 0.65);
@@ -9982,13 +10044,15 @@ function drawPnlDefaultChart(c, d, pos, accent, phase) {
   const tipY = lastFull < N - 1 ? yOf(candles[lastFull].cl) + (yOf(candles[lastFull + 1].cl) - yOf(candles[lastFull].cl)) * frac : yOf(candles[N - 1].cl);
 
   // Horizontal dashed ENTRY reference line
-  const entryY = Math.round(yOf(startV)) + 0.5;
-  c.save();
-  c.strokeStyle = "rgba(197, 208, 220, 0.34)";
-  c.lineWidth = 1.5;
-  c.setLineDash([6, 6]);
-  c.beginPath(); c.moveTo(x + 14, entryY); c.lineTo(x + w - 14, entryY); c.stroke();
-  c.restore();
+  const entryY = entryNorm != null ? Math.round(yOf(entryNorm)) + 0.5 : null;
+  if (entryY != null) {
+    c.save();
+    c.strokeStyle = "rgba(197, 208, 220, 0.34)";
+    c.lineWidth = 1.5;
+    c.setLineDash([6, 6]);
+    c.beginPath(); c.moveTo(x + 14, entryY); c.lineTo(x + w - 14, entryY); c.stroke();
+    c.restore();
+  }
 
   // Gradient area fill beneath the price trajectory
   const areaGrad = c.createLinearGradient(0, y + padT, 0, y + h);
@@ -10006,12 +10070,14 @@ function drawPnlDefaultChart(c, d, pos, accent, phase) {
   c.fill();
 
   // Subtle volume bars along the bottom
-  const volBaseY = y + h - 14;
-  for (let i = 0; i <= lastFull; i++) {
-    const cd = candles[i], up = cd.cl >= cd.o;
-    const vh = Math.round(cd.vol * 42);
-    c.fillStyle = up ? "rgba(43, 217, 164, 0.16)" : "rgba(242, 84, 109, 0.16)";
-    c.fillRect(Math.round(xOf(i) - 6), volBaseY - vh, 12, vh);
+  if (hasVol) {
+    const volBaseY = y + h - 14;
+    for (let i = 0; i <= lastFull; i++) {
+      const cd = candles[i], up = cd.cl >= cd.o;
+      const vh = Math.max(2, Math.round(cd.vol * 42));
+      c.fillStyle = up ? "rgba(43, 217, 164, 0.16)" : "rgba(242, 84, 109, 0.16)";
+      c.fillRect(Math.round(xOf(i) - barW / 2), volBaseY - vh, barW, vh);
+    }
   }
 
   // Crisp OHLC candlesticks
@@ -10020,12 +10086,12 @@ function drawPnlDefaultChart(c, d, pos, accent, phase) {
     const cx = Math.round(xOf(i));
     const yHi = yOf(cd.h), yLo = yOf(cd.l);
     const yTop = Math.min(yOf(cd.o), yOf(cd.cl));
-    const bodyH = Math.max(4, Math.abs(yOf(cd.cl) - yOf(cd.o)));
+    const bodyH = Math.max(3, Math.abs(yOf(cd.cl) - yOf(cd.o)));
     c.strokeStyle = up ? "rgba(43, 217, 164, 0.82)" : "rgba(242, 84, 109, 0.82)";
     c.lineWidth = 2;
     c.beginPath(); c.moveTo(cx + 0.5, yHi); c.lineTo(cx + 0.5, yLo); c.stroke();
     c.fillStyle = up ? "rgba(43, 217, 164, 0.62)" : "rgba(242, 84, 109, 0.58)";
-    c.beginPath(); c.roundRect(cx - 6.5, yTop, 13, bodyH, 2.5); c.fill();
+    c.beginPath(); c.roundRect(cx - barW / 2, yTop, barW, bodyH, 2); c.fill();
   }
 
   // Glowing smooth close-price line
@@ -10046,17 +10112,30 @@ function drawPnlDefaultChart(c, d, pos, accent, phase) {
   strokeCurve();
 
   // ENTRY pill badge on the reference line
-  const ew = 68, eh = 24, ex = x + 16, ey = entryY - eh / 2;
-  c.fillStyle = "#0c131d";
-  c.strokeStyle = "rgba(197, 208, 220, 0.32)";
-  c.lineWidth = 1.25;
-  c.beginPath(); c.roundRect(ex, ey, ew, eh, 6); c.fill(); c.stroke();
-  c.fillStyle = "#c5d0dc";
-  c.font = "600 13px JetBrains Mono, monospace";
-  c.textAlign = "center";
-  c.textBaseline = "middle";
-  c.fillText("ENTRY", ex + ew / 2, entryY + 0.5);
-  c.textAlign = "left";
+  if (entryY != null) {
+    const ew = 68, eh = 24, ex = x + 16, ey = entryY - eh / 2;
+    c.fillStyle = "#0c131d";
+    c.strokeStyle = "rgba(197, 208, 220, 0.32)";
+    c.lineWidth = 1.25;
+    c.beginPath(); c.roundRect(ex, ey, ew, eh, 6); c.fill(); c.stroke();
+    c.fillStyle = "#c5d0dc";
+    c.font = "600 13px JetBrains Mono, monospace";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText("ENTRY", ex + ew / 2, entryY + 0.5);
+    c.textAlign = "left";
+  }
+
+  // Subtle timeframe label in top-right corner when showing real candles
+  if (d.tf) {
+    c.fillStyle = "#c5d0dc";
+    c.font = "500 13px JetBrains Mono, monospace";
+    c.textAlign = "right";
+    c.textBaseline = "top";
+    c.fillText(`${d.symbol} · ${d.tf}`, x + w - 16, y + 14);
+    c.textAlign = "left";
+    c.textBaseline = "middle";
+  }
 
   // Glowing tip marker + expanding sonar pulse
   const ringT = phase === null ? 0.35 : (phase >= 0.65 ? (phase - 0.65) / 0.35 : (phase * 2) % 1);
