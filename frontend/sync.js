@@ -1,9 +1,11 @@
 "use strict";
-// Preferences shared by the devices that use the same Lighter API key (favourites, indicators, drawings, alerts…).
+// Preferences shared across your devices on the same Lighter account (favourites, indicators, drawings, alerts…).
 // Loaded before every other script: it watches what the page saves in localStorage and, for the keys below, keeps
-// when each changed. A copy goes to the server (/api/prefs/<id>) encrypted with AES-GCM; the id and the AES key are
-// both made from the API key, so the server can neither read it nor tell whose it is. Each preference is merged on
-// its own, the latest change winning; when another device changed something, the page reloads with it.
+// when each changed. When connected on the public site, a copy goes to /api/u/prefs (authenticated with a Lighter
+// auth token and encrypted at rest on the server with VAULT_KEY), so devices with different API keys on the same
+// account stay in sync. When /api/u/prefs is unavailable, it falls back to /api/prefs/<id>, encrypted client-side
+// with AES-GCM derived from the API key. Each preference is merged on its own, the latest change winning; when
+// another device changed something, the page reloads with it.
 // What belongs to one screen (layout, panes' sizes, the open tab) or is a secret (the key, the dashboard token)
 // stays on the device. Paper or no key: nothing is shared.
 const Sync = (() => {

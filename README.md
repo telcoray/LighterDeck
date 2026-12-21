@@ -54,7 +54,7 @@ A trading terminal for the perpetual futures on [Lighter](https://lighter.xyz), 
 | History | Trades grouped by order or as single fills, realized PnL worked out from each fill |
 | Links | Every page has its own address (`/trade/WTI`, `/calendar`, `/markets`, `/account`…): share a market (its link preview shows that market's chart, price and 24h change), bookmark a page, use the browser's back button |
 | Look | Six themes, English, Italian, Chinese and Korean, layout that works in narrow windows and on phones. Favourites in one row or wrapped, in your order or sorted by 24h change; a bell keeps the last 50 notifications; an eye hides your positions and balance from the screen |
-| Your devices | With a Lighter API key, preferences (favourites, indicators, drawings, alerts, theme, language, ticket defaults) follow you to your other devices, encrypted with a key made from the API key so the server can't read them |
+| Your devices | With a Lighter API key, preferences (favourites, indicators, drawings, alerts, theme, language, ticket defaults) follow you across your devices on the same account — even when each device uses its own API key (authenticated via Lighter auth token and encrypted at rest on the server, or client-side AES-GCM when self-hosted without a vault key). **Manage keys** also lists your active Lighter API keys with editable device labels and warns if the same key is used on multiple devices |
 
 </details>
 

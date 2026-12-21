@@ -54,7 +54,7 @@ Terminale di trading per i perpetual di Lighter (lighter.xyz), su Lighter Core e
 | Storico | Trade raggruppati per ordine o come singoli fill, PnL realizzato calcolato da ogni fill |
 | Link | Ogni pagina ha il suo indirizzo (`/trade/WTI`, `/calendar`, `/markets`, `/account`…): condividi un mercato (l'anteprima del link mostra grafico, prezzo e variazione 24h di quel mercato), salva una pagina tra i preferiti, usa il tasto indietro del browser |
 | Aspetto | Sei temi, italiano, inglese, cinese e coreano, layout che funziona in finestre strette e sul telefono. Preferiti su una riga o a capo, nel tuo ordine o per variazione 24h; una campanella tiene le ultime 50 notifiche; un occhio nasconde posizioni e saldo dallo schermo |
-| I tuoi dispositivi | Con una API key di Lighter le preferenze (preferiti, indicatori, disegni, alert, tema, lingua, impostazioni del ticket) ti seguono sugli altri dispositivi, cifrate con una chiave ricavata dall'API key, così il server non può leggerle |
+| I tuoi dispositivi | Con una API key di Lighter le preferenze (preferiti, indicatori, disegni, alert, tema, lingua, impostazioni del ticket) ti seguono su tutti i dispositivi dello stesso account — anche quando ogni dispositivo usa la propria API key (autenticate con Lighter auth token e cifrate a riposo sul server, oppure cifrate lato client con AES-GCM in self-hosting senza vault key). **Gestisci le chiavi** mostra anche tutte le API key attive su Lighter con nomi dispositivo modificabili e avvisa se la stessa chiave viene usata su più dispositivi |
 
 </details>
 
