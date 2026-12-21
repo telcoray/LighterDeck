@@ -910,6 +910,7 @@ const EN = {
   "Sincronizza tra grafici": "Sync across charts",
   "Confronta con Binance": "Compare with Binance",
   "Grafico Binance": "Binance chart",
+  "Automazioni disattivate: chiave revocata su Lighter e cancellata dal server": "Automations off: key revoked on Lighter and deleted from the server",
   "Grafico Lighter": "Lighter chart",
   "Candele": "Candles",
   "Linea": "Line",

@@ -119,21 +119,26 @@ class Users:
             engine.note(f"automations turned on with API key #{key_index}", "warning")
             return engine
 
-    async def turn_off(self, account, keep_rules=False):
-        """Stop the engine and delete the key (and, unless replacing it, the visitor's whole folder)."""
+    async def turn_off(self, account, keep_rules=False, revoke=False):
+        """Stop the engine, optionally self-revoke the key on Lighter, and delete the key (and folder unless replacing)."""
         task = self._tasks.pop(account, None)
         if task:
             task.cancel()
         engine = self.engines.pop(account, None)
         if engine:
             await engine.api.close()
+        revoked = False
         if self.go:
-            await self.go.stop_user(account)
+            if revoke:
+                revoked = bool(await self.go.stop_user(account, revoke=True))
+            else:
+                await self.go.stop_user(account)
         d = self._dir(account)
         if keep_rules:
             (d / "key.json").unlink(missing_ok=True)
         elif d.exists():
             shutil.rmtree(d)
+        return revoked
 
     async def close(self):
         for account in list(self.engines):

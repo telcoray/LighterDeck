@@ -48,6 +48,7 @@ type Trader struct {
 	mu       sync.RWMutex
 	account  int64
 	keyIndex uint8
+	ecdsa    bool
 	keyGen   uint64
 	tx       *lgclient.TxClient
 
@@ -101,7 +102,7 @@ func (t *Trader) SetKey(account int64, keyIndex int, privateKey string) error {
 	t.intApp = integratorApproval{}
 	t.intMu.Unlock()
 	if privateKey == "" {
-		t.tx, t.account, t.keyIndex = nil, 0, 0
+		t.tx, t.account, t.keyIndex, t.ecdsa = nil, 0, 0, false
 		return nil
 	}
 	if keyIndex < 0 || keyIndex > 254 {
@@ -111,7 +112,8 @@ func (t *Trader) SetKey(account int64, keyIndex int, privateKey string) error {
 	if err != nil {
 		return err
 	}
-	t.tx, t.account, t.keyIndex = tx, account, uint8(keyIndex)
+	raw := strings.TrimPrefix(strings.TrimPrefix(strings.TrimSpace(privateKey), "0x"), "0X")
+	t.tx, t.account, t.keyIndex, t.ecdsa = tx, account, uint8(keyIndex), len(raw) != 80
 	return nil
 }
 
@@ -549,6 +551,25 @@ func (t *Trader) WarmNonce(ctx context.Context) error {
 // send signs one transaction with the cached next nonce (fetched once per key and incremented locally) and sends it.
 // Any send error invalidates the cached nonce; a refused nonce (e.g. when the Python server used the same key) is
 // refreshed from Lighter and retried once.
+// RevokeSelf revokes this API key on Lighter using its own L2 signature (no L1 wallet signature required).
+// Open orders on Lighter are untouched.
+func (t *Trader) RevokeSelf(ctx context.Context) error {
+	t.mu.RLock()
+	ecdsa := t.ecdsa
+	t.mu.RUnlock()
+	one := uint8(1)
+	return t.send(ctx, "revoke_api_key", func(tx *lgclient.TxClient, ops *lgtypes.TransactOpts) (txtypes.TxInfo, error) {
+		ops.TxAttributes = &lgtypes.L2TxAttributes{RevokePubKeyWithoutL1Signature: &one}
+		if ecdsa {
+			var zero [33]byte
+			zero[0] = 0x02 // ECDSA zero compressed pubkey: 0x02 followed by 32 zero bytes
+			return tx.GetChangeECDSAPubKeyTransaction(&lgtypes.ChangeECDSAPubKeyReq{PubKey: &zero}, ops)
+		}
+		var zero [40]byte // Schnorr zero pubkey: 40 zero bytes
+		return tx.GetChangePubKeyTransaction(&lgtypes.ChangePubKeyReq{PubKey: &zero}, ops)
+	})
+}
+
 func (t *Trader) send(ctx context.Context, what string, sign func(tx *lgclient.TxClient, ops *lgtypes.TransactOpts) (txtypes.TxInfo, error)) error {
 	t.sendMu.Lock()
 	defer t.sendMu.Unlock()

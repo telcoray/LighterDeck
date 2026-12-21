@@ -170,13 +170,14 @@ class GoHost:
             eng._apply(snap["engines"][str(account)])
         return eng
 
-    async def stop_user(self, account):
+    async def stop_user(self, account, revoke=False):
         self._user_keys.pop(account, None)
         self.engines.pop(str(account), None)
         try:
-            await asyncio.to_thread(self.call, "POST", f"/v1/users/{account}/stop", {})
+            res = await asyncio.to_thread(self.call, "POST", f"/v1/users/{account}/stop", {"revoke": bool(revoke)})
+            return bool(res and res.get("revoked"))
         except EngineDown:
-            pass
+            return False
 
 
 class VisitorApi:

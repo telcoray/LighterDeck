@@ -9424,10 +9424,13 @@ function wireKeyDialog() {
   $("#keyAutoOff").onclick = async (e) => {
     if (!askConfirm("autoOff", t("Conferma: cancella la chiave"))) return;
     try {
-      await Live.autoOff();
+      const res = await Live.autoOff();
       document.body.classList.remove("browser-auto");
       renderKeyAuto();
-      toast(t("Automazioni disattivate: la chiave è stata cancellata dal server"));
+      renderKeyDevices();
+      toast(res && res.revoked
+        ? t("Automazioni disattivate: chiave revocata su Lighter e cancellata dal server")
+        : t("Automazioni disattivate: la chiave è stata cancellata dal server"));
     } catch (err) { toast(err.message, true); }
   };
   // one-time Lighter Partner Attribution / integrator fee approval modal (Plus/Advanced accounts)

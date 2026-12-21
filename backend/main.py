@@ -1722,8 +1722,8 @@ async def visitor_key(request: Request, k: VisitorKeyReq):
 @app.delete("/api/u/key")
 async def visitor_key_off(request: Request):
     account, _ = await visitor(request)
-    await users.turn_off(account)
-    return {"on": False}
+    revoked = await users.turn_off(account, revoke=True)
+    return {"on": False, "revoked": revoked}
 
 
 class DevicePingReq(BaseModel):

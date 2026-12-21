@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"path/filepath"
 	"strconv"
@@ -302,19 +303,31 @@ func warmNonce(t *lighter.Trader) {
 
 func (h *Host) userStop(w http.ResponseWriter, r *http.Request) {
 	key := r.PathValue("account")
+	var req struct {
+		Revoke bool `json:"revoke"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&req)
 	h.mu.Lock()
 	s := h.engines[key]
 	if key != "deck" {
 		delete(h.engines, key)
 	}
 	h.mu.Unlock()
+	revoked := false
 	if s != nil && key != "deck" {
 		h.watchTrades(s, 0)
 		s.cancel()
+		if req.Revoke {
+			if err := s.trader.RevokeSelf(r.Context()); err == nil {
+				revoked = true
+			} else {
+				slog.Warn("self-revoke api key failed", "account", key, "err", err)
+			}
+		}
 		_ = s.trader.SetKey(0, 0, "")
 	}
 	h.changed()
-	reply(w, map[string]bool{"ok": true})
+	reply(w, map[string]bool{"ok": true, "revoked": revoked})
 }
 
 func (h *Host) engineOf(w http.ResponseWriter, r *http.Request) *engine.Engine {

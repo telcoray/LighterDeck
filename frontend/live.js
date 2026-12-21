@@ -1160,9 +1160,10 @@ const Live = (() => {
   }
 
   async function autoOff() {
-    await server("/key", { method: "DELETE" });
+    const res = await server("/key", { method: "DELETE" });
     auto = { on: false };
     changed = true;
+    return res;
   }
 
   // a key saved on this device (or in this tab) reconnects on load, without asking Lighter again. A signer that
