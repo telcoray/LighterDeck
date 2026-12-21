@@ -51,11 +51,14 @@ def _ground(glow_at=None, glow_r=360, strength=0.55):
 
 
 def _logo(d, ox, oy, k):
-    """The logo (frontend/logo.svg, a 64-unit square) with its top left at ox, oy, k pixels per unit."""
+    """The logo (frontend/favicon.svg, a 64-unit square) with its top left at ox, oy, k pixels per unit."""
     L = lambda x, y: _p(ox + x * k, oy + y * k)
-    d.line([L(16, 12), L(16, 50), L(50, 50)], fill=LOGO_BAR, width=round(7 * k * S), joint="curve")
-    d.line([L(38, 13), L(38, 41)], fill=LOGO, width=round(2.4 * k * S))
-    d.rounded_rectangle([L(33.5, 19), L(42.5, 35)], radius=round(1.6 * k * S), fill=LOGO)
+    half = 3.75  # half of 7.5 stroke-width with square caps & sharp miter corner
+    d.rectangle([L(17 - half, 13 - half), L(17 + half, 49 + half)], fill=LOGO_BAR)
+    d.rectangle([L(17 - half, 49 - half), L(49 + half, 49 + half)], fill=LOGO_BAR)
+    ww = 1.3  # half of 2.6 wick stroke-width with round caps
+    d.rounded_rectangle([L(38 - ww, 13 - ww), L(38 + ww, 41 + ww)], radius=round(ww * k * S), fill=LOGO)
+    d.rounded_rectangle([L(33.2, 19), L(42.8, 35)], radius=round(1.6 * k * S), fill=LOGO)
 
 
 def _png(img):
