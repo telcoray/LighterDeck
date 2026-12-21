@@ -9733,7 +9733,11 @@ async function init() {
 
 // ================= PnL share card (100% client-side canvas) =================
 const SHARE_ICO = `<svg viewBox="0 0 14 14" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 2.5H3a1 1 0 0 0-1 1v7.5a1 1 0 0 0 1 1h7.5a1 1 0 0 0 1-1V8.5M8.5 2h3.5v3.5M6 8l6-6"/></svg>`;
+const PNL_GIF_MAX = 10;
 let pnlCardData = null;
+let pnlGifs = (load("pnlGifs", []) || []).slice(0, PNL_GIF_MAX);
+let pnlGifSel = null;
+let pnlGifResults = [];
 
 function openPnlCardPos(marketId) {
   const p = account && (account.positions || []).find((x) => x.market_id === marketId);
@@ -9822,6 +9826,11 @@ function openPnlCardTrade(idx) {
 function openPnlCard(data) {
   pnlCardData = data;
   $("#pnlOptFundWrap").classList.toggle("hidden", data.funding == null);
+  const sec = $("#pnlGifSec");
+  if (sec) sec.classList.toggle("hidden", !info.giphy && !pnlGifs.length);
+  if ($("#pnlGifForm")) $("#pnlGifForm").parentElement.classList.toggle("hidden", !info.giphy);
+  renderPnlGifFavs();
+  syncPnlGifLive();
   $("#pnlShade").classList.remove("hidden");
   $("#pnlModal").classList.remove("hidden");
   drawPnlCard();
@@ -9832,7 +9841,80 @@ function closePnlCard() {
   $("#pnlModal").classList.add("hidden");
 }
 
-function drawPnlCard(targetCv = $("#pnlCanvas"), phase = null) {
+function syncPnlGifLive() {
+  const img = $("#pnlGifLive");
+  if (!img) return;
+  if (pnlGifSel && pnlGifSel.url) {
+    if (img.src !== pnlGifSel.url) img.src = pnlGifSel.url;
+    img.classList.remove("hidden");
+  } else {
+    img.classList.add("hidden");
+    img.removeAttribute("src");
+  }
+}
+
+function renderPnlGifFavs() {
+  const box = $("#pnlGifFavs");
+  if (!box) return;
+  const selId = pnlGifSel ? pnlGifSel.id : "";
+  const noneBtn = `<button type="button" class="pnl-gif-none${!selId ? " on" : ""}" data-gif-none>${t("Default")}</button>`;
+  const favs = pnlGifs.map((g, i) => `<div class="pnl-gif-thumb${selId === g.id ? " on" : ""}" data-gif-pick="fav:${i}" title="${esc(g.title || "GIF")}">`
+    + `<img src="${esc(g.preview)}" alt="" loading="lazy">`
+    + `<button type="button" class="pnl-gif-star saved" data-gif-unfav="${i}" title="${t("Rimuovi dai preferiti")}">★</button></div>`).join("");
+  box.innerHTML = noneBtn + favs;
+}
+
+function renderPnlGifGrid() {
+  const box = $("#pnlGifGrid");
+  if (!box) return;
+  if (!pnlGifResults.length) { box.classList.add("hidden"); box.innerHTML = ""; return; }
+  const selId = pnlGifSel ? pnlGifSel.id : "";
+  const favIds = new Set(pnlGifs.map((g) => g.id));
+  box.classList.remove("hidden");
+  box.innerHTML = pnlGifResults.map((g, i) => {
+    const saved = favIds.has(g.id);
+    return `<div class="pnl-gif-thumb${selId === g.id ? " on" : ""}" data-gif-pick="res:${i}" title="${esc(g.title || "GIF")}">`
+      + `<img src="${esc(g.preview)}" alt="" loading="lazy">`
+      + `<button type="button" class="pnl-gif-star${saved ? " saved" : ""}" data-gif-fav="${i}" title="${t(saved ? "Rimuovi dai preferiti" : "Salva nei preferiti (max 10)")}">${saved ? "★" : "☆"}</button></div>`;
+  }).join("");
+}
+
+function togglePnlGifFav(g) {
+  const idx = pnlGifs.findIndex((x) => x.id === g.id);
+  if (idx >= 0) {
+    pnlGifs.splice(idx, 1);
+  } else {
+    if (pnlGifs.length >= PNL_GIF_MAX) {
+      toast(t("Puoi salvare al massimo {n} GIF preferite", { n: PNL_GIF_MAX }), true);
+      return;
+    }
+    pnlGifs.unshift({ id: g.id, title: g.title || "", preview: g.preview, url: g.url });
+  }
+  store("pnlGifs", pnlGifs);
+  renderPnlGifFavs();
+  renderPnlGifGrid();
+}
+
+function drawCoverMedia(c, media, x, y, w, h, r) {
+  const mw = media.displayWidth || media.naturalWidth || media.width || 0;
+  const mh = media.displayHeight || media.naturalHeight || media.height || 0;
+  if (!mw || !mh) return;
+  const scale = Math.max(w / mw, h / mh);
+  const dw = mw * scale, dh = mh * scale;
+  c.save();
+  c.beginPath();
+  c.roundRect(x, y, w, h, r);
+  c.clip();
+  c.drawImage(media, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+  c.restore();
+  c.strokeStyle = "rgba(255,255,255,0.14)";
+  c.lineWidth = 1.5;
+  c.beginPath();
+  c.roundRect(x, y, w, h, r);
+  c.stroke();
+}
+
+function drawPnlCard(targetCv = $("#pnlCanvas"), phase = null, media = null) {
   const d = pnlCardData, cv = targetCv;
   if (!d || !cv) return;
   const c = cv.getContext("2d", { willReadFrequently: phase !== null }), W = 1200, H = 675;
@@ -9867,35 +9949,38 @@ function drawPnlCard(targetCv = $("#pnlCanvas"), phase = null) {
   c.fillStyle = rad;
   c.fillRect(0, 0, W, H);
 
-  // 4. Decorative minimal trend curve on the right (animated traveling pulse when phase !== null)
-  c.save();
-  const pts = pos
-    ? [[740, 460], [810, 430], [860, 445], [930, 360], [995, 380], [1070, 250], [1145, 205]]
-    : [[740, 220], [810, 260], [865, 240], [930, 330], [995, 315], [1070, 425], [1145, 470]];
-  c.strokeStyle = pos ? "rgba(43,217,164,0.22)" : "rgba(242,84,109,0.22)";
-  c.lineWidth = 3;
-  c.beginPath();
-  pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
-  c.stroke();
-  if (phase !== null) {
-    const segs = pts.length - 1, u = Math.min(1, phase * 1.15) * segs;
-    const idx = Math.min(segs - 1, Math.floor(u)), frac = u - idx;
-    const tx = pts[idx][0] + (pts[idx + 1][0] - pts[idx][0]) * frac;
-    const ty = pts[idx][1] + (pts[idx + 1][1] - pts[idx][1]) * frac;
-    c.strokeStyle = accent;
-    c.lineWidth = 3.5;
+  // 4. Right visual: custom GIF/media box (when selected) or decorative trend curve
+  if (media) {
+    drawCoverMedia(c, media, 668, 134, 468, 430, 16);
+  } else if (!pnlGifSel) {
+    c.save();
+    const pts = pos
+      ? [[740, 460], [810, 430], [860, 445], [930, 360], [995, 380], [1070, 250], [1145, 205]]
+      : [[740, 220], [810, 260], [865, 240], [930, 330], [995, 315], [1070, 425], [1145, 470]];
+    c.strokeStyle = pos ? "rgba(43,217,164,0.22)" : "rgba(242,84,109,0.22)";
+    c.lineWidth = 3;
     c.beginPath();
-    c.moveTo(pts[0][0], pts[0][1]);
-    for (let i = 1; i <= idx; i++) c.lineTo(pts[i][0], pts[i][1]);
-    c.lineTo(tx, ty);
+    pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
     c.stroke();
-    // Glowing leading dot
-    c.fillStyle = pos ? "rgba(43,217,164,0.35)" : "rgba(242,84,109,0.35)";
-    c.beginPath(); c.arc(tx, ty, 12, 0, Math.PI * 2); c.fill();
-    c.fillStyle = accent;
-    c.beginPath(); c.arc(tx, ty, 5.5, 0, Math.PI * 2); c.fill();
+    if (phase !== null) {
+      const segs = pts.length - 1, u = Math.min(1, phase * 1.15) * segs;
+      const idx = Math.min(segs - 1, Math.floor(u)), frac = u - idx;
+      const tx = pts[idx][0] + (pts[idx + 1][0] - pts[idx][0]) * frac;
+      const ty = pts[idx][1] + (pts[idx + 1][1] - pts[idx][1]) * frac;
+      c.strokeStyle = accent;
+      c.lineWidth = 3.5;
+      c.beginPath();
+      c.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i <= idx; i++) c.lineTo(pts[i][0], pts[i][1]);
+      c.lineTo(tx, ty);
+      c.stroke();
+      c.fillStyle = pos ? "rgba(43,217,164,0.35)" : "rgba(242,84,109,0.35)";
+      c.beginPath(); c.arc(tx, ty, 12, 0, Math.PI * 2); c.fill();
+      c.fillStyle = accent;
+      c.beginPath(); c.arc(tx, ty, 5.5, 0, Math.PI * 2); c.fill();
+    }
+    c.restore();
   }
-  c.restore();
 
   // 5. Official LighterDeck square-L logo (top-left)
   const ox = 64, oy = 52, k = 48 / 64;
@@ -9989,26 +10074,29 @@ function drawPnlCard(targetCv = $("#pnlCanvas"), phase = null) {
     c.fillText(showUsd ? usdStr : (pos ? "+%" : "−%"), 64, 336);
   }
 
-  // 8. Entry / Mark (or Exit) prices + optional Funding column
+  // 8. Entry / Mark (or Exit) prices + optional Funding column (kept cleanly in left half x < 640)
   if (showPrices || (incFund && showUsd)) {
     const py = 502;
+    const three = showPrices && incFund && showUsd;
+    const step = three ? 196 : 260;
+    const valFont = three ? "600 25px JetBrains Mono, monospace" : "600 30px JetBrains Mono, monospace";
     let cx = 64;
     if (showPrices) {
       c.font = "600 15px Inter, system-ui, sans-serif";
       c.fillStyle = "#c5d0dc";
       c.fillText(d.entryLabel, cx, py);
-      c.fillText(d.exitLabel, cx + 276, py);
-      c.font = "600 30px JetBrains Mono, monospace";
+      c.fillText(d.exitLabel, cx + step, py);
+      c.font = valFont;
       c.fillStyle = "#e6edf3";
       c.fillText(d.entryVal || "—", cx, py + 38);
-      c.fillText(d.exitVal || "—", cx + 276, py + 38);
-      cx += 552;
+      c.fillText(d.exitVal || "—", cx + step, py + 38);
+      cx += step * 2;
     }
     if (incFund && showUsd) {
       c.font = "600 15px Inter, system-ui, sans-serif";
       c.fillStyle = "#c5d0dc";
       c.fillText("FUNDING", cx, py);
-      c.font = "600 30px JetBrains Mono, monospace";
+      c.font = valFont;
       c.fillStyle = d.funding >= 0 ? "#2bd9a4" : "#f2546d";
       c.fillText(fmtSignedUsd(d.funding), cx, py + 38);
     }
@@ -10039,12 +10127,65 @@ function wirePnlModal() {
   $("#pnlOptUsd").onchange = () => drawPnlCard();
   $("#pnlOptPrices").onchange = () => drawPnlCard();
   $("#pnlOptFund").onchange = () => drawPnlCard();
+  const renderStaticExport = () => {
+    const off = document.createElement("canvas");
+    off.width = 1200; off.height = 675;
+    const live = $("#pnlGifLive");
+    const media = pnlGifSel && live && live.complete && live.naturalWidth ? live : null;
+    drawPnlCard(off, null, media);
+    return off;
+  };
+  $("#pnlGifForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const q = ($("#pnlGifQuery").value || "").trim();
+    const res = await api("/gifs" + (q ? `?q=${encodeURIComponent(q)}` : "")).catch(() => ({ items: [] }));
+    pnlGifResults = (res && res.items) || [];
+    renderPnlGifGrid();
+  };
+  const onGifClick = (e) => {
+    const unfav = e.target.closest("[data-gif-unfav]");
+    if (unfav) {
+      e.stopPropagation();
+      const g = pnlGifs[+unfav.dataset.gifUnfav];
+      if (g) togglePnlGifFav(g);
+      return;
+    }
+    const fav = e.target.closest("[data-gif-fav]");
+    if (fav) {
+      e.stopPropagation();
+      const g = pnlGifResults[+fav.dataset.gifFav];
+      if (g) togglePnlGifFav(g);
+      return;
+    }
+    if (e.target.closest("[data-gif-none]")) {
+      pnlGifSel = null;
+      syncPnlGifLive();
+      renderPnlGifFavs();
+      renderPnlGifGrid();
+      drawPnlCard();
+      return;
+    }
+    const pick = e.target.closest("[data-gif-pick]");
+    if (pick) {
+      const [src, idx] = pick.dataset.gifPick.split(":");
+      const g = src === "fav" ? pnlGifs[+idx] : pnlGifResults[+idx];
+      if (!g) return;
+      pnlGifSel = g;
+      syncPnlGifLive();
+      renderPnlGifFavs();
+      renderPnlGifGrid();
+      drawPnlCard();
+    }
+  };
+  $("#pnlGifFavs").onclick = onGifClick;
+  $("#pnlGifGrid").onclick = onGifClick;
   $("#pnlDownload").onclick = () => {
-    const cv = $("#pnlCanvas"), d = pnlCardData;
-    if (!cv || !d) return;
+    const d = pnlCardData;
+    if (!d) return;
+    const off = renderStaticExport();
     const a = document.createElement("a");
     a.download = `lighterdeck-${String(d.symbol).replace(/[^a-z0-9]/gi, "-")}-pnl.png`.toLowerCase();
-    a.href = cv.toDataURL("image/png");
+    a.href = off.toDataURL("image/png");
     a.click();
   };
   $("#pnlGif").onclick = async () => {
@@ -10053,16 +10194,43 @@ function wirePnlModal() {
     btn.classList.add("b-busy");
     try {
       await new Promise((r) => setTimeout(r, 20)); // let button paint busy state
-      const w = 800, h = 450, nFrames = 24;
+      const w = 800, h = 450;
       const off = document.createElement("canvas");
       off.width = w; off.height = h;
       const ctx = off.getContext("2d", { willReadFrequently: true });
       const frames = [];
-      for (let i = 0; i < nFrames; i++) {
-        drawPnlCard(off, i / nFrames);
-        frames.push(ctx.getImageData(0, 0, w, h).data);
+      let delayCs = 8;
+      if (pnlGifSel && pnlGifSel.url && typeof ImageDecoder !== "undefined") {
+        try {
+          const buf = await fetch(pnlGifSel.url).then((r) => r.arrayBuffer());
+          const dec = new ImageDecoder({ data: buf, type: "image/gif" });
+          await dec.tracks.ready;
+          const total = dec.tracks.selectedTrack ? dec.tracks.selectedTrack.frameCount : 0;
+          const maxF = 28, step = Math.max(1, total / maxF);
+          const count = Math.min(total, maxF);
+          let sumUs = 0;
+          for (let i = 0; i < count; i++) {
+            const idx = Math.min(total - 1, Math.floor(i * step));
+            const { image } = await dec.decode({ frameIndex: idx });
+            sumUs += (image.duration || 80000) * step;
+            drawPnlCard(off, i / Math.max(1, count), image);
+            image.close();
+            frames.push(ctx.getImageData(0, 0, w, h).data);
+          }
+          dec.close();
+          if (count > 0 && sumUs > 0) delayCs = Math.max(4, Math.min(25, Math.round((sumUs / count) / 10000)));
+        } catch {}
       }
-      const bytes = PnlGif.encode(w, h, frames, 8);
+      if (!frames.length) {
+        const live = $("#pnlGifLive");
+        const media = pnlGifSel && live && live.complete && live.naturalWidth ? live : null;
+        const nFrames = 24;
+        for (let i = 0; i < nFrames; i++) {
+          drawPnlCard(off, i / nFrames, media);
+          frames.push(ctx.getImageData(0, 0, w, h).data);
+        }
+      }
+      const bytes = PnlGif.encode(w, h, frames, delayCs);
       const url = URL.createObjectURL(new Blob([bytes], { type: "image/gif" }));
       const a = document.createElement("a");
       a.download = `lighterdeck-${String(d.symbol).replace(/[^a-z0-9]/gi, "-")}-pnl.gif`.toLowerCase();
@@ -10074,9 +10242,9 @@ function wirePnlModal() {
     }
   };
   $("#pnlCopy").onclick = () => {
-    const cv = $("#pnlCanvas");
-    if (!cv) return;
-    cv.toBlob(async (blob) => {
+    if (!pnlCardData) return;
+    const off = renderStaticExport();
+    off.toBlob(async (blob) => {
       if (!blob) return;
       try {
         await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);

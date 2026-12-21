@@ -166,9 +166,9 @@ def _security_headers():
         f"script-src 'self' 'wasm-unsafe-eval' {_inline_script_hashes()}",
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
         "font-src 'self' https://fonts.gstatic.com data:",
-        "img-src 'self' data: blob:",
-        # this site (API, price websocket), Lighter (signed orders), and Binance Futures (optional chart overlay)
-        f"connect-src 'self' {lighter} {lighter.replace('https://', 'wss://')} https://fapi.binance.com wss://fstream.binance.com",
+        "img-src 'self' data: blob: https://*.giphy.com",
+        # this site (API, price websocket), Lighter (signed orders), Binance Futures (chart overlay), and GIPHY (PnL card GIFs)
+        f"connect-src 'self' {lighter} {lighter.replace('https://', 'wss://')} https://fapi.binance.com wss://fstream.binance.com https://*.giphy.com",
         "worker-src 'self'",
         "manifest-src 'self'",
         "object-src 'none'",
@@ -304,12 +304,55 @@ async def _refresh_gh_commits():
         _gh_commits["busy"] = False
 
 
+_gif_cache = {}  # query -> (expires_at, items)
+
+
+@app.get("/api/gifs")
+async def search_gifs(q: str = ""):
+    if not config.GIPHY_API_KEY:
+        return {"items": []}
+    key = " ".join(q.strip().lower().split())[:64]
+    now = time.time()
+    hit = _gif_cache.get(key)
+    if hit and hit[0] > now:
+        return {"items": hit[1]}
+    import urllib.parse
+    import urllib.request
+    ep = "search" if key else "trending"
+    params = {"api_key": config.GIPHY_API_KEY, "limit": 18, "rating": "pg-13"}
+    if key:
+        params["q"] = key
+    url = f"https://api.giphy.com/v1/gifs/{ep}?{urllib.parse.urlencode(params)}"
+    req = urllib.request.Request(url, headers={"User-Agent": "LighterDeck"})
+
+    def _fetch():
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            return json.loads(resp.read().decode())
+
+    try:
+        body = await asyncio.to_thread(_fetch)
+    except Exception:
+        return {"items": []}
+    items = []
+    for g in body.get("data") or []:
+        imgs = g.get("images") or {}
+        small = (imgs.get("fixed_height_small") or imgs.get("fixed_height") or {}).get("url")
+        full = (imgs.get("fixed_height") or imgs.get("downsized") or imgs.get("original") or {}).get("url")
+        if small and full:
+            items.append({"id": str(g.get("id") or ""), "title": str(g.get("title") or "")[:60], "preview": small, "url": full})
+    if len(_gif_cache) >= 100:
+        _gif_cache.clear()
+    _gif_cache[key] = (now + 600, items)
+    return {"items": items}
+
+
 @app.get("/api/info")
 async def info(request: Request):
     if COMMITS_SINCE_RELEASE is None and time.time() - _gh_commits["at"] > 900 and not _gh_commits["busy"]:
         asyncio.create_task(_refresh_gh_commits())
     return {
         "public": config.PUBLIC_MODE,
+        "giphy": bool(config.GIPHY_API_KEY),
         "commits_since_release": _gh_commits["n"],
         "browser_trading": config.PUBLIC_MODE and config.BROWSER_TRADING,
         "browser_automations": users.available,
