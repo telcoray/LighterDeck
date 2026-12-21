@@ -10343,6 +10343,7 @@ function drawPnlCard(targetCv = $("#pnlCanvas"), phase = null) {
   if (cv.id === "pnlCanvas") {
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
     cv.style.aspectRatio = `${W} / ${H}`;
+    cv.classList.toggle("compact", !showChart);
   }
   const c = cv.getContext("2d", { willReadFrequently: phase !== null });
   c.save();

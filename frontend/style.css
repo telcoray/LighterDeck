@@ -2381,6 +2381,7 @@ button.b-busy::after { content: ""; flex: none; width: 10px; height: 10px; margi
 #pnlModal { width: min(580px, calc(100vw - 24px)); }
 .pnl-preview { position: relative; display: flex; justify-content: center; align-items: center; margin: 4px 0 12px; }
 .pnl-preview canvas { display: block; max-width: 100%; width: auto; height: auto; max-height: 304px; border: 1px solid var(--line-2); border-radius: 8px; background: #080b10; }
+.pnl-preview canvas.compact { border: 2px solid var(--line-3); }
 .pnl-pick { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
 .pnl-pick.hidden { display: none; }
 .pnl-chip { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; border: 1px solid var(--line-2); border-radius: 999px; background: var(--bg); color: var(--text-2); font: 500 11px/1 var(--mono); cursor: pointer; }
