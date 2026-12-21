@@ -9920,6 +9920,8 @@ function drawPnlCard(targetCv = $("#pnlCanvas"), phase = null, media = null) {
   const c = cv.getContext("2d", { willReadFrequently: phase !== null }), W = 1200, H = 675;
   c.save();
   c.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
+  c.imageSmoothingEnabled = true;
+  c.imageSmoothingQuality = "high";
   const showUsd = $("#pnlOptUsd").checked, showPrices = $("#pnlOptPrices").checked;
   const incFund = d.funding != null && $("#pnlOptFund").checked;
   const effPnl = (d.pnl || 0) + (incFund ? d.funding : 0);
@@ -10129,7 +10131,7 @@ function wirePnlModal() {
   $("#pnlOptFund").onchange = () => drawPnlCard();
   const renderStaticExport = () => {
     const off = document.createElement("canvas");
-    off.width = 1200; off.height = 675;
+    off.width = 2400; off.height = 1350;
     const live = $("#pnlGifLive");
     const media = pnlGifSel && live && live.complete && live.naturalWidth ? live : null;
     drawPnlCard(off, null, media);

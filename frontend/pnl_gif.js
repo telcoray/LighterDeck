@@ -7,25 +7,39 @@ const PnlGif = (() => {
   const TRANS = 255;
   const MAX_COLORS = 255; // 0..254 usable colors, 255 reserved for inter-frame transparency
 
-  // Exact LighterDeck UI, background, and accent colors pinned into slots 0..15
-  const PINNED = [
-    [8, 11, 16],     // #080b10 top bg
-    [10, 15, 22],    // #0a0f16 mid bg
-    [13, 19, 29],    // #0d131d bottom bg
-    [21, 29, 40],    // subtle grid/border
-    [42, 54, 68],    // pill border
-    [142, 165, 190], // muted slate
-    [197, 208, 220], // #c5d0dc secondary text
-    [230, 237, 243], // #e6edf3 primary text
-    [255, 255, 255], // pure white
-    [43, 217, 164],  // #2bd9a4 emerald
-    [14, 44, 42],    // emerald glow mid
-    [20, 68, 60],    // emerald glow bright
-    [242, 84, 109],  // #f2546d coral
-    [46, 23, 34],    // coral glow mid
-    [232, 177, 74],  // #e8b14a paper amber
-    [88, 166, 255],  // #58a6ff pair blue
-  ];
+  // Exact LighterDeck UI, background, accent, and smooth anti-aliasing ramps pinned into slots 0..35
+  // so crisp text and borders never bleed into GIF colors or lose mid-tone anti-aliasing steps.
+  const PINNED = (() => {
+    const out = [
+      [8, 11, 16],     // #080b10 top bg
+      [10, 15, 22],    // #0a0f16 mid bg
+      [13, 19, 29],    // #0d131d bottom bg
+      [21, 29, 40],    // subtle grid/border
+      [42, 54, 68],    // pill border
+      [197, 208, 220], // #c5d0dc secondary text
+      [255, 255, 255], // pure white
+    ];
+    const ramp = (c1, steps) => {
+      for (const t of steps) {
+        out.push([
+          Math.round(10 + t * (c1[0] - 10)),
+          Math.round(15 + t * (c1[1] - 15)),
+          Math.round(22 + t * (c1[2] - 22)),
+        ]);
+      }
+    };
+    // 8-step neutral cool-slate text anti-aliasing ramp (#0a0f16 -> #e6edf3)
+    ramp([230, 237, 243], [0.12, 0.24, 0.36, 0.48, 0.60, 0.72, 0.85, 1.0]);
+    // 6-step emerald text AA & glow ramp (#0a0f16 -> #2bd9a4)
+    ramp([43, 217, 164], [0.08, 0.16, 0.28, 0.45, 0.68, 1.0]);
+    // 6-step coral text AA & glow ramp (#0a0f16 -> #f2546d)
+    ramp([242, 84, 109], [0.08, 0.16, 0.28, 0.45, 0.68, 1.0]);
+    // 4-step amber AA ramp (#0a0f16 -> #e8b14a) for PAPER pill
+    ramp([232, 177, 74], [0.22, 0.45, 0.72, 1.0]);
+    // 3-step blue AA ramp (#0a0f16 -> #58a6ff) for PAIR pill
+    ramp([88, 166, 255], [0.28, 0.62, 1.0]);
+    return out;
+  })();
 
   // Normalized 4x4 Bayer ordered dithering matrix in [-0.5, +0.5]
   const BAYER4 = [
@@ -123,18 +137,26 @@ const PnlGif = (() => {
     return { pal, count: idx };
   }
 
-  // Quantize RGBA frame with gentle 4x4 Bayer dithering and lazy 18-bit (6-6-6) nearest-color cache
+  // Quantize RGBA frame with edge-aware 4x4 Bayer dithering and lazy 18-bit (6-6-6) nearest-color cache:
+  // skips dithering on high-contrast edges (text, numbers, borders) so typography stays razor-sharp,
+  // while dithering smooth gradients (radial glow and GIF shading) to eliminate banding.
   function quantizeFrame(rgba, width, height, pal, palCount, lut) {
     const out = new Uint8Array(width * height);
-    const spread = 12;
+    const spread = 12, rowStride = width << 2;
     let p = 0, idx = 0;
     for (let y = 0; y < height; y++) {
       const row = (y & 3) << 2;
       for (let x = 0; x < width; x++, p += 4, idx++) {
-        const d = BAYER4[row | (x & 3)] * spread;
-        let r = rgba[p] + d;
-        let g = rgba[p + 1] + d;
-        let b = rgba[p + 2] + d;
+        const r0 = rgba[p], g0 = rgba[p + 1], b0 = rgba[p + 2];
+        let sharp = false;
+        if (x > 0 && y > 0) {
+          const lum = r0 * 2 + g0 * 5 + b0;
+          const lL = rgba[p - 4] * 2 + rgba[p - 3] * 5 + rgba[p - 2];
+          const lU = rgba[p - rowStride] * 2 + rgba[p - rowStride + 1] * 5 + rgba[p - rowStride + 2];
+          if (Math.abs(lum - lL) > 192 || Math.abs(lum - lU) > 192) sharp = true;
+        }
+        const d = sharp ? 0 : BAYER4[row | (x & 3)] * spread;
+        let r = r0 + d, g = g0 + d, b = b0 + d;
         r = r < 0 ? 0 : r > 255 ? 255 : r | 0;
         g = g < 0 ? 0 : g > 255 ? 255 : g | 0;
         b = b < 0 ? 0 : b > 255 ? 255 : b | 0;
