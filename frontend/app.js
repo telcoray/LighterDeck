@@ -10178,11 +10178,17 @@ function pnlCardDims() {
 }
 
 function drawPnlMultiPanel(c, items, incFund, showUsd, fmtSignedUsd, phase) {
-  const x = 606, y = 104, w = 554, h = 484, r = 16;
+  const x = 606, w = 554, r = 16;
   const maxRows = 6;
   const overflow = items.length > maxRows;
   const shown = overflow ? items.slice(0, maxRows - 1) : items;
   const rowCount = overflow ? maxRows : shown.length;
+
+  // Natural row height so 2-4 positions don't get stretched with huge vertical voids; panel stays vertically centered
+  const padY = 14;
+  const rowH = rowCount <= 2 ? 104 : rowCount === 3 ? 96 : rowCount === 4 ? 88 : rowCount === 5 ? 82 : 76;
+  const h = Math.min(484, rowCount * rowH + padY * 2);
+  const y = Math.round(104 + (484 - h) / 2);
 
   c.save();
   const panelBg = c.createLinearGradient(x, y, x, y + h);
@@ -10194,12 +10200,14 @@ function drawPnlMultiPanel(c, items, incFund, showUsd, fmtSignedUsd, phase) {
   c.fill();
   c.clip();
 
-  const padY = 16;
-  const rowH = (h - padY * 2) / rowCount;
   const compact = rowCount >= 5;
-  const symPx = compact ? 22 : 25;
-  const valPx = compact ? 22 : 25;
-  const subPx = compact ? 15 : 17;
+  const roomy = rowCount <= 3;
+  const symPx = compact ? 22 : roomy ? 27 : 25;
+  const valPx = compact ? 22 : roomy ? 27 : 25;
+  const subPx = compact ? 15 : roomy ? 18 : 17;
+  const pillFontPx = roomy ? 14 : 13;
+  const pillH = roomy ? 26 : 24;
+  const padX = 28;
 
   shown.forEach((it, idx) => {
     const ry = y + padY + idx * rowH;
@@ -10208,9 +10216,9 @@ function drawPnlMultiPanel(c, items, incFund, showUsd, fmtSignedUsd, phase) {
     c.save();
     c.globalAlpha = alpha;
     if (idx > 0) {
-      c.strokeStyle = "rgba(197, 208, 220, 0.09)";
+      c.strokeStyle = "rgba(197, 208, 220, 0.11)";
       c.lineWidth = 1;
-      c.beginPath(); c.moveTo(x + 22, Math.round(ry) + 0.5); c.lineTo(x + w - 22, Math.round(ry) + 0.5); c.stroke();
+      c.beginPath(); c.moveTo(x + padX, Math.round(ry) + 0.5); c.lineTo(x + w - padX, Math.round(ry) + 0.5); c.stroke();
     }
 
     // Left: Symbol + Side/Leverage pill
@@ -10218,18 +10226,18 @@ function drawPnlMultiPanel(c, items, incFund, showUsd, fmtSignedUsd, phase) {
     c.font = `600 ${symPx}px Inter, system-ui, sans-serif`;
     c.textBaseline = "middle";
     c.textAlign = "left";
-    c.fillText(it.symbol, x + 24, midY);
-    const pillX = x + 24 + c.measureText(it.symbol).width + 12;
+    c.fillText(it.symbol, x + padX, midY);
+    const pillX = x + padX + c.measureText(it.symbol).width + 12;
 
     const sideTxt = it.leverage ? `${it.side} ${it.leverage}x` : it.side;
     const sideCol = it.side === "SHORT" ? "#f2546d" : it.side === "PAIR" ? "#58a6ff" : "#2bd9a4";
     const sideBg = it.side === "SHORT" ? "rgba(242,84,109,0.14)" : it.side === "PAIR" ? "rgba(88,166,255,0.14)" : "rgba(43,217,164,0.14)";
-    c.font = "600 13px JetBrains Mono, monospace";
-    const pw = c.measureText(sideTxt).width + 16, ph = 24;
+    c.font = `600 ${pillFontPx}px JetBrains Mono, monospace`;
+    const pw = c.measureText(sideTxt).width + 16;
     c.fillStyle = sideBg;
     c.strokeStyle = sideCol;
     c.lineWidth = 1.2;
-    c.beginPath(); c.roundRect(pillX, midY - ph / 2, pw, ph, 6); c.fill(); c.stroke();
+    c.beginPath(); c.roundRect(pillX, midY - pillH / 2, pw, pillH, 6); c.fill(); c.stroke();
     c.fillStyle = sideCol;
     c.fillText(sideTxt, pillX + 8, midY + 0.5);
 
@@ -10246,18 +10254,18 @@ function drawPnlMultiPanel(c, items, incFund, showUsd, fmtSignedUsd, phase) {
     if (pctTxt && showUsd) {
       c.fillStyle = col;
       c.font = `700 ${valPx}px JetBrains Mono, monospace`;
-      c.fillText(pctTxt, x + w - 24, midY - (compact ? 11 : 13));
+      c.fillText(pctTxt, x + w - padX, midY - (compact ? 11 : roomy ? 14 : 13));
       c.fillStyle = "#c5d0dc";
       c.font = `500 ${subPx}px JetBrains Mono, monospace`;
-      c.fillText(usdTxt, x + w - 24, midY + (compact ? 12 : 14));
+      c.fillText(usdTxt, x + w - padX, midY + (compact ? 12 : roomy ? 15 : 14));
     } else if (pctTxt) {
       c.fillStyle = col;
       c.font = `700 ${valPx}px JetBrains Mono, monospace`;
-      c.fillText(pctTxt, x + w - 24, midY);
+      c.fillText(pctTxt, x + w - padX, midY);
     } else {
       c.fillStyle = col;
       c.font = `700 ${valPx}px JetBrains Mono, monospace`;
-      c.fillText(showUsd ? usdTxt : (pos ? "+%" : "−%"), x + w - 24, midY);
+      c.fillText(showUsd ? usdTxt : (pos ? "+%" : "−%"), x + w - padX, midY);
     }
     c.textAlign = "left";
     c.restore();
@@ -10268,18 +10276,18 @@ function drawPnlMultiPanel(c, items, incFund, showUsd, fmtSignedUsd, phase) {
     const ry = y + padY + (maxRows - 1) * rowH;
     const midY = ry + rowH / 2;
     const restPnl = rest.reduce((s, it) => s + (it.pnl || 0) + (incFund && it.funding != null ? it.funding : 0), 0);
-    c.strokeStyle = "rgba(197, 208, 220, 0.09)";
+    c.strokeStyle = "rgba(197, 208, 220, 0.11)";
     c.lineWidth = 1;
-    c.beginPath(); c.moveTo(x + 22, Math.round(ry) + 0.5); c.lineTo(x + w - 22, Math.round(ry) + 0.5); c.stroke();
+    c.beginPath(); c.moveTo(x + padX, Math.round(ry) + 0.5); c.lineTo(x + w - padX, Math.round(ry) + 0.5); c.stroke();
     c.fillStyle = "#c5d0dc";
     c.font = "500 18px Inter, system-ui, sans-serif";
     c.textBaseline = "middle";
-    c.fillText(`+${rest.length} more`, x + 24, midY);
+    c.fillText(`+${rest.length} more`, x + padX, midY);
     if (showUsd) {
       c.textAlign = "right";
       c.fillStyle = restPnl >= 0 ? "#2bd9a4" : "#f2546d";
       c.font = "600 20px JetBrains Mono, monospace";
-      c.fillText(fmtSignedUsd(restPnl), x + w - 24, midY);
+      c.fillText(fmtSignedUsd(restPnl), x + w - padX, midY);
       c.textAlign = "left";
     }
   }
