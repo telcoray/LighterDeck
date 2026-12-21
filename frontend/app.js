@@ -5437,7 +5437,7 @@ function renderPositions() {
       return `<tr><td class="mk">${gotoBtn(p.symbol)}${p.leverage ? `<span class="mk-lev">${p.leverage}x</span>` : ""}<small class="${p.size > 0 ? "up" : "down"}">${p.size > 0 ? "Long" : "Short"}${marginTag(p)}</small></td>
         <td class="r ${p.size > 0 ? "up" : "down"}">${fsize(p.size, m)}${paired[p.market_id] ? `<small class="pos-lev">${t("di cui {q} in coppia", { q: fsize(paired[p.market_id], m) })}</small>` : ""}</td><td class="r main">${fusd(p.value)}</td>
         <td class="r">${margin ? fusd(margin) : "—"}</td><td class="r">${fp(p.entry, m)}</td><td class="r main">${fp(mark, m)}</td>
-        <td class="r liq" title="${p.cross === false ? t("Isolated: si liquida quando la perdita si mangia il margine di questa posizione.") : t("Cross: si liquida solo quando la perdita si mangia il collaterale di tutto l'account, non solo il margine di questa posizione. Per questo può essere molto lontana.")}">${fp(p.liq, m)}</td><td class="r pnl ${cls(p.upnl)}">${fusd(p.upnl)}<small>${isFinite(pct) ? fpct(pct) : ""}</small></td>
+        <td class="r liq" title="${p.cross === false ? t("Isolated: si liquida quando la perdita si mangia il margine di questa posizione.") : t("Cross: si liquida solo quando la perdita si mangia il collaterale di tutto l'account, non solo il margine di questa posizione. Per questo può essere molto lontana.")}">${fp(p.liq, m)}</td><td class="r pnl ${cls(p.upnl)}"><span class="pnl-cell"><span>${fusd(p.upnl)}<small>${isFinite(pct) ? fpct(pct) : ""}</small></span><button type="button" class="pnl-share" data-share-pos="${p.market_id}" title="${t("Condividi PnL card")}" aria-label="${t("Condividi PnL card")}">${SHARE_ICO}</button></span></td>
         ${fundCell(p.funding)}
         <td class="r sltp">${sltpCell(p, m)}</td>
         <td>${trailButton(p.market_id, m)}</td>
@@ -5584,7 +5584,7 @@ function pairRow(x) {
     <td class="r main">${fusd(sum("value"))}<small class="pos-lev" title="${t("Funding all'ora delle due gambe insieme")}">funding ${fsmall(fundH)}/h</small></td>
     <td class="r">${margin ? fusd(margin) : "—"}</td><td class="r" title="${t("Rapporto all'entrata")}">${fmt(entry)}</td><td class="r main" title="${t("Rapporto attuale")}">${fmt(now)}</td>
     <td class="r liq" title="${t("La liquidazione più vicina fra le due gambe")}">${near ? `<span class="${near.pct < BADGE_LIQ ? "down" : ""}">${near.pct > 100 ? "> 100%" : near.pct.toFixed(1) + "%"}</span><small class="pos-lev">${esc(near.m.symbol)}</small>` : "—"}</td>
-    <td class="r pnl ${cls(upnl)}">${fusd(upnl)}<small>${isFinite(pct) ? fpct(pct) : ""}</small></td>
+    <td class="r pnl ${cls(upnl)}"><span class="pnl-cell"><span>${fusd(upnl)}<small>${isFinite(pct) ? fpct(pct) : ""}</small></span><button type="button" class="pnl-share" data-share-pair="${x.id}" title="${t("Condividi PnL card")}" aria-label="${t("Condividi PnL card")}">${SHARE_ICO}</button></span></td>
     ${fundCell(pairFund)}
     <td class="r sltp">${stop("tp")}<span class="sltp-sep">/</span>${stop("sl")}</td><td></td>
     <td><span class="qbtn">${[50, 100].map((f) => `<button data-pclose="${x.id}" data-f="${f}" class="${f === 100 ? "all" : ""}" data-ck="pclose:${x.id}${f === 100 ? "" : ":" + f}">${f}%</button>`).join("")}<button class="unpair" data-unpair="${x.id}" title="${t("Separa: le due posizioni restano aperte, non più come coppia")}">${t("Separa")}</button></span></td><td></td></tr>`
@@ -5818,16 +5818,17 @@ function renderTrades() {
   const split = load("tradesSplit", false);
   const rows = split ? fills : aggregateTrades(fills);
   const time = (ts) => new Date(ts).toLocaleString(LOCALE, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  renderTrades.rows = rows;
   box.innerHTML = `<div class="btab-bar"><span class="muted">${split ? t("{n} fill", { n: fills.length }) : t("{n} ordini da {f} fill", { n: rows.length, f: fills.length })}</span>
     <div class="seg" id="tradesMode"><button data-split="0" class="${split ? "" : "active"}">${t("Aggregati")}</button><button data-split="1" class="${split ? "active" : ""}">${t("Fill singoli")}</button></div></div>
     <table class="table"><thead><tr><th>${t("Ora")}</th><th>${t("Mercato")}</th><th>${t("Lato")}</th><th class="r">Size</th><th class="r">${split ? t("Prezzo") : t("Prezzo medio")}</th><th class="r">${t("Valore")}</th><th>${t("Ruolo")}</th><th class="r" title="${t("Calcolato da LighterDeck dal prezzo medio di entrata: commissioni e funding esclusi. — per i fill che aprono o aumentano la posizione.")}">${t("PnL realizzato")}</th></tr></thead><tbody>${
-    rows.map((r) => {
+    rows.map((r, i) => {
       const m = byId[r.market_id];
       const count = !split && r.fills > 1 ? `<span class="fills" title="${t("Primo fill: {t}", { t: time(r.first) })}">${t("{n} fill", { n: r.fills })}</span>` : "";
       return `<tr><td>${time(r.ts)}</td>
         <td class="mk">${gotoBtn(r.symbol)}${count}</td><td class="${r.side === "buy" ? "up" : "down"}">${r.side === "buy" ? "Buy" : "Sell"}</td>
         <td class="r main">${fsize(r.size, m)}</td><td class="r">${fp(r.price, m)}</td><td class="r main">${fusd(r.usd)}</td><td>${r.role}</td>
-        <td class="r ${r.pnl ? cls(r.pnl) : ""}">${r.pnl ? fusd(r.pnl) : "—"}</td></tr>`;
+        <td class="r ${r.pnl ? cls(r.pnl) : ""}">${r.pnl ? `<span class="pnl-cell"><span>${fusd(r.pnl)}</span><button type="button" class="pnl-share" data-share-trade="${i}" title="${t("Condividi PnL card")}" aria-label="${t("Condividi PnL card")}">${SHARE_ICO}</button></span>` : "—"}</td></tr>`;
     }).join("")}</tbody></table>`;
   $("#tradesMode").onclick = (e) => {
     const b = e.target.closest("[data-split]");
@@ -7798,6 +7799,10 @@ function wire() {
   });
   $("#accMgLegend").onclick = (e) => { const b = e.target.closest("[data-sym]"); if (b) setSymbol(b.dataset.sym); };
   $("#btab-positions").onclick = async (e) => {
+    const sp = e.target.closest("[data-share-pos]");
+    if (sp) { e.stopPropagation(); openPnlCardPos(+sp.dataset.sharePos); return; }
+    const spr = e.target.closest("[data-share-pair]");
+    if (spr) { e.stopPropagation(); openPnlCardPair(spr.dataset.sharePair); return; }
     const ps = e.target.closest("[data-pstop]");
     if (ps && info.trading) return editPairStop(ps);
     const na = e.target.closest("[data-pstopna]");
@@ -9726,4 +9731,287 @@ async function init() {
   document.addEventListener("resume", () => { beat = Date.now(); wake(); }); // Chromium: a frozen page thawed
 }
 
+// ================= PnL share card (100% client-side canvas) =================
+const SHARE_ICO = `<svg viewBox="0 0 14 14" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 2.5H3a1 1 0 0 0-1 1v7.5a1 1 0 0 0 1 1h7.5a1 1 0 0 0 1-1V8.5M8.5 2h3.5v3.5M6 8l6-6"/></svg>`;
+let pnlCardData = null;
+
+function openPnlCardPos(marketId) {
+  const p = account && (account.positions || []).find((x) => x.market_id === marketId);
+  if (!p) return;
+  const m = byId[p.market_id];
+  const mark = prices[p.market_id] ? prices[p.market_id].mark : 0;
+  const margin = p.leverage ? (Math.abs(p.size) * p.entry) / p.leverage : 0;
+  const pct = margin ? (p.upnl / margin) * 100 : null;
+  openPnlCard({
+    symbol: p.symbol,
+    side: p.size > 0 ? "LONG" : "SHORT",
+    leverage: p.leverage || null,
+    status: "OPEN",
+    pnl: p.upnl,
+    pct,
+    entryLabel: "ENTRY PRICE",
+    entryVal: fp(p.entry, m),
+    exitLabel: "MARK PRICE",
+    exitVal: fp(mark, m),
+    ts: Date.now(),
+    paper: Paper.on,
+  });
+}
+
+function openPnlCardPair(pairId) {
+  const x = pairs.find((z) => String(z.id) === String(pairId));
+  if (!x) return;
+  const ml = byId[x.long_id], ms = byId[x.short_id];
+  if (!ml || !ms) return;
+  const lev = (m) => { const s = account && account.settings && account.settings[m.id]; return (s && s.leverage) || m.default_leverage || 1; };
+  const pl = pairPrice(ml), ps = pairPrice(ms);
+  const legs = [[ml, x.long_qty, x.long_entry, pl, 1], [ms, x.short_qty, x.short_entry, ps, -1]].map(([m, qty, entry, mark, side]) =>
+    ({ margin: qty * entry / lev(m), upnl: mark ? (mark - entry) * qty * side : 0 }));
+  const margin = legs[0].margin + legs[1].margin, upnl = legs[0].upnl + legs[1].upnl;
+  const pct = margin ? (upnl / margin) * 100 : null;
+  const entry = x.long_entry / x.short_entry, now = pl && ps ? pl / ps : null;
+  const fmt = (r) => (r ? fp(r, { price_decimals: ratioDecimals(r) }) : "—");
+  openPnlCard({
+    symbol: `${ml.symbol}/${ms.symbol}`,
+    side: "PAIR",
+    leverage: null,
+    status: "OPEN",
+    pnl: upnl,
+    pct,
+    entryLabel: "ENTRY RATIO",
+    entryVal: fmt(entry),
+    exitLabel: "MARK RATIO",
+    exitVal: fmt(now),
+    ts: Date.now(),
+    paper: Paper.on,
+  });
+}
+
+function openPnlCardTrade(idx) {
+  const r = renderTrades.rows && renderTrades.rows[idx];
+  if (!r || !r.pnl) return;
+  const m = byId[r.market_id];
+  const wasLong = r.side === "sell";
+  const size = Math.abs(r.size || 0);
+  const entry = size > 0 ? (wasLong ? r.price - r.pnl / size : r.price + r.pnl / size) : null;
+  const pct = entry && entry > 0 ? ((wasLong ? r.price - entry : entry - r.price) / entry) * 100 : null;
+  openPnlCard({
+    symbol: r.symbol,
+    side: wasLong ? "LONG" : "SHORT",
+    leverage: null,
+    status: "CLOSED",
+    pnl: r.pnl,
+    pct,
+    entryLabel: "AVG ENTRY",
+    entryVal: entry && entry > 0 ? fp(entry, m) : "—",
+    exitLabel: "EXIT PRICE",
+    exitVal: fp(r.price, m),
+    ts: r.ts || Date.now(),
+    paper: Paper.on,
+  });
+}
+
+function openPnlCard(data) {
+  pnlCardData = data;
+  $("#pnlShade").classList.remove("hidden");
+  $("#pnlModal").classList.remove("hidden");
+  drawPnlCard();
+}
+
+function closePnlCard() {
+  $("#pnlShade").classList.add("hidden");
+  $("#pnlModal").classList.add("hidden");
+}
+
+function drawPnlCard() {
+  const d = pnlCardData, cv = $("#pnlCanvas");
+  if (!d || !cv) return;
+  const c = cv.getContext("2d"), W = 1200, H = 675;
+  const showUsd = $("#pnlOptUsd").checked, showPrices = $("#pnlOptPrices").checked;
+  const pos = (d.pnl || 0) >= 0;
+  const accent = pos ? "#2bd9a4" : "#f2546d";
+  const accentGlow = pos ? "rgba(43,217,164,0.16)" : "rgba(242,84,109,0.16)";
+
+  // 1. Background gradient
+  const bg = c.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, "#080b10");
+  bg.addColorStop(1, "#0d131d");
+  c.fillStyle = bg;
+  c.fillRect(0, 0, W, H);
+
+  // 2. Subtle grid
+  c.strokeStyle = "rgba(190,210,230,0.045)";
+  c.lineWidth = 1;
+  for (let x = 75; x < W; x += 75) { c.beginPath(); c.moveTo(x + 0.5, 0); c.lineTo(x + 0.5, H); c.stroke(); }
+  for (let y = 75; y < H; y += 75) { c.beginPath(); c.moveTo(0, y + 0.5); c.lineTo(W, y + 0.5); c.stroke(); }
+
+  // 3. Soft radial glow behind hero PnL
+  const rad = c.createRadialGradient(340, 340, 20, 340, 340, 420);
+  rad.addColorStop(0, accentGlow);
+  rad.addColorStop(1, "rgba(0,0,0,0)");
+  c.fillStyle = rad;
+  c.fillRect(0, 0, W, H);
+
+  // 4. Decorative minimal trend curve on the right
+  c.save();
+  c.strokeStyle = pos ? "rgba(43,217,164,0.22)" : "rgba(242,84,109,0.22)";
+  c.lineWidth = 3;
+  c.beginPath();
+  const pts = pos
+    ? [[740, 460], [810, 430], [860, 445], [930, 360], [995, 380], [1070, 250], [1145, 205]]
+    : [[740, 220], [810, 260], [865, 240], [930, 330], [995, 315], [1070, 425], [1145, 470]];
+  pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+  c.stroke();
+  c.restore();
+
+  // 5. Official LighterDeck square-L logo (top-left)
+  const ox = 64, oy = 52, k = 48 / 64;
+  const sw = 7.5 * k, half = sw / 2;
+  c.fillStyle = "#e4e6ea";
+  c.fillRect(ox + 17 * k - half, oy + 13 * k - half, sw, (49 - 13) * k + sw);
+  c.fillRect(ox + 17 * k - half, oy + 49 * k - half, (49 - 17) * k + sw, sw);
+  c.fillStyle = "#2bd9a4";
+  const ww = 2.6 * k;
+  c.beginPath();
+  c.roundRect(ox + 38 * k - ww / 2, oy + 13 * k - ww / 2, ww, (41 - 13) * k + ww, ww / 2);
+  c.fill();
+  c.beginPath();
+  c.roundRect(ox + 33.2 * k, oy + 19 * k, 9.6 * k, 16 * k, 1.6 * k);
+  c.fill();
+
+  c.fillStyle = "#e6edf3";
+  c.font = "600 30px Inter, system-ui, sans-serif";
+  c.textBaseline = "middle";
+  c.fillText("LighterDeck", ox + 64, oy + 26);
+
+  // Top-right: timestamp + optional PAPER pill
+  const dt = new Date(d.ts).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  c.font = "500 19px JetBrains Mono, monospace";
+  c.textAlign = "right";
+  c.fillStyle = "#c5d0dc";
+  let rx = W - 64;
+  c.fillText(dt, rx, oy + 26);
+  if (d.paper) {
+    rx -= c.measureText(dt).width + 18;
+    const pw = 88, ph = 30;
+    c.fillStyle = "rgba(232,177,74,0.16)";
+    c.strokeStyle = "rgba(232,177,74,0.6)";
+    c.lineWidth = 1.5;
+    c.beginPath(); c.roundRect(rx - pw, oy + 11, pw, ph, 6); c.fill(); c.stroke();
+    c.fillStyle = "#e8b14a";
+    c.font = "600 15px JetBrains Mono, monospace";
+    c.textAlign = "center";
+    c.fillText("PAPER", rx - pw / 2, oy + 26.5);
+  }
+  c.textAlign = "left";
+
+  // 6. Symbol + Side + Leverage + Status pills
+  const symY = 186;
+  c.fillStyle = "#e6edf3";
+  c.font = "600 54px Inter, system-ui, sans-serif";
+  c.fillText(d.symbol, 64, symY);
+  let px = 64 + c.measureText(d.symbol).width + 20;
+
+  const sideTxt = d.leverage ? `${d.side} · ${d.leverage}x` : d.side;
+  const sideCol = d.side === "SHORT" ? "#f2546d" : d.side === "PAIR" ? "#58a6ff" : "#2bd9a4";
+  const sideBg = d.side === "SHORT" ? "rgba(242,84,109,0.14)" : d.side === "PAIR" ? "rgba(88,166,255,0.14)" : "rgba(43,217,164,0.14)";
+  c.font = "600 20px JetBrains Mono, monospace";
+  const sw1 = c.measureText(sideTxt).width + 26;
+  c.fillStyle = sideBg;
+  c.strokeStyle = sideCol;
+  c.lineWidth = 1.5;
+  c.beginPath(); c.roundRect(px, symY - 19, sw1, 38, 8); c.fill(); c.stroke();
+  c.fillStyle = sideCol;
+  c.fillText(sideTxt, px + 13, symY + 1);
+  px += sw1 + 12;
+
+  const stTxt = d.status;
+  const sw2 = c.measureText(stTxt).width + 24;
+  c.fillStyle = "rgba(197,208,220,0.08)";
+  c.strokeStyle = "rgba(197,208,220,0.28)";
+  c.beginPath(); c.roundRect(px, symY - 19, sw2, 38, 8); c.fill(); c.stroke();
+  c.fillStyle = "#c5d0dc";
+  c.fillText(stTxt, px + 12, symY + 1);
+
+  // 7. Hero PnL
+  const usdStr = `${d.pnl >= 0 ? "+" : "−"}$${Math.abs(d.pnl).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const pctStr = d.pct != null && isFinite(d.pct) ? `${d.pct >= 0 ? "+" : "−"}${Math.abs(d.pct).toFixed(2)}%` : null;
+
+  c.fillStyle = accent;
+  if (pctStr) {
+    c.font = "700 106px JetBrains Mono, monospace";
+    c.fillText(pctStr, 64, 326);
+    if (showUsd) {
+      c.fillStyle = "#e6edf3";
+      c.font = "600 38px JetBrains Mono, monospace";
+      c.fillText(usdStr, 68, 412);
+    }
+  } else {
+    c.font = "700 96px JetBrains Mono, monospace";
+    c.fillText(showUsd ? usdStr : (pos ? "+%" : "−%"), 64, 336);
+  }
+
+  // 8. Entry / Mark (or Exit) prices
+  if (showPrices) {
+    const py = 502;
+    c.font = "600 15px Inter, system-ui, sans-serif";
+    c.fillStyle = "#c5d0dc";
+    c.fillText(d.entryLabel, 64, py);
+    c.fillText(d.exitLabel, 340, py);
+    c.font = "600 30px JetBrains Mono, monospace";
+    c.fillStyle = "#e6edf3";
+    c.fillText(d.entryVal || "—", 64, py + 38);
+    c.fillText(d.exitVal || "—", 340, py + 38);
+  }
+
+  // 9. Footer
+  c.strokeStyle = "rgba(255,255,255,0.09)";
+  c.lineWidth = 1;
+  c.beginPath(); c.moveTo(64, H - 72); c.lineTo(W - 64, H - 72); c.stroke();
+  c.font = "500 21px JetBrains Mono, monospace";
+  c.fillStyle = "#2bd9a4";
+  c.fillText("lighterdeck.xyz", 64, H - 36);
+  c.font = "400 19px Inter, system-ui, sans-serif";
+  c.fillStyle = "#c5d0dc";
+  c.textAlign = "right";
+  c.fillText("Trading terminal for Lighter perpetuals", W - 64, H - 36);
+  c.textAlign = "left";
+}
+
+function wirePnlModal() {
+  $("#btab-trades").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-share-trade]");
+    if (b) { e.stopPropagation(); openPnlCardTrade(+b.dataset.shareTrade); }
+  });
+  $("#pnlClose").onclick = closePnlCard;
+  $("#pnlShade").onclick = closePnlCard;
+  $("#pnlOptUsd").onchange = drawPnlCard;
+  $("#pnlOptPrices").onchange = drawPnlCard;
+  $("#pnlDownload").onclick = () => {
+    const cv = $("#pnlCanvas"), d = pnlCardData;
+    if (!cv || !d) return;
+    const a = document.createElement("a");
+    a.download = `lighterdeck-${String(d.symbol).replace(/[^a-z0-9]/gi, "-")}-pnl.png`.toLowerCase();
+    a.href = cv.toDataURL("image/png");
+    a.click();
+  };
+  $("#pnlCopy").onclick = () => {
+    const cv = $("#pnlCanvas");
+    if (!cv) return;
+    cv.toBlob(async (blob) => {
+      if (!blob) return;
+      try {
+        await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+        toast(t("PnL card copiata negli appunti"), "ok");
+      } catch {
+        toast(t("Copia non supportata dal browser: usa Scarica PNG"), true);
+      }
+    }, "image/png");
+  };
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !$("#pnlModal").classList.contains("hidden")) closePnlCard();
+  });
+}
+
+wirePnlModal();
 init();
