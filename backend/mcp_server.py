@@ -4,32 +4,45 @@ Zero extra processes and zero third-party MCP dependencies: implements Streamabl
 (JSON-RPC 2.0, protocols 2025-03-26 to 2025-11-25) directly inside FastAPI, serving market/ticker/funding/
 calendar/status tools straight from in-memory WebSocket caches (<1 ms, 0 Lighter REST calls)
 and protecting REST-backed tools (orderbook, candles, funding history) with bounded TTL
-caches, single-flight deduplication, and per-IP rate limits.
+caches, single-flight deduplication, a per-IP limit and one budget of Lighter requests for everybody.
 """
 import asyncio
 import collections
+import difflib
 import json
+import logging
 import time
 
 from fastapi import Request
 from fastapi.responses import JSONResponse, Response
 
+import candles as candles_mod
+
+log = logging.getLogger("mcp")
+
 # Versions this server speaks: initialize echoes the client's if listed, else offers the newest. The part
 # used here (tools, plain JSON replies, no server-to-client stream) is the same in all three.
 PROTOCOL_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26")
 PROTOCOL_VERSION = PROTOCOL_VERSIONS[0]
-SERVER_INFO = {"name": "lighterdeck", "version": "1.0.0"}
+SERVER_INFO = {"name": "lighterdeck", "version": "1.1.0"}
 INSTRUCTIONS = (
     "Read-only market data and economic calendar for Lighter perpetuals (LighterDeck). "
-    "Live tickers, markets, funding rates, and calendar are served from in-memory WebSocket caches."
+    "Live tickers, markets, funding rates, and calendar are served from in-memory WebSocket caches. "
+    "Markets are named by symbol; common names work too (gold, bitcoin, S&P 500), so check the symbol in the reply. "
+    "Percentages are in percent (1.5 is 1.5%), funding is % per hour and positive when longs pay, times are UTC."
 )
 
 # Strict bounds for low RAM (1 GB VPS) and Lighter rate-limit protection.
 MAX_BODY_BYTES = 16_384
 MAX_TRACKED_IPS = 512
-IP_RPM_LIMIT = 30          # total MCP JSON-RPC calls / min / IP
-IP_REST_RPM_LIMIT = 10     # REST-backed tool calls (orderbook/candles/funding_history) / min / IP
+# Hosted agents may reach us from a few addresses shared by many people, so an address gets room for several of
+# them. What must stay low is the requests to Lighter, which limits this server's own address: they have a budget
+# for everybody together, and only a reply that isn't in a cache spends it.
+IP_RPM_LIMIT = 120         # MCP JSON-RPC messages / min / IP; each message of a batch counts
+IP_REST_RPM_LIMIT = 20     # requests to Lighter / min / IP
+REST_RPM_LIMIT = 40        # requests to Lighter / min, all visitors together
 BOOK_TTL = 2.0             # seconds
+CANDLES_TTL = 10.0         # seconds
 FUNDING_HIST_TTL = 300.0   # 5 minutes
 MAX_CACHE_ENTRIES = 32
 
@@ -42,28 +55,96 @@ CORS_HEADERS = {
 
 _RO = {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}
 
+# Names people use that are neither the symbol nor the name Lighter gives the market. Compared without case, spaces
+# and punctuation; one whose market isn't listed on this network is ignored.
+ALIASES = {
+    "GOLD": "XAU", "SILVER": "XAG", "PLATINUM": "XPT", "PALLADIUM": "XPD", "COPPER": "XCU",
+    "WTIOIL": "WTI", "USOIL": "WTI", "CRUDE": "WTI", "CRUDEOIL": "WTI", "BRENT": "BRENTOIL", "UKOIL": "BRENTOIL",
+    "NATURALGAS": "NATGAS", "SP500": "US500", "SANDP500": "US500", "NASDAQ": "US100", "NASDAQ100": "US100", "NDX": "US100",
+    "GOOG": "GOOGL", "ALPHABET": "GOOGL", "FACEBOOK": "META", "MICROSTRATEGY": "MSTR",
+}
+
+
+def _norm(s) -> str:
+    return "".join(ch for ch in str(s or "").upper() if ch.isalnum())
+
+
+def _obj(required="", **props) -> dict:
+    return {"type": "object", "properties": props, "required": required.split()}
+
+
+def _list(item) -> dict:
+    return {"type": "array", "items": item}
+
+
+_NUM, _INT, _STR, _BOOL = {"type": "number"}, {"type": "integer"}, {"type": "string"}, {"type": "boolean"}
+_NUM0, _STR0 = {"type": ["number", "null"]}, {"type": ["string", "null"]}  # null: not known right now
+
+
+def _table(columns) -> dict:
+    """Rows as arrays under one list of column names: about half the text of an object per row."""
+    return {"columns": {**_list(_STR), "description": "always " + ", ".join(columns)}, "rows": _list(_list(_NUM0))}
+
+
+CANDLE_COLUMNS = ["time", "open", "high", "low", "close", "volume"]
+FUNDING_COLUMNS = ["time", "rate_1h_pct"]
+_BRIEF_ROW = dict(symbol=_STR, name=_STR, mark=_NUM0, change_24h_pct=_NUM0, funding_rate_1h_pct=_NUM0, volume_24h_usd=_NUM0,
+                  open_interest_usd=_NUM0, max_leverage=_NUM0)
+_FULL_ROW = dict(_BRIEF_ROW, market_id=_INT, asset_type=_STR, index=_NUM0, bid=_NUM0, ask=_NUM0, spread_bps=_NUM0,
+                 high_24h=_NUM0, low_24h=_NUM0, funding_rate_apr_pct=_NUM0, min_base=_NUM, min_quote=_NUM,
+                 price_decimals=_INT, size_decimals=_INT)
+OUTPUT_SCHEMAS = {
+    "list_markets": _obj("network total returned markets", network=_STR, total=_INT, returned=_INT,
+                         markets=_list(_obj("symbol", **_FULL_ROW))),
+    "get_ticker": _obj("network symbol mark", network=_STR, updated_at=_NUM0, **_FULL_ROW),
+    "get_funding_rates": _obj("network rates", network=_STR, rates=_list(_obj(
+        "symbol funding_rate_1h_pct", market_id=_INT, symbol=_STR, funding_rate_1h_pct=_NUM, funding_rate_apr_pct=_NUM, mark=_NUM0))),
+    "get_economic_calendar": _obj("total returned events", total=_INT, returned=_INT, events=_list(_obj(
+        "time_utc title", time_utc=_STR, title=_STR, country=_STR, impact=_STR, forecast=_STR, previous=_STR, actual=_STR,
+        assets=_list(_STR), when=_STR, approx=_BOOL))),
+    "get_network_status": _obj("network markets", network=_STR, lighter_url=_STR, location=_STR0, ws_ping_ms=_NUM0,
+                               api_median_ms=_NUM0, markets=_INT, feed_age_sec=_NUM0),
+    "preview_order": _obj(
+        "network symbol side kind entry_price size_base notional_usd valid errors warnings", network=_STR, market_id=_INT,
+        symbol=_STR, side=_STR, kind=_STR, entry_price=_NUM, size_base=_NUM, notional_usd=_NUM, leverage=_NUM,
+        margin_required_usd=_NUM, est_liq_price=_NUM0, liq_basis=_STR, fee_usd=_NUM, fee_rate_pct=_NUM, fee_basis=_STR,
+        slippage_bps=_NUM, worst_price=_NUM,
+        scale_levels=_list(_obj("price size_base notional_usd", price=_NUM, size_base=_NUM, notional_usd=_NUM)),
+        sl_price=_NUM, sl_dist_pct=_NUM, risk_usd=_NUM, sl_margin_pct=_NUM, tp_price=_NUM, tp_dist_pct=_NUM, reward_usd=_NUM,
+        tp_margin_pct=_NUM, rr_ratio=_NUM, valid=_BOOL, errors=_list(_STR), warnings=_list(_STR)),
+    "get_orderbook": _obj("symbol asks bids", market_id=_INT, symbol=_STR, spread=_NUM0, asks=_list(_list(_NUM)),
+                          bids=_list(_list(_NUM)), ts=_NUM),
+    "get_candles": _obj("symbol resolution columns rows", market_id=_INT, symbol=_STR, resolution=_STR, change_pct=_NUM0,
+                        high=_NUM0, low=_NUM0, **_table(CANDLE_COLUMNS)),
+    "get_funding_history": _obj("symbol hours columns rows", market_id=_INT, symbol=_STR, hours=_INT, avg_rate_1h_pct=_NUM0,
+                                sum_pct=_NUM0, **_table(FUNDING_COLUMNS)),
+}
+
 TOOLS = [
     {
         "name": "list_markets",
-        "description": "List active Lighter perpetual markets sorted by 24h USD volume with live mark/bid/ask, funding rate, and leverage (served from memory, <1 ms).",
+        "description": "List Lighter perpetual markets with mark, 24h change, funding, 24h volume, open interest and max leverage. Sort by gainers or losers for what is moving today; min_volume_usd leaves out thin markets. Served from memory.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "query": {"type": "string", "description": "Optional symbol/name filter (e.g. 'BTC', 'ETH', 'NVDA')."},
+                "query": {"type": "string", "description": "Optional symbol/name filter (e.g. 'BTC', 'gold', 'NVDA')."},
                 "asset_type": {"type": "string", "description": "Optional asset_type filter (e.g. 'CRYPTO', 'RWA')."},
-                "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 50},
+                "sort": {"type": "string", "enum": ["volume", "gainers", "losers", "open_interest"], "default": "volume"},
+                "min_volume_usd": {"type": "number", "minimum": 0, "description": "Only markets with at least this 24h volume in USD."},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 20},
+                "detail": {"type": "string", "enum": ["brief", "full"], "default": "brief", "description": "'full' adds what get_ticker returns: index, bid/ask, spread, 24h high/low, minimums and decimals."},
             },
         },
         "annotations": _RO,
     },
     {
         "name": "get_ticker",
-        "description": "Get live ticker stats (mark, index, bid, ask, spread bps, hourly/annualized funding, 24h volume, open interest in USD, market precision) for one perpetual market (served from memory, <1 ms).",
+        "description": "Get live ticker stats (mark, 24h change, high and low, index, bid, ask, spread bps, hourly/annualized funding, 24h volume, open interest in USD, market precision) for one perpetual market (served from memory, <1 ms).",
         "inputSchema": {
             "type": "object",
             "required": ["symbol"],
             "properties": {
-                "symbol": {"type": "string", "description": "Market symbol (e.g. 'BTC', 'ETH') or numeric market_id."},
+                "symbol": {"type": "string", "description": "Market symbol (e.g. 'BTC', 'XAU'), common name ('bitcoin', 'gold') or numeric market_id."},
             },
         },
         "annotations": _RO,
@@ -89,6 +170,7 @@ TOOLS = [
                 "days_back": {"type": "integer", "minimum": 0, "maximum": 35, "default": 1},
                 "days_ahead": {"type": "integer", "minimum": 1, "maximum": 30, "default": 7},
                 "impact": {"type": "string", "description": "Optional impact filter (e.g. 'High', 'Medium')."},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 40, "description": "Events returned, oldest first; when there are more ('total'), the low-impact ones are left out first."},
             },
         },
         "annotations": _RO,
@@ -106,7 +188,7 @@ TOOLS = [
             "type": "object",
             "required": ["symbol", "side", "size"],
             "properties": {
-                "symbol": {"type": "string", "description": "Market symbol (e.g. 'BTC', 'ETH') or numeric market_id."},
+                "symbol": {"type": "string", "description": "Market symbol (e.g. 'BTC', 'XAU'), common name ('bitcoin', 'gold') or numeric market_id."},
                 "side": {"type": "string", "enum": ["buy", "sell"]},
                 "kind": {"type": "string", "enum": ["market", "limit", "scale"], "default": "market"},
                 "size": {"type": "number", "exclusiveMinimum": 0, "description": "Order size interpreted according to 'unit'."},
@@ -132,7 +214,7 @@ TOOLS = [
             "type": "object",
             "required": ["symbol"],
             "properties": {
-                "symbol": {"type": "string", "description": "Market symbol (e.g. 'BTC') or numeric market_id."},
+                "symbol": {"type": "string", "description": "Market symbol (e.g. 'BTC', 'XAU'), common name ('bitcoin', 'gold') or numeric market_id."},
                 "depth": {"type": "integer", "minimum": 1, "maximum": 25, "default": 10},
             },
         },
@@ -140,12 +222,12 @@ TOOLS = [
     },
     {
         "name": "get_candles",
-        "description": "Get OHLCV candles for a market (native: 1m, 5m, 15m, 30m, 1h, 4h, 12h, 1d; derived: 3m, 2h, 8h, 3d, 1w, 1M; cached in memory).",
+        "description": "Get OHLCV candles for a market, oldest first, as rows under one list of columns (time in unix seconds, volume in base units; the last candle is still open), with the change, high and low over them (native: 1m, 5m, 15m, 30m, 1h, 4h, 12h, 1d; derived: 3m, 2h, 8h, 3d, 1w, 1M; cached in memory).",
         "inputSchema": {
             "type": "object",
             "required": ["symbol"],
             "properties": {
-                "symbol": {"type": "string", "description": "Market symbol (e.g. 'BTC') or numeric market_id."},
+                "symbol": {"type": "string", "description": "Market symbol (e.g. 'BTC', 'XAU'), common name ('bitcoin', 'gold') or numeric market_id."},
                 "resolution": {"type": "string", "default": "1h"},
                 "count": {"type": "integer", "minimum": 1, "maximum": 200, "default": 50},
             },
@@ -154,12 +236,12 @@ TOOLS = [
     },
     {
         "name": "get_funding_history",
-        "description": "Get hourly historical funding rates for a market (up to 168 h / 7 days, cached 5 min in memory).",
+        "description": "Get hourly historical funding rates for a market, oldest first, as rows under one list of columns, with their average and sum (up to 168 h / 7 days, cached 5 min in memory).",
         "inputSchema": {
             "type": "object",
             "required": ["symbol"],
             "properties": {
-                "symbol": {"type": "string", "description": "Market symbol (e.g. 'BTC') or numeric market_id."},
+                "symbol": {"type": "string", "description": "Market symbol (e.g. 'BTC', 'XAU'), common name ('bitcoin', 'gold') or numeric market_id."},
                 "hours": {"type": "integer", "minimum": 1, "maximum": 168, "default": 24},
             },
         },
@@ -167,7 +249,8 @@ TOOLS = [
     },
 ]
 
-REST_TOOLS = {"get_orderbook", "get_candles", "get_funding_history"}
+for _t in TOOLS:
+    _t["outputSchema"] = OUTPUT_SCHEMAS[_t["name"]]
 
 
 def client_ip(request: Request) -> str:
@@ -191,7 +274,7 @@ class _RateLimiter:
         self.window = window
         self._hits: collections.OrderedDict[str, collections.deque[float]] = collections.OrderedDict()
 
-    def allow(self, ip: str) -> bool:
+    def allow(self, ip: str, cost: int = 1) -> bool:
         now = time.monotonic()
         cutoff = now - self.window
         q = self._hits.get(ip)
@@ -204,10 +287,14 @@ class _RateLimiter:
             self._hits.move_to_end(ip)
         while q and q[0] <= cutoff:
             q.popleft()
-        if len(q) >= self.limit:
+        if len(q) + cost > self.limit:
             return False
-        q.append(now)
+        q.extend([now] * cost)
         return True
+
+
+class RateLimited(Exception):
+    """Told to the agent as it is, like a ValueError; other errors only go to the log."""
 
 
 class ReadOnlyMCP:
@@ -218,8 +305,10 @@ class ReadOnlyMCP:
         self.config = config
         self._ip_limit = _RateLimiter(IP_RPM_LIMIT)
         self._rest_limit = _RateLimiter(IP_REST_RPM_LIMIT)
+        self._rest_total = _RateLimiter(REST_RPM_LIMIT)
+        self._candle_cache: collections.OrderedDict[tuple, tuple[float, list]] = collections.OrderedDict()
         self._book_cache: collections.OrderedDict[int, tuple[float, dict]] = collections.OrderedDict()
-        self._fund_cache: collections.OrderedDict[tuple[int, int], tuple[float, list]] = collections.OrderedDict()
+        self._fund_cache: collections.OrderedDict[tuple, tuple[float, list]] = collections.OrderedDict()
         self._inflight: dict[tuple, asyncio.Future] = {}
 
     def _network_name(self) -> str:
@@ -227,20 +316,44 @@ class ReadOnlyMCP:
         return "testnet" if "testnet" in u else "robinhood" if "api.rh.lighter" in u else "mainnet"
 
     def _resolve_market(self, symbol):
+        """A market by id, symbol, common name or full name. Never a guess: a name that fits none or several is
+        refused with the symbols it may mean, so an agent can't quote the wrong market."""
         s = str(symbol or "").strip()
         if not s:
             raise ValueError("symbol is required")
-        if s.isdigit():
-            m = self.api.markets.get(int(s))
-            if m:
-                return m
-        up = s.upper()
-        for m in self.api.markets.values():
-            if m.symbol.upper() == up:
-                return m
-        raise ValueError(f"unknown market: {symbol}")
+        if s.isdecimal() and int(s) in self.api.markets:
+            return self.api.markets[int(s)]
+        markets = list(self.api.markets.values())
+        by_symbol = {_norm(m.symbol): m for m in markets}
+        up = _norm(s)
+        base = up.removesuffix("PERP")
+        tries = [up, ALIASES.get(up), base]
+        tries += [base.removesuffix(q) for q in ("USDT", "USDC", "USD") if base.endswith(q)]  # BTC-USD, BTC/USDT
+        tries += [base + "USD", "1000" + base]  # SAMSUNG is listed as SAMSUNGUSD, PEPE as 1000PEPE
+        for t in tries:
+            if t and t in by_symbol:
+                return by_symbol[t]
+        named = [m for m in markets if up and _norm(m.name) == up]
+        if len(named) == 1:
+            return named[0]
+        near = named or [m for m in markets if len(up) >= 3 and (up in _norm(m.symbol) or up in _norm(m.name))]
+        near = near or [by_symbol[k] for k in difflib.get_close_matches(up, list(by_symbol), n=3, cutoff=0.7)]
+        near = sorted(near, key=lambda m: -(self.feed.stats.get(m.id, {}).get("volume") or m.volume_usd or 0))[:5]
+        if near:
+            hint = "did you mean " + ", ".join(m.symbol if m.name == m.symbol else f"{m.symbol} ({m.name})" for m in near) + "?"
+        else:
+            hint = "list_markets finds markets by name"
+        raise ValueError(f"unknown market: {s[:40]}; {hint}")
 
-    async def _cached(self, cache: collections.OrderedDict, key, ttl: float, loader):
+    def _spend(self, ip: str, cost: int):
+        """Counts requests about to go to Lighter, against the visitor's share and then everybody's."""
+        what = "order book, candle and funding history requests"
+        if not self._rest_limit.allow(ip, cost):
+            raise RateLimited(f"rate limit: too many {what} from this address ({IP_REST_RPM_LIMIT} a minute); retry in a minute")
+        if not self._rest_total.allow("*", cost):
+            raise RateLimited(f"rate limit: too many {what} from everybody right now; retry in a minute")
+
+    async def _cached(self, cache: collections.OrderedDict, key, ttl: float, loader, ip: str, cost: int = 1):
         now = time.monotonic()
         hit = cache.get(key)
         if hit and now - hit[0] < ttl:
@@ -248,7 +361,8 @@ class ReadOnlyMCP:
             return hit[1]
         fut = self._inflight.get(key)
         if fut is not None:
-            return await fut
+            return await asyncio.shield(fut)  # one caller going away must not cancel it for the others
+        self._spend(ip, cost)
         fut = asyncio.get_running_loop().create_future()
         self._inflight[key] = fut
         try:
@@ -261,6 +375,10 @@ class ReadOnlyMCP:
         except Exception as e:
             fut.set_exception(e)
             fut.exception()  # marks it retrieved: no "never retrieved" warning when nobody else was waiting
+            raise
+        except asyncio.CancelledError:  # or whoever waits for this answer would wait forever
+            fut.set_exception(RuntimeError("the request was cancelled"))
+            fut.exception()
             raise
         finally:
             self._inflight.pop(key, None)
@@ -278,6 +396,9 @@ class ReadOnlyMCP:
             "name": m.name,
             "asset_type": m.asset_type,
             "mark": mark,
+            "change_24h_pct": round(st["change"], 2) if st.get("change") is not None else None,
+            "high_24h": st.get("high") or None,
+            "low_24h": st.get("low") or None,
             "index": st.get("index") or None,
             "bid": bid or None,
             "ask": ask or None,
@@ -295,22 +416,33 @@ class ReadOnlyMCP:
 
     async def _call_tool(self, name: str, args: dict, ip: str):
         args = args or {}
-        if name in REST_TOOLS and not self._rest_limit.allow(ip):
-            raise RuntimeError("rate limit exceeded for REST-backed tools (10/min per IP); retry shortly")
-
         if name == "list_markets":
-            q = str(args.get("query") or "").strip().upper()
+            q = _norm(args.get("query"))
             atype = str(args.get("asset_type") or "").strip().upper()
-            limit = max(1, min(100, int(args.get("limit") or 50)))
+            sort_by = str(args.get("sort") or "volume").lower()
+            if sort_by not in ("volume", "gainers", "losers", "open_interest"):
+                raise ValueError("sort must be 'volume', 'gainers', 'losers', or 'open_interest'")
+            min_volume = float(args.get("min_volume_usd") or 0)
+            limit = max(1, min(100, int(args.get("limit") or 20)))
             rows = []
             for m in self.api.markets.values():
                 if atype and (m.asset_type or "").upper() != atype:
                     continue
-                if q and q not in m.symbol.upper() and q not in (m.name or "").upper():
+                if q and q not in _norm(m.symbol) and q not in _norm(m.name) and ALIASES.get(q) != m.symbol.upper():
                     continue
-                rows.append(self._market_row(m))
-            rows.sort(key=lambda r: -(r["volume_24h_usd"] or 0.0))
-            return {"network": self._network_name(), "total": len(rows), "markets": rows[:limit]}
+                row = self._market_row(m)
+                if row["volume_24h_usd"] >= min_volume:
+                    rows.append(row)
+            if sort_by in ("gainers", "losers"):
+                sign = 1 if sort_by == "gainers" else -1
+                rows = [r for r in rows if (r["change_24h_pct"] or 0) * sign > 0]
+                rows.sort(key=lambda r: -abs(r["change_24h_pct"]))
+            else:
+                rows.sort(key=lambda r: -(r["volume_24h_usd" if sort_by == "volume" else "open_interest_usd"] or 0.0))
+            total, rows = len(rows), rows[:limit]
+            if str(args.get("detail") or "brief").lower() != "full":
+                rows = [{k: r[k] for k in _BRIEF_ROW if k != "name" or r["name"] != r["symbol"]} for r in rows]
+            return {"network": self._network_name(), "total": total, "returned": len(rows), "markets": rows}
 
         if name == "get_ticker":
             m = self._resolve_market(args.get("symbol"))
@@ -352,8 +484,16 @@ class ReadOnlyMCP:
                     continue
                 if impact and str(e.get("impact") or "").lower() != impact:
                     continue
-                out.append(e)
-            return {"count": len(out), "events": out[:100]}
+                # what an agent reads, without the ids and the empty fields
+                row = {"time_utc": time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime(ts))}
+                row.update({k: e[k] for k in ("title", "country", "impact", "forecast", "previous", "actual", "assets", "when", "approx") if e.get(k)})
+                out.append(row)
+            limit = max(1, min(100, int(args.get("limit") or 40)))
+            total = len(out)
+            if total > limit:  # the least important go first, whatever their day
+                rank = {"high": 0, "medium": 1}
+                out = sorted(sorted(out, key=lambda e: rank.get(str(e.get("impact")).lower(), 2))[:limit], key=lambda e: e["time_utc"])
+            return {"total": total, "returned": len(out), "events": out}
 
         if name == "get_network_status":
             t = sorted(self.api.timings)
@@ -373,8 +513,8 @@ class ReadOnlyMCP:
         if name == "get_orderbook":
             m = self._resolve_market(args.get("symbol"))
             depth = max(1, min(25, int(args.get("depth") or 10)))
-            ob = await self._cached(self._book_cache, ("book", m.id), BOOK_TTL, lambda: self.api.orderbook(m.id, depth=25))
-            asks, bids = ob["asks"][:depth], ob["bids"][:depth]
+            ob = await self._cached(self._book_cache, ("book", m.id), BOOK_TTL, lambda: self.api.orderbook(m.id, depth=25), ip)
+            asks, bids = ([[p, round(q, m.size_decimals)] for p, q in ob[k][:depth]] for k in ("asks", "bids"))
             spread = round(asks[0][0] - bids[0][0], m.price_decimals) if asks and bids else None
             return {"market_id": m.id, "symbol": m.symbol, "spread": spread, "asks": asks, "bids": bids, "ts": ob["ts"]}
 
@@ -382,22 +522,41 @@ class ReadOnlyMCP:
             m = self._resolve_market(args.get("symbol"))
             res = str(args.get("resolution") or "1h")
             count = max(1, min(200, int(args.get("count") or 50)))
-            # Keep api._candle_cache bounded so varied MCP queries cannot grow RAM unbounded.
-            if len(self.api._candle_cache) > 64:
-                oldest = sorted(self.api._candle_cache.items(), key=lambda kv: kv[1][0])[:32]
-                for k, _ in oldest:
-                    self.api._candle_cache.pop(k, None)
-            try:
-                bars = await self.api.candles(m.id, res, count=count)
-            except KeyError:
-                raise ValueError(f"unsupported resolution: {res}")
-            return {"market_id": m.id, "symbol": m.symbol, "resolution": res, "candles": bars}
+            if res not in candles_mod.APPROX_SECS:
+                raise ValueError(f"unsupported resolution: {res}; use one of {', '.join(candles_mod.TIMEFRAMES)}")
+            size = 50 if count <= 50 else 200  # one of two lengths, so that different counts share a cached answer
+
+            async def load():
+                # Keep api._candle_cache bounded so varied MCP queries cannot grow RAM unbounded.
+                if len(self.api._candle_cache) > 64:
+                    for k, _ in sorted(self.api._candle_cache.items(), key=lambda kv: kv[1][0])[:32]:
+                        self.api._candle_cache.pop(k, None)
+                return await self.api.candles(m.id, res, count=size)
+
+            pages = -(-min(candles_mod.source_needed(res, size)[1], 4000) // candles_mod.PAGE)  # requests it takes
+            bars = (await self._cached(self._candle_cache, ("candles", m.id, res, size), CANDLES_TTL, load, ip, pages))[-count:]
+            first = bars[0]["open"] if bars else 0
+            return {
+                "market_id": m.id, "symbol": m.symbol, "resolution": res,
+                "change_pct": round((bars[-1]["close"] / first - 1) * 100, 2) if first else None,
+                "high": max((b["high"] for b in bars), default=None),
+                "low": min((b["low"] for b in bars), default=None),
+                "columns": CANDLE_COLUMNS,
+                "rows": [[b["time"], b["open"], b["high"], b["low"], b["close"], float(f"{b.get('volume') or 0:.6g}")] for b in bars],
+            }
 
         if name == "get_funding_history":
             m = self._resolve_market(args.get("symbol"))
             hours = max(1, min(168, int(args.get("hours") or 24)))
-            rows = await self._cached(self._fund_cache, ("fund", m.id, hours), FUNDING_HIST_TTL, lambda: self.api.fundings(m.id, hours))
-            return {"market_id": m.id, "symbol": m.symbol, "hours": hours, "history": rows}
+            week = await self._cached(self._fund_cache, ("fund", m.id), FUNDING_HIST_TTL, lambda: self.api.fundings(m.id, 168), ip)
+            rows = [[r["t"], r["rate"]] for r in week if r["t"] >= time.time() - hours * 3600]
+            total = sum(r[1] for r in rows)
+            return {
+                "market_id": m.id, "symbol": m.symbol, "hours": hours,
+                "avg_rate_1h_pct": round(total / len(rows), 6) if rows else None,
+                "sum_pct": round(total, 6) if rows else None,
+                "columns": FUNDING_COLUMNS, "rows": rows,
+            }
 
         raise ValueError(f"unknown tool: {name}")
 
@@ -584,13 +743,18 @@ class ReadOnlyMCP:
             arguments = params.get("arguments") or {}
             try:
                 data = await self._call_tool(name, arguments, ip)
+                # the same answer twice: as text for every client, structured for the ones that read outputSchema
                 return {"jsonrpc": "2.0", "id": req_id, "result": {
-                    "content": [{"type": "text", "text": json.dumps(data, separators=(",", ":"))}],
+                    "content": [{"type": "text", "text": json.dumps(data, separators=(",", ":"), allow_nan=False)}],
+                    "structuredContent": data,
                     "isError": False,
                 }}
             except Exception as e:
+                told = isinstance(e, (ValueError, TypeError, OverflowError, RateLimited))
+                if not told:  # Lighter not answering, or a bug: the details stay in our log
+                    log.warning("mcp %s failed: %s", name, e)
                 return {"jsonrpc": "2.0", "id": req_id, "result": {
-                    "content": [{"type": "text", "text": str(e)}],
+                    "content": [{"type": "text", "text": str(e) if told else "this data isn't available right now, try again shortly"}],
                     "isError": True,
                 }}
         return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32601, "message": f"Method not found: {method}"}}
@@ -610,13 +774,17 @@ class ReadOnlyMCP:
             "tools": [t["name"] for t in TOOLS],
         }, headers=CORS_HEADERS)
 
+    @staticmethod
+    def _too_many():
+        return JSONResponse(
+            {"jsonrpc": "2.0", "id": None, "error": {"code": -32000, "message": f"Rate limit exceeded ({IP_RPM_LIMIT}/min per IP)"}},
+            status_code=429, headers={**CORS_HEADERS, "Retry-After": "10"},
+        )
+
     async def handle_post(self, request: Request):
         ip = client_ip(request)
         if not self._ip_limit.allow(ip):
-            return JSONResponse(
-                {"jsonrpc": "2.0", "id": None, "error": {"code": -32000, "message": "Rate limit exceeded (30/min per IP)"}},
-                status_code=429, headers={**CORS_HEADERS, "Retry-After": "10"},
-            )
+            return self._too_many()
         raw = await request.body()
         if len(raw) > MAX_BODY_BYTES:
             return JSONResponse(
@@ -636,6 +804,8 @@ class ReadOnlyMCP:
                     {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "Batch size must be 1..10"}},
                     status_code=400, headers=CORS_HEADERS,
                 )
+            if len(payload) > 1 and not self._ip_limit.allow(ip, len(payload) - 1):  # the first is already counted
+                return self._too_many()
             replies = [r for r in await asyncio.gather(*(self._handle_rpc(m, ip) for m in payload)) if r is not None]
             return Response(status_code=202, headers=CORS_HEADERS) if not replies else JSONResponse(replies, headers=CORS_HEADERS)
         reply = await self._handle_rpc(payload, ip)

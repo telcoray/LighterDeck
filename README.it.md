@@ -194,19 +194,24 @@ claude mcp add --transport http lighterdeck https://lighterdeck.xyz/mcp
 
 | Tool | Cosa restituisce |
 | --- | --- |
-| `list_markets` | I mercati attivi per volume 24h, con mark, bid/ask, funding e leva; filtro per testo o tipo di asset |
-| `get_ticker` | Un mercato: mark, index, bid/ask, spread, funding orario e annuo, volume 24h, open interest in USD, decimali |
+| `list_markets` | I mercati con mark, variazione 24h, funding, volume, open interest e leva; per volume, rialzi, ribassi o open interest; filtro per testo, tipo di asset o volume minimo; `detail: full` per tutti i campi |
+| `get_ticker` | Un mercato: mark, variazione, massimo e minimo 24h, index, bid/ask, spread, funding orario e annuo, volume 24h, open interest in USD, decimali |
 | `get_funding_rates` | Il funding attuale dei mercati, per grandezza, più alto o più basso |
 | `get_economic_calendar` | Eventi macro, report energetici e trimestrali dal calendario del deck, per giorni e impatto |
 | `get_network_status` | Rete, andata e ritorno del server verso Lighter, latenza dell'API di Lighter, freschezza del feed |
 | `preview_order` | Un ordine calcolato come fa il ticket, senza inviarlo: market, limit o scale; size in USD, in quantità o come $ di rischio allo stop; decimali e minimi, margine, fee, liquidazione stimata (isolata), prezzo peggiore, risultato di SL/TP in $ e in % del margine, R:R, ogni livello dello scale; un avviso se lo stop è oltre la liquidazione |
 | `get_orderbook` | La cima del book, fino a 25 livelli (in cache 2 s) |
-| `get_candles` | OHLCV in uno dei 14 timeframe del deck, fino a 200 candele |
-| `get_funding_history` | Il funding orario fino a 7 giorni (in cache 5 min) |
+| `get_candles` | OHLCV in uno dei 14 timeframe del deck, fino a 200 candele, con variazione, massimo e minimo del periodo |
+| `get_funding_history` | Il funding orario fino a 7 giorni, con media e somma (in cache 5 min) |
+
+I mercati si indicano con il simbolo o con un nome comune (`gold`, `bitcoin`, `S&P 500`); se un nome non corrisponde a
+nessuno o a più di uno, la risposta propone i simboli probabili e non tira a indovinare. Le risposte arrivano come testo e
+come dati strutturati (`outputSchema`); candele e storico del funding sono righe sotto un solo elenco di colonne, per
+restare brevi.
 
 Non vede mai API key né account e non ha nessun tool che scrive. I primi sei rispondono con i dati che il server
-ha già (nessuna richiesta a Lighter); gli ultimi tre passano da piccole cache e da un limite di 10 chiamate al minuto
-per visitatore, oltre alle 30 richieste MCP al minuto per visitatore. Dietro Cloudflare installa
+ha già (nessuna richiesta a Lighter); gli ultimi tre passano da piccole cache e conta solo ciò che non è in cache:
+20 richieste a Lighter al minuto per indirizzo, 40 per tutti insieme. In più, 120 messaggi MCP al minuto per indirizzo. Dietro Cloudflare installa
 `deploy/nginx-cloudflare-realip.conf`, così nginx e l'app vedono l'indirizzo del visitatore e non quello di
 Cloudflare, e passalo come `X-Real-IP` (vedi `deploy/nginx-lighterdeck-public.conf`).
 

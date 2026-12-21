@@ -193,19 +193,23 @@ claude mcp add --transport http lighterdeck https://lighterdeck.xyz/mcp
 
 | Tool | What it returns |
 | --- | --- |
-| `list_markets` | Active markets by 24h volume, with mark, bid/ask, funding and leverage; filter by text or asset type |
-| `get_ticker` | One market: mark, index, bid/ask, spread, hourly and annual funding, 24h volume, open interest in USD, precision |
+| `list_markets` | Markets with mark, 24h change, funding, volume, open interest and leverage; by volume, gainers, losers or open interest; filter by text, asset type or minimum volume; `detail: full` for every field |
+| `get_ticker` | One market: mark, 24h change, high and low, index, bid/ask, spread, hourly and annual funding, 24h volume, open interest in USD, precision |
 | `get_funding_rates` | Current funding across markets, by size, highest or lowest |
 | `get_economic_calendar` | Macro events, energy reports and earnings from the deck's calendar, by days and impact |
 | `get_network_status` | Network, the server's round trip to Lighter, Lighter's API latency, feed freshness |
 | `preview_order` | An order worked out as the ticket does, nothing sent: market, limit or scale; size in USD, quantity or $ risk at the stop; precision and minimums, margin, fee, estimated liquidation (isolated), worst price, SL/TP result in $ and % of margin, R:R, each scale level; a warning for a stop beyond liquidation |
 | `get_orderbook` | Top of the book, up to 25 levels (cached 2 s) |
-| `get_candles` | OHLCV in any of the deck's 14 timeframes, up to 200 bars |
-| `get_funding_history` | Hourly funding over up to 7 days (cached 5 min) |
+| `get_candles` | OHLCV in any of the deck's 14 timeframes, up to 200 bars, with the change, high and low over them |
+| `get_funding_history` | Hourly funding over up to 7 days, with average and sum (cached 5 min) |
+
+Markets go by symbol or by a common name (`gold`, `bitcoin`, `S&P 500`); a name that fits none or several gets the likely
+symbols back, never a guess. Replies come as text and as structured data (`outputSchema`); candles and funding history are
+rows under one list of columns, to stay short.
 
 It never sees an API key or an account and has no tool that writes. The first six answer from the data the server
-already holds (no request to Lighter); the last three go through small caches and a limit of 10 calls a minute per
-visitor, on top of 30 MCP requests a minute per visitor. Behind Cloudflare, install
+already holds (no request to Lighter); the last three go through small caches, and what isn't cached counts:
+20 requests to Lighter a minute per address, 40 for everybody. On top, 120 MCP messages a minute per address. Behind Cloudflare, install
 `deploy/nginx-cloudflare-realip.conf` so nginx and the app see the visitor's address, not Cloudflare's, and pass it
 as `X-Real-IP` (see `deploy/nginx-lighterdeck-public.conf`).
 
