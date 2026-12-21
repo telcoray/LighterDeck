@@ -10104,21 +10104,6 @@ function drawPnlDefaultChart(c, d, pos, accent, phase) {
     c.textAlign = "left";
     c.textBaseline = "middle";
   }
-
-  // Glowing tip marker + expanding sonar pulse
-  const ringT = phase === null ? 0.35 : (phase >= 0.65 ? (phase - 0.65) / 0.35 : (phase * 2) % 1);
-  const ringR = 10 + ringT * 18;
-  const ringA = (1 - ringT) * 0.45;
-  c.strokeStyle = pos ? `rgba(43, 217, 164, ${ringA.toFixed(3)})` : `rgba(242, 84, 109, ${ringA.toFixed(3)})`;
-  c.lineWidth = 2.5;
-  c.beginPath(); c.arc(tipX, tipY, ringR, 0, Math.PI * 2); c.stroke();
-
-  c.fillStyle = pos ? "rgba(43, 217, 164, 0.32)" : "rgba(242, 84, 109, 0.32)";
-  c.beginPath(); c.arc(tipX, tipY, 12, 0, Math.PI * 2); c.fill();
-  c.fillStyle = accent;
-  c.beginPath(); c.arc(tipX, tipY, 6, 0, Math.PI * 2); c.fill();
-  c.fillStyle = "#e6edf3";
-  c.beginPath(); c.arc(tipX, tipY, 2.5, 0, Math.PI * 2); c.fill();
   c.restore();
 
   // Crisp outer panel border
