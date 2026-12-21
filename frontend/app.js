@@ -9748,6 +9748,8 @@ function openPnlCardPos(marketId) {
     leverage: p.leverage || null,
     status: "OPEN",
     pnl: p.upnl,
+    funding: p.funding != null ? p.funding : null,
+    margin,
     pct,
     entryLabel: "ENTRY PRICE",
     entryVal: fp(p.entry, m),
@@ -9765,9 +9767,13 @@ function openPnlCardPair(pairId) {
   if (!ml || !ms) return;
   const lev = (m) => { const s = account && account.settings && account.settings[m.id]; return (s && s.leverage) || m.default_leverage || 1; };
   const pl = pairPrice(ml), ps = pairPrice(ms);
-  const legs = [[ml, x.long_qty, x.long_entry, pl, 1], [ms, x.short_qty, x.short_entry, ps, -1]].map(([m, qty, entry, mark, side]) =>
-    ({ margin: qty * entry / lev(m), upnl: mark ? (mark - entry) * qty * side : 0 }));
+  const legs = [[ml, x.long_qty, x.long_entry, pl, 1], [ms, x.short_qty, x.short_entry, ps, -1]].map(([m, qty, entry, mark, side]) => {
+    const posObj = account && (account.positions || []).find((p) => p.market_id === m.id);
+    const funding = posObj && posObj.funding != null && posObj.size ? posObj.funding * Math.min(1, qty / Math.abs(posObj.size)) : null;
+    return { margin: qty * entry / lev(m), upnl: mark ? (mark - entry) * qty * side : 0, funding };
+  });
   const margin = legs[0].margin + legs[1].margin, upnl = legs[0].upnl + legs[1].upnl;
+  const pairFund = legs[0].funding == null && legs[1].funding == null ? null : (legs[0].funding || 0) + (legs[1].funding || 0);
   const pct = margin ? (upnl / margin) * 100 : null;
   const entry = x.long_entry / x.short_entry, now = pl && ps ? pl / ps : null;
   const fmt = (r) => (r ? fp(r, { price_decimals: ratioDecimals(r) }) : "—");
@@ -9777,6 +9783,8 @@ function openPnlCardPair(pairId) {
     leverage: null,
     status: "OPEN",
     pnl: upnl,
+    funding: pairFund,
+    margin,
     pct,
     entryLabel: "ENTRY RATIO",
     entryVal: fmt(entry),
@@ -9813,6 +9821,7 @@ function openPnlCardTrade(idx) {
 
 function openPnlCard(data) {
   pnlCardData = data;
+  $("#pnlOptFundWrap").classList.toggle("hidden", data.funding == null);
   $("#pnlShade").classList.remove("hidden");
   $("#pnlModal").classList.remove("hidden");
   drawPnlCard();
@@ -9828,7 +9837,10 @@ function drawPnlCard() {
   if (!d || !cv) return;
   const c = cv.getContext("2d"), W = 1200, H = 675;
   const showUsd = $("#pnlOptUsd").checked, showPrices = $("#pnlOptPrices").checked;
-  const pos = (d.pnl || 0) >= 0;
+  const incFund = d.funding != null && $("#pnlOptFund").checked;
+  const effPnl = (d.pnl || 0) + (incFund ? d.funding : 0);
+  const effPct = incFund && d.margin ? (effPnl / d.margin) * 100 : d.pct;
+  const pos = effPnl >= 0;
   const accent = pos ? "#2bd9a4" : "#f2546d";
   const accentGlow = pos ? "rgba(43,217,164,0.16)" : "rgba(242,84,109,0.16)";
 
@@ -9934,8 +9946,9 @@ function drawPnlCard() {
   c.fillText(stTxt, px + 12, symY + 1);
 
   // 7. Hero PnL
-  const usdStr = `${d.pnl >= 0 ? "+" : "−"}$${Math.abs(d.pnl).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  const pctStr = d.pct != null && isFinite(d.pct) ? `${d.pct >= 0 ? "+" : "−"}${Math.abs(d.pct).toFixed(2)}%` : null;
+  const fmtSignedUsd = (v) => `${v >= 0 ? "+" : "−"}$${Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const usdStr = fmtSignedUsd(effPnl);
+  const pctStr = effPct != null && isFinite(effPct) ? `${effPct >= 0 ? "+" : "−"}${Math.abs(effPct).toFixed(2)}%` : null;
 
   c.fillStyle = accent;
   if (pctStr) {
@@ -9945,23 +9958,39 @@ function drawPnlCard() {
       c.fillStyle = "#e6edf3";
       c.font = "600 38px JetBrains Mono, monospace";
       c.fillText(usdStr, 68, 412);
+    } else if (incFund) {
+      c.fillStyle = "#c5d0dc";
+      c.font = "500 20px Inter, system-ui, sans-serif";
+      c.fillText("incl. funding", 68, 404);
     }
   } else {
     c.font = "700 96px JetBrains Mono, monospace";
     c.fillText(showUsd ? usdStr : (pos ? "+%" : "−%"), 64, 336);
   }
 
-  // 8. Entry / Mark (or Exit) prices
-  if (showPrices) {
+  // 8. Entry / Mark (or Exit) prices + optional Funding column
+  if (showPrices || (incFund && showUsd)) {
     const py = 502;
-    c.font = "600 15px Inter, system-ui, sans-serif";
-    c.fillStyle = "#c5d0dc";
-    c.fillText(d.entryLabel, 64, py);
-    c.fillText(d.exitLabel, 340, py);
-    c.font = "600 30px JetBrains Mono, monospace";
-    c.fillStyle = "#e6edf3";
-    c.fillText(d.entryVal || "—", 64, py + 38);
-    c.fillText(d.exitVal || "—", 340, py + 38);
+    let cx = 64;
+    if (showPrices) {
+      c.font = "600 15px Inter, system-ui, sans-serif";
+      c.fillStyle = "#c5d0dc";
+      c.fillText(d.entryLabel, cx, py);
+      c.fillText(d.exitLabel, cx + 276, py);
+      c.font = "600 30px JetBrains Mono, monospace";
+      c.fillStyle = "#e6edf3";
+      c.fillText(d.entryVal || "—", cx, py + 38);
+      c.fillText(d.exitVal || "—", cx + 276, py + 38);
+      cx += 552;
+    }
+    if (incFund && showUsd) {
+      c.font = "600 15px Inter, system-ui, sans-serif";
+      c.fillStyle = "#c5d0dc";
+      c.fillText("FUNDING", cx, py);
+      c.font = "600 30px JetBrains Mono, monospace";
+      c.fillStyle = d.funding >= 0 ? "#2bd9a4" : "#f2546d";
+      c.fillText(fmtSignedUsd(d.funding), cx, py + 38);
+    }
   }
 
   // 9. Footer
@@ -9987,6 +10016,7 @@ function wirePnlModal() {
   $("#pnlShade").onclick = closePnlCard;
   $("#pnlOptUsd").onchange = drawPnlCard;
   $("#pnlOptPrices").onchange = drawPnlCard;
+  $("#pnlOptFund").onchange = drawPnlCard;
   $("#pnlDownload").onclick = () => {
     const cv = $("#pnlCanvas"), d = pnlCardData;
     if (!cv || !d) return;

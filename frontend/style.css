@@ -2373,8 +2373,8 @@ button.b-busy::after { content: ""; flex: none; width: 10px; height: 10px; margi
 /* PnL share button in Positions / Trade history and PnL Card modal */
 .pnl-cell { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; }
 .pnl-cell > span { display: inline-flex; flex-direction: column; align-items: flex-end; }
-.pnl-share { flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 1px solid transparent; border-radius: 4px; background: transparent; color: var(--text-2); opacity: .72; cursor: pointer; }
-.pnl-share:hover { opacity: 1; color: var(--text); border-color: var(--line-3); background: var(--raised); }
+.pnl-share { flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 1px solid transparent; border-radius: 4px; background: transparent; color: var(--text-2); cursor: pointer; }
+.pnl-share:hover { color: var(--text); border-color: var(--line-3); background: var(--raised); }
 #pnlModal { width: min(560px, calc(100vw - 24px)); }
 .pnl-preview { margin: 4px 0 12px; border: 1px solid var(--line-2); border-radius: 8px; overflow: hidden; background: #080b10; }
 .pnl-preview canvas { display: block; width: 100%; height: auto; }

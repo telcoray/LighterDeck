@@ -914,6 +914,7 @@ const EN = {
   "Condividi PnL card": "Share PnL card",
   "Mostra importo ($)": "Show amount ($)",
   "Mostra Entry / Mark": "Show Entry / Mark",
+  "Includi funding": "Include funding",
   "Scarica PNG": "Download PNG",
   "Copia immagine": "Copy image",
   "PnL card copiata negli appunti": "PnL card copied to clipboard",
