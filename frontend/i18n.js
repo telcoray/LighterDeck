@@ -917,7 +917,7 @@ const EN = {
   "Includi funding": "Include funding",
   "Scarica PNG": "Download PNG",
   "Scarica GIF": "Download GIF",
-  "Cerca GIF (es. stonks, moon, wojak…)": "Search GIFs (e.g. stonks, moon, wojak…)",
+  "Cerca GIF…": "Search GIFs…",
   "Rimuovi dai preferiti": "Remove from favorites",
   "Salva nei preferiti (max 10)": "Save to favorites (max 10)",
   "Puoi salvare al massimo {n} GIF preferite": "You can save up to {n} favorite GIFs",
