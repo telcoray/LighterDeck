@@ -10166,30 +10166,30 @@ function drawPnlCard(targetCv = $("#pnlCanvas"), phase = null) {
   // 6. Symbol + Side + Leverage + Status pills
   const symY = 156;
   c.fillStyle = "#e6edf3";
-  c.font = "600 62px Inter, system-ui, sans-serif";
+  c.font = `600 ${String(d.symbol).length > 9 ? 46 : 52}px Inter, system-ui, sans-serif`;
   c.fillText(d.symbol, 40, symY);
-  let px = 40 + c.measureText(d.symbol).width + 20;
+  let px = 40 + c.measureText(d.symbol).width + 16;
 
   const sideTxt = d.leverage ? `${d.side} · ${d.leverage}x` : d.side;
   const sideCol = d.side === "SHORT" ? "#f2546d" : d.side === "PAIR" ? "#58a6ff" : "#2bd9a4";
   const sideBg = d.side === "SHORT" ? "rgba(242,84,109,0.14)" : d.side === "PAIR" ? "rgba(88,166,255,0.14)" : "rgba(43,217,164,0.14)";
-  c.font = "600 23px JetBrains Mono, monospace";
-  const sw1 = c.measureText(sideTxt).width + 28;
+  c.font = "600 19px JetBrains Mono, monospace";
+  const sw1 = c.measureText(sideTxt).width + 24;
   c.fillStyle = sideBg;
   c.strokeStyle = sideCol;
   c.lineWidth = 1.5;
-  c.beginPath(); c.roundRect(px, symY - 22, sw1, 44, 9); c.fill(); c.stroke();
+  c.beginPath(); c.roundRect(px, symY - 18, sw1, 36, 8); c.fill(); c.stroke();
   c.fillStyle = sideCol;
-  c.fillText(sideTxt, px + 14, symY + 1);
-  px += sw1 + 12;
+  c.fillText(sideTxt, px + 12, symY + 1);
+  px += sw1 + 10;
 
   const stTxt = d.status;
-  const sw2 = c.measureText(stTxt).width + 26;
+  const sw2 = c.measureText(stTxt).width + 22;
   c.fillStyle = "rgba(197,208,220,0.08)";
   c.strokeStyle = "rgba(197,208,220,0.28)";
-  c.beginPath(); c.roundRect(px, symY - 22, sw2, 44, 9); c.fill(); c.stroke();
+  c.beginPath(); c.roundRect(px, symY - 18, sw2, 36, 8); c.fill(); c.stroke();
   c.fillStyle = "#c5d0dc";
-  c.fillText(stTxt, px + 13, symY + 1);
+  c.fillText(stTxt, px + 11, symY + 1);
 
   // 7. Hero PnL
   const fmtSignedUsd = (v) => `${v >= 0 ? "+" : "−"}$${Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -10198,21 +10198,21 @@ function drawPnlCard(targetCv = $("#pnlCanvas"), phase = null) {
 
   c.fillStyle = accent;
   if (pctStr) {
-    const heroPx = pctStr.length >= 9 ? 94 : pctStr.length >= 8 ? 106 : 118;
+    const heroPx = pctStr.length >= 9 ? 82 : pctStr.length >= 8 ? 92 : 102;
     c.font = `700 ${heroPx}px JetBrains Mono, monospace`;
-    c.fillText(pctStr, 40, 296);
+    c.fillText(pctStr, 40, 294);
     if (showUsd) {
       c.fillStyle = "#e6edf3";
-      c.font = "600 46px JetBrains Mono, monospace";
-      c.fillText(usdStr, 44, 392);
+      c.font = "600 38px JetBrains Mono, monospace";
+      c.fillText(usdStr, 44, 382);
     } else if (incFund) {
       c.fillStyle = "#c5d0dc";
-      c.font = "500 23px Inter, system-ui, sans-serif";
-      c.fillText("incl. funding", 44, 384);
+      c.font = "500 22px Inter, system-ui, sans-serif";
+      c.fillText("incl. funding", 44, 376);
     }
   } else {
-    c.font = "700 104px JetBrains Mono, monospace";
-    c.fillText(showUsd ? usdStr : (pos ? "+%" : "−%"), 40, 310);
+    c.font = "700 92px JetBrains Mono, monospace";
+    c.fillText(showUsd ? usdStr : (pos ? "+%" : "−%"), 40, 306);
   }
 
   // 8. Entry / Mark (or Exit) prices + optional Funding column (kept cleanly in left half x < 640)
