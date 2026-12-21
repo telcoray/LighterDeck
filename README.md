@@ -198,7 +198,7 @@ claude mcp add --transport http lighterdeck https://lighterdeck.xyz/mcp
 | `get_funding_rates` | Current funding across markets, by size, highest or lowest |
 | `get_economic_calendar` | Macro events, energy reports and earnings from the deck's calendar, by days and impact |
 | `get_network_status` | Network, the server's round trip to Lighter, Lighter's API latency, feed freshness |
-| `preview_order` | An order worked out as the ticket does, nothing sent: market, limit or scale; size in USD, quantity or $ risk at the stop; precision and minimums, margin, fee, estimated liquidation (isolated), worst price, SL/TP result in $ and % of margin, R:R, each scale level; a warning for a stop beyond liquidation |
+| `preview_order` | An order worked out as the ticket does, nothing sent: market, limit or scale; size in USD, quantity or $ risk at the stop; precision and minimums, margin, fee, estimated liquidation (isolated), worst price, SL/TP result in $ and % of margin, R:R, each scale level; a warning for a stop beyond liquidation; `ticket_url`, a link that opens the deck with the ticket filled in |
 | `get_orderbook` | Top of the book, up to 25 levels (cached 2 s) |
 | `get_candles` | OHLCV in any of the deck's 14 timeframes, up to 200 bars, with the change, high and low over them |
 | `get_funding_history` | Hourly funding over up to 7 days, with average and sum (cached 5 min) |
@@ -206,6 +206,10 @@ claude mcp add --transport http lighterdeck https://lighterdeck.xyz/mcp
 Markets go by symbol or by a common name (`gold`, `bitcoin`, `S&P 500`); a name that fits none or several gets the likely
 symbols back, never a guess. Replies come as text and as structured data (`outputSchema`); candles and funding history are
 rows under one list of columns, to stay short.
+
+A `ticket_url` only fills the ticket: the order goes out when you check it and confirm it in the deck, with your own leverage
+and max slippage. The order sits after the `#` of the address, which browsers don't send to the server. An instance on
+another network than mainnet needs `SITE_URL` to give these links.
 
 It never sees an API key or an account and has no tool that writes. The first six answer from the data the server
 already holds (no request to Lighter); the last three go through small caches, and what isn't cached counts:

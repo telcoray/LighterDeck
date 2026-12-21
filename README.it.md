@@ -199,7 +199,7 @@ claude mcp add --transport http lighterdeck https://lighterdeck.xyz/mcp
 | `get_funding_rates` | Il funding attuale dei mercati, per grandezza, più alto o più basso |
 | `get_economic_calendar` | Eventi macro, report energetici e trimestrali dal calendario del deck, per giorni e impatto |
 | `get_network_status` | Rete, andata e ritorno del server verso Lighter, latenza dell'API di Lighter, freschezza del feed |
-| `preview_order` | Un ordine calcolato come fa il ticket, senza inviarlo: market, limit o scale; size in USD, in quantità o come $ di rischio allo stop; decimali e minimi, margine, fee, liquidazione stimata (isolata), prezzo peggiore, risultato di SL/TP in $ e in % del margine, R:R, ogni livello dello scale; un avviso se lo stop è oltre la liquidazione |
+| `preview_order` | Un ordine calcolato come fa il ticket, senza inviarlo: market, limit o scale; size in USD, in quantità o come $ di rischio allo stop; decimali e minimi, margine, fee, liquidazione stimata (isolata), prezzo peggiore, risultato di SL/TP in $ e in % del margine, R:R, ogni livello dello scale; un avviso se lo stop è oltre la liquidazione; `ticket_url`, un link che apre il deck con il ticket già compilato |
 | `get_orderbook` | La cima del book, fino a 25 livelli (in cache 2 s) |
 | `get_candles` | OHLCV in uno dei 14 timeframe del deck, fino a 200 candele, con variazione, massimo e minimo del periodo |
 | `get_funding_history` | Il funding orario fino a 7 giorni, con media e somma (in cache 5 min) |
@@ -208,6 +208,10 @@ I mercati si indicano con il simbolo o con un nome comune (`gold`, `bitcoin`, `S
 nessuno o a più di uno, la risposta propone i simboli probabili e non tira a indovinare. Le risposte arrivano come testo e
 come dati strutturati (`outputSchema`); candele e storico del funding sono righe sotto un solo elenco di colonne, per
 restare brevi.
+
+Un `ticket_url` compila soltanto il ticket: l'ordine parte quando lo controlli e lo confermi nel deck, con la tua leva e il
+tuo slippage massimo. L'ordine sta dopo il `#` dell'indirizzo, che i browser non mandano al server. Un'istanza su una rete
+diversa da mainnet ha bisogno di `SITE_URL` per dare questi link.
 
 Non vede mai API key né account e non ha nessun tool che scrive. I primi sei rispondono con i dati che il server
 ha già (nessuna richiesta a Lighter); gli ultimi tre passano da piccole cache e conta solo ciò che non è in cache:

@@ -3565,6 +3565,7 @@ function renderTicket() {
   renderRuns();
   const pr = activePair();
   $(".ticket").classList.toggle("pair", !!pr);
+  renderOrderLink(pr ? null : activeMarket());
   if (pr) return renderPairTicket(pr);
   $('#sideSel [data-side="buy"]').textContent = "Buy / Long";
   $('#sideSel [data-side="sell"]').textContent = "Sell / Short";
@@ -4779,6 +4780,8 @@ async function executeTicket(byMouse = false) {
       + (body.trail && !r.armed ? " " + t("Trailing impostato: parte quando attivi Auto.") : "")
       + (body.tp_levels && !r.armed && (body.be_after_tp1 || ticket.kind === "limit") ? " " + t("Uscite scalari: il breakeven dopo TP1 (e i TP di un limit) parte quando attivi Auto.") : ""), "ok");
     previewTicket.sentKey = JSON.stringify(body);
+    orderLink = null;
+    renderOrderLink(null);
     updateTicketSummary();
     loadOrders(true);
     if (byMouse) keyboardTip();
@@ -4798,6 +4801,75 @@ function chartLimit(side, price) {
   updateTicketSummary();
   const size = $("#tkSize");
   if (!(+size.value > 0)) { size.focus(); size.select(); }
+}
+
+// ---------- an order in the address: /trade/BTC#order?side=buy&kind=limit&price=… ----------
+// The MCP server's preview_order makes these links (mcp_server.py _ticket_url). A link comes from outside, so it only
+// fills the ticket: the order still takes the trader's two clicks. It never touches what belongs to the account or to
+// the trader's own limits: a different leverage is told, not set, and the max slippage stays the one chosen here.
+let orderLink = null; // { mid, lev } while its note is shown
+
+// the fields of a link, or null when any of them makes no sense: half an order would be worse than none
+function parseOrderLink(hash) {
+  if (!hash.startsWith("#order?")) return null;
+  const q = new URLSearchParams(hash.slice(7));
+  const num = (k) => (q.has(k) ? (+q.get(k) > 0 && Number.isFinite(+q.get(k)) ? +q.get(k) : NaN) : null);
+  const o = { side: q.get("side"), kind: q.get("kind") || "market", unit: q.get("unit") || "usd", size: num("size"), price: num("price"), sl: num("sl"), tp: num("tp"),
+    lev: num("lev"), from: num("from"), to: num("to"), n: num("n"), dist: q.get("dist") || "even", post: q.get("post") === "1" };
+  const scale = o.kind === "scale";
+  if (Object.values(o).some((v) => Number.isNaN(v))) return null;
+  if (!["buy", "sell"].includes(o.side) || !["market", "limit", "scale"].includes(o.kind) || !["usd", "base", "risk_usd"].includes(o.unit) || !o.size) return null;
+  if (o.kind === "limit" && !o.price) return null;
+  if (scale && !(o.from && o.to && o.from !== o.to && Number.isInteger(o.n) && o.n >= 2 && o.n <= 20 && ["even", "low", "high"].includes(o.dist))) return null;
+  if (scale && (o.sl || o.tp || o.unit === "risk_usd")) return null;
+  if (o.unit === "risk_usd" && !o.sl) return null;
+  return o;
+}
+
+function openOrderLink() {
+  if (!location.hash.startsWith("#order?")) return;
+  const o = parseOrderLink(location.hash), m = activeMarket(), route = routeFromUrl();
+  const forget = () => { if (location.hash.startsWith("#order?")) history.replaceState(null, "", location.pathname + location.search); };
+  if (!o || !m || activePair() || route.view !== "trade" || route.sym !== m.symbol) { forget(); return toast(t("Il link non contiene un ordine valido: ticket non compilato"), true); }
+  // nothing of an order prepared before stays under the new one
+  cancelConfirm();
+  hideTicketMsg();
+  if ($("#tkTrail").checked) { $("#tkTrail").checked = false; $("#tkTrail").dispatchEvent(new Event("change", { bubbles: true })); }
+  if (readTpLevels()) renderTpLevels(null);
+  $("#tkReduce").checked = false;
+  for (const [id, price] of [["Sl", o.sl], ["Tp", o.tp]]) {
+    $(`#tk${id}Exec`).value = "market";
+    $(`#tk${id}Limit`).value = $(`#tk${id}Move`).value = "";
+    $(`#tk${id}Move`).setCustomValidity("");
+    exitAnchor[id].on = "price";
+    $(`#tk${id}`).value = price || "";
+  }
+  ticket.side = o.side;
+  ticket.kind = o.kind;
+  $("#tkPrice").value = o.kind === "limit" ? o.price : "";
+  $("#tkPost").checked = o.kind === "limit" && o.post;
+  if (o.kind === "scale") {
+    $("#tkScaleFrom").value = o.from;
+    $("#tkScaleTo").value = o.to;
+    $("#tkScaleN").value = o.n;
+    ticketAdv.dist = o.dist;
+  }
+  $("#tkUnit").value = o.unit;
+  $("#tkSize").value = o.size;
+  orderLink = { mid: m.id, lev: o.lev };
+  renderTicket();
+  if (phoneUI()) $(".ticket").scrollIntoView({ block: "start" });
+  // a reload before the ticket is touched (preferences arriving from another device do one) fills it again, not after
+  for (const ev of ["input", "click"]) $(".ticket").addEventListener(ev, forget, { once: true });
+}
+
+function renderOrderLink(m) {
+  if (orderLink && (!m || orderLink.mid !== m.id)) orderLink = null; // another market: another order
+  $("#tkLink").classList.toggle("hidden", !orderLink);
+  if (!orderLink) return;
+  const set = levSet(m), now = (set && set.leverage) || m.default_leverage;
+  $("#tkLinkText").textContent = t("Ticket compilato da un link: non è stato inviato nulla. Controlla tutto prima di confermare.")
+    + (orderLink.lev && now && Math.abs(orderLink.lev - now) > 0.05 ? " " + t("Il calcolo era a leva {a}x, qui è {b}x.", { a: +orderLink.lev.toFixed(1), b: +(+now).toFixed(1) }) : "");
 }
 
 function chartTicketStop(k, price, level = null) {
@@ -7739,6 +7811,7 @@ function wire() {
     updateTicketSummary();
   };
   $("#tkMid").onclick = fillMid;
+  $("#tkLinkX").onclick = () => { orderLink = null; renderOrderLink(null); };
   $$(".tk-prot-btn").forEach((b) => (b.onclick = () => toggleTicketProtection(b.dataset.prot)));
   // % / $ beside the SL and TP distances: a click picks one (the hidden select keeps the value the code reads)
   const syncUnitSeg = (seg) => {
@@ -9692,7 +9765,13 @@ async function init() {
   renderAccount();
   const lastView = load("view", "trade");
   switchView(route.view || (location.pathname === "/" && $("#view-" + lastView) ? lastView : "trade"), { fromUrl: true }); // a page since removed: trade
+  openOrderLink();
   syncUrl(false);
+  window.addEventListener("hashchange", () => { // a link pasted in this tab
+    const r = routeFromUrl();
+    if (location.hash.startsWith("#order?") && r.sym && bySymbol[r.sym] && activeMarket()?.symbol !== r.sym) setSymbol(r.sym);
+    openOrderLink();
+  });
   window.addEventListener("popstate", () => {
     const r = routeFromUrl();
     if (r.sym && (bySymbol[r.sym] || pairOf(r.sym)) && panelCfg[activeIdx].symbol !== r.sym) setSymbol(r.sym);

@@ -899,5 +899,8 @@ Object.assign(DICTS.zh, {
   "Download GIF": "下载 GIF",
   "Copy image": "复制图片",
   "PnL card copied to clipboard": "盈亏卡片已复制到剪贴板",
+  "Ticket filled in from a link: nothing has been sent. Check everything before you confirm.": "订单面板由链接填写：尚未发送任何内容。确认前请检查所有内容。",
+  "It was worked out at {a}x leverage; here it's {b}x.": "计算使用 {a}x 杠杆，此处为 {b}x。",
+  "The link has no valid order: ticket not filled in": "链接中没有有效订单：未填写订单面板",
   "Clipboard copy not supported: use Download PNG": "浏览器不支持复制：请使用下载 PNG",
 });

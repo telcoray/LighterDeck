@@ -192,6 +192,22 @@ check("preview_order maker fee for a post-only limit", d["fee_rate_pct"] == 0.00
 d = preview(symbol="ETH", side="buy", size=1000, leverage=10, sl_price=2600)
 check("preview_order warns of a stop beyond liquidation", d["valid"] and any("liquidat" in w for w in d["warnings"]), d)
 
+# the link that fills the ticket: only for a valid order, and never mainnet's address for another network
+from urllib.parse import parse_qs
+def link(**kw):
+    u = preview(**kw).get("ticket_url")
+    return u and (u.split("#order?")[0], {k: v[0] for k, v in parse_qs(u.split("#order?")[1]).items()})
+got = link(symbol="ethereum", side="buy", kind="limit", price=2950.123, size=1000, post_only=True, leverage=5, sl_price=2900, tp_price=3100)
+check("ticket_url carries the order", got == (main.config.SITE_URL + "/trade/ETH", {"side": "buy", "kind": "limit", "size": "1000", "unit": "usd",
+      "price": "2950.12", "post": "1", "sl": "2900", "tp": "3100", "lev": "5"}), got)
+got = link(symbol="ETH", side="sell", kind="scale", size=2, unit="base", scale_from=3100, scale_to=3200, scale_count=4, scale_dist="high")
+check("ticket_url of a scale order", got[1] == {"side": "sell", "kind": "scale", "size": "2", "unit": "base", "from": "3100", "to": "3200", "n": "4", "dist": "high"}, got)
+check("no ticket_url for an order that isn't valid", link(symbol="ETH", side="buy", size=1) is None)
+_url = main.config.LIGHTER_URL
+main.config.LIGHTER_URL = "https://testnet.zklighter.elliot.ai"
+check("no ticket_url to mainnet from another network", link(symbol="ETH", side="buy", size=1000) is None)
+main.config.LIGHTER_URL = _url
+
 # risk_usd sizing
 d = preview(symbol="BTC", side="buy", kind="limit", price=90000, size=100, unit="risk_usd", sl_price=89000)
 check("preview_order risk_usd sizes to 0.1 BTC", d["valid"] and d["size_base"] == 0.1 and d["risk_usd"] == 100.0, d)

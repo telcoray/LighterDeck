@@ -899,5 +899,8 @@ Object.assign(DICTS.ko, {
   "Download GIF": "GIF 다운로드",
   "Copy image": "이미지 복사",
   "PnL card copied to clipboard": "손익 카드가 클립보드에 복사되었습니다",
+  "Ticket filled in from a link: nothing has been sent. Check everything before you confirm.": "링크로 주문 창이 채워졌습니다: 아직 아무것도 전송되지 않았습니다. 확인하기 전에 모두 점검하세요.",
+  "It was worked out at {a}x leverage; here it's {b}x.": "계산은 {a}x 레버리지 기준이며, 여기는 {b}x입니다.",
+  "The link has no valid order: ticket not filled in": "링크에 유효한 주문이 없습니다: 주문 창을 채우지 않았습니다",
   "Clipboard copy not supported: use Download PNG": "복사가 지원되지 않습니다: PNG 다운로드를 사용하세요",
 });

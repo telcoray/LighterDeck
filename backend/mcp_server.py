@@ -12,6 +12,7 @@ import difflib
 import json
 import logging
 import time
+import urllib.parse
 
 from fastapi import Request
 from fastapi.responses import JSONResponse, Response
@@ -24,7 +25,7 @@ log = logging.getLogger("mcp")
 # used here (tools, plain JSON replies, no server-to-client stream) is the same in all three.
 PROTOCOL_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26")
 PROTOCOL_VERSION = PROTOCOL_VERSIONS[0]
-SERVER_INFO = {"name": "lighterdeck", "version": "1.1.0"}
+SERVER_INFO = {"name": "lighterdeck", "version": "1.2.0"}
 INSTRUCTIONS = (
     "Read-only market data and economic calendar for Lighter perpetuals (LighterDeck). "
     "Live tickers, markets, funding rates, and calendar are served from in-memory WebSocket caches. "
@@ -111,7 +112,8 @@ OUTPUT_SCHEMAS = {
         slippage_bps=_NUM, worst_price=_NUM,
         scale_levels=_list(_obj("price size_base notional_usd", price=_NUM, size_base=_NUM, notional_usd=_NUM)),
         sl_price=_NUM, sl_dist_pct=_NUM, risk_usd=_NUM, sl_margin_pct=_NUM, tp_price=_NUM, tp_dist_pct=_NUM, reward_usd=_NUM,
-        tp_margin_pct=_NUM, rr_ratio=_NUM, valid=_BOOL, errors=_list(_STR), warnings=_list(_STR)),
+        tp_margin_pct=_NUM, rr_ratio=_NUM, valid=_BOOL, errors=_list(_STR), warnings=_list(_STR),
+        ticket_url={**_STR, "description": "opens LighterDeck with this order in the ticket; the user confirms it there"}),
     "get_orderbook": _obj("symbol asks bids", market_id=_INT, symbol=_STR, spread=_NUM0, asks=_list(_list(_NUM)),
                           bids=_list(_list(_NUM)), ts=_NUM),
     "get_candles": _obj("symbol resolution columns rows", market_id=_INT, symbol=_STR, resolution=_STR, change_pct=_NUM0,
@@ -183,7 +185,7 @@ TOOLS = [
     },
     {
         "name": "preview_order",
-        "description": "Preview an order without sending it, with the same numbers as LighterDeck's order ticket: size (in USD, base, or sized to risk a USD amount at the stop), the market's precision and minimums, margin, fee, estimated liquidation, worst price after slippage, SL/TP result in USD and % of margin, and R:R. Scale orders show each level. In memory, no account, no request to Lighter.",
+        "description": "Preview an order without sending it, with the same numbers as LighterDeck's order ticket: size (in USD, base, or sized to risk a USD amount at the stop), the market's precision and minimums, margin, fee, estimated liquidation, worst price after slippage, SL/TP result in USD and % of margin, and R:R. Scale orders show each level. A valid order comes with ticket_url: give it to the user as a link; it opens LighterDeck with the ticket filled in, and nothing is sent until they check it and confirm there. The link never changes their leverage or max slippage. In memory, no account, no request to Lighter.",
         "inputSchema": {
             "type": "object",
             "required": ["symbol", "side", "size"],
@@ -711,7 +713,27 @@ class ReadOnlyMCP:
         if risk_usd and reward_usd:
             out["rr_ratio"] = round(reward_usd / risk_usd, 2)
         out.update(valid=not errors, errors=errors, warnings=warnings)
+        if not errors:
+            fields = {"side": side_str, "kind": kind, "size": raw_size, "unit": unit}
+            if kind == "limit":
+                fields.update(price=ref, post=int(post_only))
+            if kind == "scale":
+                fields.update({"from": m.round_price(s_from), "to": m.round_price(s_to), "n": n, "dist": dist})
+            fields.update(sl=out.get("sl_price"), tp=out.get("tp_price"), lev=lev if args.get("leverage") is not None else None)
+            url = self._ticket_url(m, fields)
+            if url:
+                out["ticket_url"] = url
         return out
+
+    def _ticket_url(self, m, fields: dict):
+        """This site's page of the market with an order for its ticket (openOrderLink in app.js). The order is after the
+        #, which browsers keep to themselves: it's in no server's log. None on a network whose own address isn't
+        set: the default one is mainnet's, another market with the same name."""
+        site = self.config.SITE_URL
+        if self._network_name() != "mainnet" and site == "https://lighterdeck.xyz":
+            return None
+        q = urllib.parse.urlencode({k: f"{v:.12g}" if isinstance(v, (int, float)) else v for k, v in fields.items() if v is not None})
+        return f"{site}/trade/{urllib.parse.quote(m.symbol, safe='')}#order?{q}"
 
     async def _handle_rpc(self, msg: dict, ip: str):
         if not isinstance(msg, dict) or msg.get("jsonrpc") != "2.0" or not isinstance(msg.get("method"), str):
