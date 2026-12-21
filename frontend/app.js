@@ -10184,10 +10184,18 @@ function drawPnlMultiPanel(c, items, incFund, showUsd, fmtSignedUsd, phase) {
   const shown = overflow ? items.slice(0, maxRows - 1) : items;
   const rowCount = overflow ? maxRows : shown.length;
 
-  // Natural row height so 2-4 positions don't get stretched with huge vertical voids; panel stays vertically centered
-  const padY = 14;
-  const rowH = rowCount <= 2 ? 104 : rowCount === 3 ? 96 : rowCount === 4 ? 88 : rowCount === 5 ? 82 : 76;
-  const h = Math.min(484, rowCount * rowH + padY * 2);
+  // Progressive sizing: 2 positions get large, bold rows; smoothly scales down as rows increase up to 6
+  const spec = rowCount <= 2
+    ? { rowH: 172, padY: 16, padX: 32, sym: 38, val: 38, sub: 23, pill: 17, pillH: 32, gapY: 19 }
+    : rowCount === 3
+      ? { rowH: 136, padY: 14, padX: 30, sym: 32, val: 32, sub: 20, pill: 15, pillH: 28, gapY: 16 }
+      : rowCount === 4
+        ? { rowH: 110, padY: 14, padX: 28, sym: 27, val: 27, sub: 18, pill: 14, pillH: 26, gapY: 14 }
+        : rowCount === 5
+          ? { rowH: 91, padY: 14, padX: 26, sym: 24, val: 24, sub: 16, pill: 13, pillH: 24, gapY: 12 }
+          : { rowH: 76, padY: 14, padX: 24, sym: 21, val: 22, sub: 15, pill: 12.5, pillH: 23, gapY: 11 };
+
+  const h = Math.min(484, rowCount * spec.rowH + spec.padY * 2);
   const y = Math.round(104 + (484 - h) / 2);
 
   c.save();
@@ -10200,46 +10208,38 @@ function drawPnlMultiPanel(c, items, incFund, showUsd, fmtSignedUsd, phase) {
   c.fill();
   c.clip();
 
-  const compact = rowCount >= 5;
-  const roomy = rowCount <= 3;
-  const symPx = compact ? 22 : roomy ? 27 : 25;
-  const valPx = compact ? 22 : roomy ? 27 : 25;
-  const subPx = compact ? 15 : roomy ? 18 : 17;
-  const pillFontPx = roomy ? 14 : 13;
-  const pillH = roomy ? 26 : 24;
-  const padX = 28;
-
   shown.forEach((it, idx) => {
-    const ry = y + padY + idx * rowH;
-    const midY = ry + rowH / 2;
+    const ry = y + spec.padY + idx * spec.rowH;
+    const midY = ry + spec.rowH / 2;
     const alpha = phase === null ? 1 : Math.max(0, Math.min(1, (phase - idx * 0.06) / 0.16));
     c.save();
     c.globalAlpha = alpha;
     if (idx > 0) {
       c.strokeStyle = "rgba(197, 208, 220, 0.11)";
       c.lineWidth = 1;
-      c.beginPath(); c.moveTo(x + padX, Math.round(ry) + 0.5); c.lineTo(x + w - padX, Math.round(ry) + 0.5); c.stroke();
+      c.beginPath(); c.moveTo(x + spec.padX, Math.round(ry) + 0.5); c.lineTo(x + w - spec.padX, Math.round(ry) + 0.5); c.stroke();
     }
 
     // Left: Symbol + Side/Leverage pill
+    const symPx = String(it.symbol).length >= 8 ? Math.round(spec.sym * 0.88) : spec.sym;
     c.fillStyle = "#e6edf3";
     c.font = `600 ${symPx}px Inter, system-ui, sans-serif`;
     c.textBaseline = "middle";
     c.textAlign = "left";
-    c.fillText(it.symbol, x + padX, midY);
-    const pillX = x + padX + c.measureText(it.symbol).width + 12;
+    c.fillText(it.symbol, x + spec.padX, midY);
+    const pillX = x + spec.padX + c.measureText(it.symbol).width + (rowCount <= 2 ? 14 : 12);
 
     const sideTxt = it.leverage ? `${it.side} ${it.leverage}x` : it.side;
     const sideCol = it.side === "SHORT" ? "#f2546d" : it.side === "PAIR" ? "#58a6ff" : "#2bd9a4";
     const sideBg = it.side === "SHORT" ? "rgba(242,84,109,0.14)" : it.side === "PAIR" ? "rgba(88,166,255,0.14)" : "rgba(43,217,164,0.14)";
-    c.font = `600 ${pillFontPx}px JetBrains Mono, monospace`;
-    const pw = c.measureText(sideTxt).width + 16;
+    c.font = `600 ${spec.pill}px JetBrains Mono, monospace`;
+    const pw = c.measureText(sideTxt).width + (rowCount <= 2 ? 20 : 16);
     c.fillStyle = sideBg;
     c.strokeStyle = sideCol;
-    c.lineWidth = 1.2;
-    c.beginPath(); c.roundRect(pillX, midY - pillH / 2, pw, pillH, 6); c.fill(); c.stroke();
+    c.lineWidth = 1.3;
+    c.beginPath(); c.roundRect(pillX, midY - spec.pillH / 2, pw, spec.pillH, 7); c.fill(); c.stroke();
     c.fillStyle = sideCol;
-    c.fillText(sideTxt, pillX + 8, midY + 0.5);
+    c.fillText(sideTxt, pillX + (rowCount <= 2 ? 10 : 8), midY + 0.5);
 
     // Right: % and optional $
     const effPnl = (it.pnl || 0) + (incFund && it.funding != null ? it.funding : 0);
@@ -10253,19 +10253,19 @@ function drawPnlMultiPanel(c, items, incFund, showUsd, fmtSignedUsd, phase) {
     c.textAlign = "right";
     if (pctTxt && showUsd) {
       c.fillStyle = col;
-      c.font = `700 ${valPx}px JetBrains Mono, monospace`;
-      c.fillText(pctTxt, x + w - padX, midY - (compact ? 11 : roomy ? 14 : 13));
+      c.font = `700 ${spec.val}px JetBrains Mono, monospace`;
+      c.fillText(pctTxt, x + w - spec.padX, midY - spec.gapY);
       c.fillStyle = "#c5d0dc";
-      c.font = `500 ${subPx}px JetBrains Mono, monospace`;
-      c.fillText(usdTxt, x + w - padX, midY + (compact ? 12 : roomy ? 15 : 14));
+      c.font = `500 ${spec.sub}px JetBrains Mono, monospace`;
+      c.fillText(usdTxt, x + w - spec.padX, midY + spec.gapY + 1);
     } else if (pctTxt) {
       c.fillStyle = col;
-      c.font = `700 ${valPx}px JetBrains Mono, monospace`;
-      c.fillText(pctTxt, x + w - padX, midY);
+      c.font = `700 ${spec.val}px JetBrains Mono, monospace`;
+      c.fillText(pctTxt, x + w - spec.padX, midY);
     } else {
       c.fillStyle = col;
-      c.font = `700 ${valPx}px JetBrains Mono, monospace`;
-      c.fillText(showUsd ? usdTxt : (pos ? "+%" : "−%"), x + w - padX, midY);
+      c.font = `700 ${spec.val}px JetBrains Mono, monospace`;
+      c.fillText(showUsd ? usdTxt : (pos ? "+%" : "−%"), x + w - spec.padX, midY);
     }
     c.textAlign = "left";
     c.restore();
@@ -10273,21 +10273,21 @@ function drawPnlMultiPanel(c, items, incFund, showUsd, fmtSignedUsd, phase) {
 
   if (overflow) {
     const rest = items.slice(maxRows - 1);
-    const ry = y + padY + (maxRows - 1) * rowH;
-    const midY = ry + rowH / 2;
+    const ry = y + spec.padY + (maxRows - 1) * spec.rowH;
+    const midY = ry + spec.rowH / 2;
     const restPnl = rest.reduce((s, it) => s + (it.pnl || 0) + (incFund && it.funding != null ? it.funding : 0), 0);
     c.strokeStyle = "rgba(197, 208, 220, 0.11)";
     c.lineWidth = 1;
-    c.beginPath(); c.moveTo(x + padX, Math.round(ry) + 0.5); c.lineTo(x + w - padX, Math.round(ry) + 0.5); c.stroke();
+    c.beginPath(); c.moveTo(x + spec.padX, Math.round(ry) + 0.5); c.lineTo(x + w - spec.padX, Math.round(ry) + 0.5); c.stroke();
     c.fillStyle = "#c5d0dc";
     c.font = "500 18px Inter, system-ui, sans-serif";
     c.textBaseline = "middle";
-    c.fillText(`+${rest.length} more`, x + padX, midY);
+    c.fillText(`+${rest.length} more`, x + spec.padX, midY);
     if (showUsd) {
       c.textAlign = "right";
       c.fillStyle = restPnl >= 0 ? "#2bd9a4" : "#f2546d";
       c.font = "600 20px JetBrains Mono, monospace";
-      c.fillText(fmtSignedUsd(restPnl), x + w - padX, midY);
+      c.fillText(fmtSignedUsd(restPnl), x + w - spec.padX, midY);
       c.textAlign = "left";
     }
   }
