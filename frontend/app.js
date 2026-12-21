@@ -10194,7 +10194,7 @@ function wirePnlModal() {
     btn.classList.add("b-busy");
     try {
       await new Promise((r) => setTimeout(r, 20)); // let button paint busy state
-      const w = 800, h = 450;
+      const w = 1200, h = 675;
       const off = document.createElement("canvas");
       off.width = w; off.height = h;
       const ctx = off.getContext("2d", { willReadFrequently: true });

@@ -337,7 +337,7 @@ async def search_gifs(q: str = ""):
     for g in body.get("data") or []:
         imgs = g.get("images") or {}
         small = (imgs.get("fixed_height_small") or imgs.get("fixed_height") or {}).get("url")
-        full = (imgs.get("fixed_height") or imgs.get("downsized") or imgs.get("original") or {}).get("url")
+        full = (imgs.get("downsized_medium") or imgs.get("downsized") or imgs.get("original") or imgs.get("fixed_height") or {}).get("url")
         if small and full:
             items.append({"id": str(g.get("id") or ""), "title": str(g.get("title") or "")[:60], "preview": small, "url": full})
     if len(_gif_cache) >= 100:

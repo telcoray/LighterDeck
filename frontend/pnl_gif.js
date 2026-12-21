@@ -1,84 +1,169 @@
 "use strict";
-// Minimal zero-dependency GIF89a encoder for animated LighterDeck PnL cards.
-// Uses a 256-color palette tailored to LighterDeck's dark obsidian/slate/emerald/coral/amber colors
-// so text stays razor-sharp and radial glows stay smooth without heavy quantization cost.
+// Zero-dependency HD GIF89a encoder for animated LighterDeck PnL cards.
+// Uses an adaptive Median-Cut 255-color palette (16 pinned UI/brand colors + 239 adaptive colors
+// from the actual frames), gentle 4x4 Bayer ordered dithering (eliminates glow & GIF banding
+// without temporal flicker), and transparent inter-frame delta cropping for small HD files.
 const PnlGif = (() => {
-  // Build a 256-entry RGB palette:
-  // - 6x6x6 uniform color cube (216 colors) for full coverage of any antialiased/accent pixel
-  // - 40 custom high-precision entries for our dark obsidian background, emerald/coral glow ramps, and crisp text
-  function buildPalette() {
+  const TRANS = 255;
+  const MAX_COLORS = 255; // 0..254 usable colors, 255 reserved for inter-frame transparency
+
+  // Exact LighterDeck UI, background, and accent colors pinned into slots 0..15
+  const PINNED = [
+    [8, 11, 16],     // #080b10 top bg
+    [10, 15, 22],    // #0a0f16 mid bg
+    [13, 19, 29],    // #0d131d bottom bg
+    [21, 29, 40],    // subtle grid/border
+    [42, 54, 68],    // pill border
+    [142, 165, 190], // muted slate
+    [197, 208, 220], // #c5d0dc secondary text
+    [230, 237, 243], // #e6edf3 primary text
+    [255, 255, 255], // pure white
+    [43, 217, 164],  // #2bd9a4 emerald
+    [14, 44, 42],    // emerald glow mid
+    [20, 68, 60],    // emerald glow bright
+    [242, 84, 109],  // #f2546d coral
+    [46, 23, 34],    // coral glow mid
+    [232, 177, 74],  // #e8b14a paper amber
+    [88, 166, 255],  // #58a6ff pair blue
+  ];
+
+  // Normalized 4x4 Bayer ordered dithering matrix in [-0.5, +0.5]
+  const BAYER4 = [
+     0,  8,  2, 10,
+    12,  4, 14,  6,
+     3, 11,  1,  9,
+    15,  7, 13,  5,
+  ].map((v) => v / 16 - 0.5);
+
+  // Build a 256-entry RGB palette fitted to the frames using weighted Median Cut
+  function buildAdaptivePalette(framesRgba) {
+    const hist = new Uint32Array(32768);
+    const nFrames = framesRgba.length;
+    const totalPx = framesRgba[0].length >> 2;
+    // Sample ~25,000 pixels across all frames (fast & representative)
+    const step = Math.max(1, Math.floor((totalPx * nFrames) / 25000));
+    let offset = 0;
+    for (let f = 0; f < nFrames; f++) {
+      const rgba = framesRgba[f];
+      for (let i = offset; i < totalPx; i += step) {
+        const p = i << 2;
+        const key = ((rgba[p] >> 3) << 10) | ((rgba[p + 1] >> 3) << 5) | (rgba[p + 2] >> 3);
+        hist[key]++;
+      }
+      offset = (offset + 7) % step;
+    }
+
+    const bins = [];
+    for (let k = 0; k < 32768; k++) {
+      const w = hist[k];
+      if (!w) continue;
+      const r5 = (k >> 10) & 31, g5 = (k >> 5) & 31, b5 = k & 31;
+      bins.push({
+        r: (r5 << 3) | (r5 >> 2),
+        g: (g5 << 3) | (g5 >> 2),
+        b: (b5 << 3) | (b5 >> 2),
+        w,
+      });
+    }
+
+    const makeBox = (arr) => {
+      let r0 = 255, r1 = 0, g0 = 255, g1 = 0, b0 = 255, b1 = 0, tw = 0;
+      for (let i = 0; i < arr.length; i++) {
+        const x = arr[i];
+        if (x.r < r0) r0 = x.r; if (x.r > r1) r1 = x.r;
+        if (x.g < g0) g0 = x.g; if (x.g > g1) g1 = x.g;
+        if (x.b < b0) b0 = x.b; if (x.b > b1) b1 = x.b;
+        tw += x.w;
+      }
+      const dr = (r1 - r0) * 1.15, dg = (g1 - g0) * 1.4, db = (b1 - b0) * 0.9;
+      const axis = dg >= dr && dg >= db ? "g" : dr >= db ? "r" : "b";
+      const span = Math.max(dr, dg, db);
+      return { arr, tw, axis, score: arr.length > 1 ? span * Math.sqrt(tw) : 0 };
+    };
+
+    const target = MAX_COLORS - PINNED.length;
+    const boxes = bins.length ? [makeBox(bins)] : [];
+    while (boxes.length < target) {
+      let bestIdx = -1, bestScore = 0;
+      for (let i = 0; i < boxes.length; i++) {
+        if (boxes[i].score > bestScore) { bestScore = boxes[i].score; bestIdx = i; }
+      }
+      if (bestIdx === -1) break;
+      const box = boxes[bestIdx];
+      const ax = box.axis;
+      box.arr.sort((a, b) => a[ax] - b[ax]);
+      const half = box.tw / 2;
+      let acc = 0, split = 1;
+      for (let i = 0; i < box.arr.length - 1; i++) {
+        acc += box.arr[i].w;
+        split = i + 1;
+        if (acc >= half) break;
+      }
+      boxes.splice(bestIdx, 1, makeBox(box.arr.slice(0, split)), makeBox(box.arr.slice(split)));
+    }
+
     const pal = new Uint8Array(256 * 3);
     let idx = 0;
-    const add = (r, g, b) => { pal[idx * 3] = r; pal[idx * 3 + 1] = g; pal[idx * 3 + 2] = b; idx++; };
-    // 6x6x6 cube (0..215)
-    const steps = [0, 51, 102, 153, 204, 255];
-    for (let r = 0; r < 6; r++)
-      for (let g = 0; g < 6; g++)
-        for (let b = 0; b < 6; b++) add(steps[r], steps[g], steps[b]);
-    // Dark obsidian / slate ramp (12 entries)
-    for (let i = 0; i < 12; i++) {
-      const t = i / 11;
-      add(Math.round(8 + t * 28), Math.round(11 + t * 34), Math.round(16 + t * 44));
+    for (const [r, g, b] of PINNED) {
+      pal[idx * 3] = r; pal[idx * 3 + 1] = g; pal[idx * 3 + 2] = b;
+      idx++;
     }
-    // Emerald glow ramp over #0a0f16 (8 entries)
-    for (let i = 0; i < 8; i++) {
-      const t = (i + 1) / 8;
-      add(Math.round(10 + t * (43 - 10)), Math.round(15 + t * (217 - 15)), Math.round(22 + t * (164 - 22)));
-    }
-    // Coral red glow ramp over #0a0f16 (8 entries)
-    for (let i = 0; i < 8; i++) {
-      const t = (i + 1) / 8;
-      add(Math.round(10 + t * (242 - 10)), Math.round(15 + t * (84 - 15)), Math.round(22 + t * (109 - 22)));
-    }
-    // Cool slate text ramp + exact brand accents (12 entries -> total 256)
-    const extras = [
-      [197, 208, 220], [228, 230, 234], [230, 237, 243], [142, 165, 190],
-      [96, 118, 142], [58, 74, 94], [232, 177, 74], [140, 108, 48],
-      [88, 166, 255], [46, 88, 140], [43, 217, 164], [242, 84, 109],
-    ];
-    for (const [r, g, b] of extras) add(r, g, b);
-    return pal;
-  }
-
-  const PAL = buildPalette();
-  // Fast 15-bit RGB (5-5-5) lookup table -> palette index (32 KB, computed lazily once)
-  let LUT = null;
-  function getLut() {
-    if (LUT) return LUT;
-    LUT = new Uint8Array(32768);
-    for (let r5 = 0; r5 < 32; r5++) {
-      const r = (r5 << 3) | (r5 >> 2);
-      for (let g5 = 0; g5 < 32; g5++) {
-        const g = (g5 << 3) | (g5 >> 2);
-        for (let b5 = 0; b5 < 32; b5++) {
-          const b = (b5 << 3) | (b5 >> 2);
-          let best = 0, bestD = 1e9;
-          for (let i = 0; i < 256; i++) {
-            const dr = r - PAL[i * 3], dg = g - PAL[i * 3 + 1], db = b - PAL[i * 3 + 2];
-            const d = dr * dr * 2 + dg * dg * 4 + db * db;
-            if (d < bestD) { bestD = d; best = i; if (!d) break; }
-          }
-          LUT[(r5 << 10) | (g5 << 5) | b5] = best;
-        }
+    for (let i = 0; i < boxes.length && idx < MAX_COLORS; i++) {
+      const arr = boxes[i].arr;
+      let sr = 0, sg = 0, sb = 0, sw = 0;
+      for (let j = 0; j < arr.length; j++) {
+        const x = arr[j];
+        sr += x.r * x.w; sg += x.g * x.w; sb += x.b * x.w; sw += x.w;
       }
+      pal[idx * 3] = Math.round(sr / sw);
+      pal[idx * 3 + 1] = Math.round(sg / sw);
+      pal[idx * 3 + 2] = Math.round(sb / sw);
+      idx++;
     }
-    return LUT;
+    return { pal, count: idx };
   }
 
-  function quantize(rgba) {
-    const lut = getLut(), n = rgba.length >> 2, out = new Uint8Array(n);
-    for (let i = 0, p = 0; i < n; i++, p += 4) {
-      out[i] = lut[((rgba[p] >> 3) << 10) | ((rgba[p + 1] >> 3) << 5) | (rgba[p + 2] >> 3)];
+  // Quantize RGBA frame with gentle 4x4 Bayer dithering and lazy 18-bit (6-6-6) nearest-color cache
+  function quantizeFrame(rgba, width, height, pal, palCount, lut) {
+    const out = new Uint8Array(width * height);
+    const spread = 12;
+    let p = 0, idx = 0;
+    for (let y = 0; y < height; y++) {
+      const row = (y & 3) << 2;
+      for (let x = 0; x < width; x++, p += 4, idx++) {
+        const d = BAYER4[row | (x & 3)] * spread;
+        let r = rgba[p] + d;
+        let g = rgba[p + 1] + d;
+        let b = rgba[p + 2] + d;
+        r = r < 0 ? 0 : r > 255 ? 255 : r | 0;
+        g = g < 0 ? 0 : g > 255 ? 255 : g | 0;
+        b = b < 0 ? 0 : b > 255 ? 255 : b | 0;
+        const key = ((r >> 2) << 12) | ((g >> 2) << 6) | (b >> 2);
+        let c = lut[key];
+        if (c === -1) {
+          const rq = (r & 0xfc) | (r >> 6);
+          const gq = (g & 0xfc) | (g >> 6);
+          const bq = (b & 0xfc) | (b >> 6);
+          let best = 0, bestD = 1e9;
+          for (let i = 0; i < palCount; i++) {
+            const dr = rq - pal[i * 3], dg = gq - pal[i * 3 + 1], db = bq - pal[i * 3 + 2];
+            const dist = dr * dr * 2 + dg * dg * 4 + db * db;
+            if (dist < bestD) { bestD = dist; best = i; if (!dist) break; }
+          }
+          lut[key] = c = best;
+        }
+        out[idx] = c;
+      }
     }
     return out;
   }
 
   // Standard GIF LZW encoder (minCodeSize = 8)
-  function lzwEncode(indices) {
+  function lzwEncode(indices, dict) {
     const minBits = 8, clearCode = 256, eoiCode = 257;
     const out = [minBits];
-    let sub = new Uint8Array(256), subLen = 0;
-    let bitBuf = 0, bitCnt = 0;
+    const sub = new Uint8Array(256);
+    let subLen = 0, bitBuf = 0, bitCnt = 0;
 
     const flushSub = () => {
       if (!subLen) return;
@@ -97,7 +182,6 @@ const PnlGif = (() => {
       }
     };
 
-    const dict = new Int32Array(4096 * 256);
     const resetDict = () => dict.fill(-1);
     let codeSize = minBits + 1, nextCode = eoiCode + 1;
     resetDict();
@@ -125,13 +209,18 @@ const PnlGif = (() => {
     }
     emit(prefix, codeSize);
     emit(eoiCode, codeSize);
-    if (bitCnt > 0) { sub[subLen++] = bitBuf & 255; }
+    if (bitCnt > 0) sub[subLen++] = bitBuf & 255;
     flushSub();
     out.push(0); // block terminator
     return out;
   }
 
   function encode(width, height, framesRgba, delayCs = 8) {
+    const { pal, count: palCount } = buildAdaptivePalette(framesRgba);
+    const lut = new Int16Array(262144);
+    lut.fill(-1);
+    const dict = new Int32Array(4096 * 256);
+
     const bytes = [];
     const pushStr = (s) => { for (let i = 0; i < s.length; i++) bytes.push(s.charCodeAt(i)); };
     const push16 = (v) => { bytes.push(v & 255, (v >> 8) & 255); };
@@ -141,23 +230,61 @@ const PnlGif = (() => {
     push16(width);
     push16(height);
     bytes.push(0xf7, 0, 0);
-    for (let i = 0; i < PAL.length; i++) bytes.push(PAL[i]);
+    for (let i = 0; i < pal.length; i++) bytes.push(pal[i]);
 
     // NETSCAPE2.0 Application Extension (infinite loop)
     bytes.push(0x21, 0xff, 11);
     pushStr("NETSCAPE2.0");
     bytes.push(3, 1, 0, 0, 0);
 
-    for (const rgba of framesRgba) {
-      // Graphic Control Extension
-      bytes.push(0x21, 0xf9, 4, 0);
+    let prev = null;
+    for (let f = 0; f < framesRgba.length; f++) {
+      const cur = quantizeFrame(framesRgba[f], width, height, pal, palCount, lut);
+      let x0 = 0, y0 = 0, bw = width, bh = height, payload = cur, useTrans = false;
+
+      if (prev) {
+        let minX = width, minY = height, maxX = -1, maxY = -1;
+        for (let y = 0; y < height; y++) {
+          const row = y * width;
+          for (let x = 0; x < width; x++) {
+            if (cur[row + x] !== prev[row + x]) {
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+        if (maxX < minX) {
+          // Identical frame: emit a 1x1 transparent patch
+          x0 = 0; y0 = 0; bw = 1; bh = 1;
+          payload = new Uint8Array([TRANS]);
+          useTrans = true;
+        } else {
+          x0 = minX; y0 = minY; bw = maxX - minX + 1; bh = maxY - minY + 1;
+          payload = new Uint8Array(bw * bh);
+          for (let y = 0; y < bh; y++) {
+            const srcRow = (y0 + y) * width + x0;
+            const dstRow = y * bw;
+            for (let x = 0; x < bw; x++) {
+              const v = cur[srcRow + x];
+              payload[dstRow + x] = v === prev[srcRow + x] ? TRANS : v;
+            }
+          }
+          useTrans = true;
+        }
+      }
+      prev = cur;
+
+      // Graphic Control Extension: disposal = 1 (do not dispose) -> 0x04; + 0x01 if transparent
+      bytes.push(0x21, 0xf9, 4, useTrans ? 0x05 : 0x04);
       push16(delayCs);
-      bytes.push(0, 0);
+      bytes.push(useTrans ? TRANS : 0, 0);
       // Image Descriptor
       bytes.push(0x2c);
-      push16(0); push16(0); push16(width); push16(height);
+      push16(x0); push16(y0); push16(bw); push16(bh);
       bytes.push(0);
-      const lzw = lzwEncode(quantize(rgba));
+      const lzw = lzwEncode(payload, dict);
       for (let i = 0; i < lzw.length; i++) bytes.push(lzw[i]);
     }
     bytes.push(0x3b); // Trailer
