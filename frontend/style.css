@@ -2378,7 +2378,7 @@ button.b-busy::after { content: ""; flex: none; width: 10px; height: 10px; margi
 #pnlModal { width: min(580px, calc(100vw - 24px)); }
 .pnl-preview { position: relative; margin: 4px 0 12px; border: 1px solid var(--line-2); border-radius: 8px; overflow: hidden; background: #080b10; }
 .pnl-preview canvas { display: block; width: 100%; height: auto; }
-.pnl-gif-live { position: absolute; left: 55.67%; top: 19.85%; width: 39%; height: 63.7%; border-radius: 7px; object-fit: cover; pointer-events: none; border: 1px solid rgba(255,255,255,.14); }
+.pnl-gif-live { position: absolute; left: 55%; top: 15.41%; width: 41.67%; height: 71.7%; border-radius: 7px; object-fit: cover; pointer-events: none; border: 1px solid rgba(255,255,255,.14); }
 .pnl-gif-live.hidden { display: none; }
 .pnl-opts { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0 0 10px; font-size: 12px; color: var(--text); }
 .pnl-opts label { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }

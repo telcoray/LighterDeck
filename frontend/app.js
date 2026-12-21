@@ -9945,7 +9945,7 @@ function drawPnlCard(targetCv = $("#pnlCanvas"), phase = null, media = null) {
   for (let y = 75; y < H; y += 75) { c.beginPath(); c.moveTo(0, y + 0.5); c.lineTo(W, y + 0.5); c.stroke(); }
 
   // 3. Soft radial glow behind hero PnL
-  const rad = c.createRadialGradient(340, 340, 20, 340, 340, 420);
+  const rad = c.createRadialGradient(320, 305, 20, 320, 305, 430);
   rad.addColorStop(0, accentGlow);
   rad.addColorStop(1, "rgba(0,0,0,0)");
   c.fillStyle = rad;
@@ -9953,14 +9953,14 @@ function drawPnlCard(targetCv = $("#pnlCanvas"), phase = null, media = null) {
 
   // 4. Right visual: custom GIF/media box (when selected) or decorative trend curve
   if (media) {
-    drawCoverMedia(c, media, 668, 134, 468, 430, 16);
+    drawCoverMedia(c, media, 660, 104, 500, 484, 16);
   } else if (!pnlGifSel) {
     c.save();
     const pts = pos
-      ? [[740, 460], [810, 430], [860, 445], [930, 360], [995, 380], [1070, 250], [1145, 205]]
-      : [[740, 220], [810, 260], [865, 240], [930, 330], [995, 315], [1070, 425], [1145, 470]];
+      ? [[705, 495], [785, 460], [845, 478], [925, 375], [995, 398], [1075, 240], [1155, 185]]
+      : [[705, 195], [785, 240], [850, 218], [925, 325], [995, 305], [1075, 445], [1155, 505]];
     c.strokeStyle = pos ? "rgba(43,217,164,0.22)" : "rgba(242,84,109,0.22)";
-    c.lineWidth = 3;
+    c.lineWidth = 3.5;
     c.beginPath();
     pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
     c.stroke();
@@ -9970,22 +9970,22 @@ function drawPnlCard(targetCv = $("#pnlCanvas"), phase = null, media = null) {
       const tx = pts[idx][0] + (pts[idx + 1][0] - pts[idx][0]) * frac;
       const ty = pts[idx][1] + (pts[idx + 1][1] - pts[idx][1]) * frac;
       c.strokeStyle = accent;
-      c.lineWidth = 3.5;
+      c.lineWidth = 4;
       c.beginPath();
       c.moveTo(pts[0][0], pts[0][1]);
       for (let i = 1; i <= idx; i++) c.lineTo(pts[i][0], pts[i][1]);
       c.lineTo(tx, ty);
       c.stroke();
       c.fillStyle = pos ? "rgba(43,217,164,0.35)" : "rgba(242,84,109,0.35)";
-      c.beginPath(); c.arc(tx, ty, 12, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.arc(tx, ty, 13, 0, Math.PI * 2); c.fill();
       c.fillStyle = accent;
-      c.beginPath(); c.arc(tx, ty, 5.5, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.arc(tx, ty, 6, 0, Math.PI * 2); c.fill();
     }
     c.restore();
   }
 
   // 5. Official LighterDeck square-L logo (top-left)
-  const ox = 64, oy = 52, k = 48 / 64;
+  const ox = 40, oy = 26, k = 52 / 64;
   const sw = 7.5 * k, half = sw / 2;
   c.fillStyle = "#e4e6ea";
   c.fillRect(ox + 17 * k - half, oy + 13 * k - half, sw, (49 - 13) * k + sw);
@@ -10000,58 +10000,58 @@ function drawPnlCard(targetCv = $("#pnlCanvas"), phase = null, media = null) {
   c.fill();
 
   c.fillStyle = "#e6edf3";
-  c.font = "600 30px Inter, system-ui, sans-serif";
+  c.font = "600 34px Inter, system-ui, sans-serif";
   c.textBaseline = "middle";
-  c.fillText("LighterDeck", ox + 64, oy + 26);
+  c.fillText("LighterDeck", ox + 66, oy + 28);
 
   // Top-right: timestamp + optional PAPER pill
   const dt = new Date(d.ts).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
-  c.font = "500 19px JetBrains Mono, monospace";
+  c.font = "500 22px JetBrains Mono, monospace";
   c.textAlign = "right";
   c.fillStyle = "#c5d0dc";
-  let rx = W - 64;
-  c.fillText(dt, rx, oy + 26);
+  let rx = W - 40;
+  c.fillText(dt, rx, oy + 28);
   if (d.paper) {
     rx -= c.measureText(dt).width + 18;
-    const pw = 88, ph = 30;
+    const pw = 98, ph = 34;
     c.fillStyle = "rgba(232,177,74,0.16)";
     c.strokeStyle = "rgba(232,177,74,0.6)";
     c.lineWidth = 1.5;
-    c.beginPath(); c.roundRect(rx - pw, oy + 11, pw, ph, 6); c.fill(); c.stroke();
+    c.beginPath(); c.roundRect(rx - pw, oy + 11, pw, ph, 7); c.fill(); c.stroke();
     c.fillStyle = "#e8b14a";
-    c.font = "600 15px JetBrains Mono, monospace";
+    c.font = "600 17px JetBrains Mono, monospace";
     c.textAlign = "center";
-    c.fillText("PAPER", rx - pw / 2, oy + 26.5);
+    c.fillText("PAPER", rx - pw / 2, oy + 28.5);
   }
   c.textAlign = "left";
 
   // 6. Symbol + Side + Leverage + Status pills
-  const symY = 186;
+  const symY = 156;
   c.fillStyle = "#e6edf3";
-  c.font = "600 54px Inter, system-ui, sans-serif";
-  c.fillText(d.symbol, 64, symY);
-  let px = 64 + c.measureText(d.symbol).width + 20;
+  c.font = "600 62px Inter, system-ui, sans-serif";
+  c.fillText(d.symbol, 40, symY);
+  let px = 40 + c.measureText(d.symbol).width + 20;
 
   const sideTxt = d.leverage ? `${d.side} · ${d.leverage}x` : d.side;
   const sideCol = d.side === "SHORT" ? "#f2546d" : d.side === "PAIR" ? "#58a6ff" : "#2bd9a4";
   const sideBg = d.side === "SHORT" ? "rgba(242,84,109,0.14)" : d.side === "PAIR" ? "rgba(88,166,255,0.14)" : "rgba(43,217,164,0.14)";
-  c.font = "600 20px JetBrains Mono, monospace";
-  const sw1 = c.measureText(sideTxt).width + 26;
+  c.font = "600 23px JetBrains Mono, monospace";
+  const sw1 = c.measureText(sideTxt).width + 28;
   c.fillStyle = sideBg;
   c.strokeStyle = sideCol;
   c.lineWidth = 1.5;
-  c.beginPath(); c.roundRect(px, symY - 19, sw1, 38, 8); c.fill(); c.stroke();
+  c.beginPath(); c.roundRect(px, symY - 22, sw1, 44, 9); c.fill(); c.stroke();
   c.fillStyle = sideCol;
-  c.fillText(sideTxt, px + 13, symY + 1);
+  c.fillText(sideTxt, px + 14, symY + 1);
   px += sw1 + 12;
 
   const stTxt = d.status;
-  const sw2 = c.measureText(stTxt).width + 24;
+  const sw2 = c.measureText(stTxt).width + 26;
   c.fillStyle = "rgba(197,208,220,0.08)";
   c.strokeStyle = "rgba(197,208,220,0.28)";
-  c.beginPath(); c.roundRect(px, symY - 19, sw2, 38, 8); c.fill(); c.stroke();
+  c.beginPath(); c.roundRect(px, symY - 22, sw2, 44, 9); c.fill(); c.stroke();
   c.fillStyle = "#c5d0dc";
-  c.fillText(stTxt, px + 12, symY + 1);
+  c.fillText(stTxt, px + 13, symY + 1);
 
   // 7. Hero PnL
   const fmtSignedUsd = (v) => `${v >= 0 ? "+" : "−"}$${Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -10060,61 +10060,62 @@ function drawPnlCard(targetCv = $("#pnlCanvas"), phase = null, media = null) {
 
   c.fillStyle = accent;
   if (pctStr) {
-    c.font = "700 106px JetBrains Mono, monospace";
-    c.fillText(pctStr, 64, 326);
+    const heroPx = pctStr.length >= 9 ? 94 : pctStr.length >= 8 ? 106 : 118;
+    c.font = `700 ${heroPx}px JetBrains Mono, monospace`;
+    c.fillText(pctStr, 40, 296);
     if (showUsd) {
       c.fillStyle = "#e6edf3";
-      c.font = "600 38px JetBrains Mono, monospace";
-      c.fillText(usdStr, 68, 412);
+      c.font = "600 46px JetBrains Mono, monospace";
+      c.fillText(usdStr, 44, 392);
     } else if (incFund) {
       c.fillStyle = "#c5d0dc";
-      c.font = "500 20px Inter, system-ui, sans-serif";
-      c.fillText("incl. funding", 68, 404);
+      c.font = "500 23px Inter, system-ui, sans-serif";
+      c.fillText("incl. funding", 44, 384);
     }
   } else {
-    c.font = "700 96px JetBrains Mono, monospace";
-    c.fillText(showUsd ? usdStr : (pos ? "+%" : "−%"), 64, 336);
+    c.font = "700 104px JetBrains Mono, monospace";
+    c.fillText(showUsd ? usdStr : (pos ? "+%" : "−%"), 40, 310);
   }
 
   // 8. Entry / Mark (or Exit) prices + optional Funding column (kept cleanly in left half x < 640)
   if (showPrices || (incFund && showUsd)) {
     const py = 502;
     const three = showPrices && incFund && showUsd;
-    const step = three ? 196 : 260;
-    const valFont = three ? "600 25px JetBrains Mono, monospace" : "600 30px JetBrains Mono, monospace";
-    let cx = 64;
+    const step = three ? 202 : 295;
+    const valFont = three ? "600 29px JetBrains Mono, monospace" : "600 36px JetBrains Mono, monospace";
+    let cx = 40;
     if (showPrices) {
-      c.font = "600 15px Inter, system-ui, sans-serif";
+      c.font = "600 19px Inter, system-ui, sans-serif";
       c.fillStyle = "#c5d0dc";
       c.fillText(d.entryLabel, cx, py);
       c.fillText(d.exitLabel, cx + step, py);
       c.font = valFont;
       c.fillStyle = "#e6edf3";
-      c.fillText(d.entryVal || "—", cx, py + 38);
-      c.fillText(d.exitVal || "—", cx + step, py + 38);
+      c.fillText(d.entryVal || "—", cx, py + 44);
+      c.fillText(d.exitVal || "—", cx + step, py + 44);
       cx += step * 2;
     }
     if (incFund && showUsd) {
-      c.font = "600 15px Inter, system-ui, sans-serif";
+      c.font = "600 19px Inter, system-ui, sans-serif";
       c.fillStyle = "#c5d0dc";
       c.fillText("FUNDING", cx, py);
       c.font = valFont;
       c.fillStyle = d.funding >= 0 ? "#2bd9a4" : "#f2546d";
-      c.fillText(fmtSignedUsd(d.funding), cx, py + 38);
+      c.fillText(fmtSignedUsd(d.funding), cx, py + 44);
     }
   }
 
   // 9. Footer
   c.strokeStyle = "rgba(255,255,255,0.09)";
   c.lineWidth = 1;
-  c.beginPath(); c.moveTo(64, H - 72); c.lineTo(W - 64, H - 72); c.stroke();
-  c.font = "500 21px JetBrains Mono, monospace";
+  c.beginPath(); c.moveTo(40, H - 62); c.lineTo(W - 40, H - 62); c.stroke();
+  c.font = "500 24px JetBrains Mono, monospace";
   c.fillStyle = "#2bd9a4";
-  c.fillText("lighterdeck.xyz", 64, H - 36);
-  c.font = "400 19px Inter, system-ui, sans-serif";
+  c.fillText("lighterdeck.xyz", 40, H - 30);
+  c.font = "400 22px Inter, system-ui, sans-serif";
   c.fillStyle = "#c5d0dc";
   c.textAlign = "right";
-  c.fillText("Trading terminal for Lighter perpetuals", W - 64, H - 36);
+  c.fillText("Trading terminal for Lighter perpetuals", W - 40, H - 30);
   c.textAlign = "left";
   c.restore();
 }
