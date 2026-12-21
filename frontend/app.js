@@ -9765,7 +9765,7 @@ async function init() {
 }
 
 // ================= PnL share card (100% client-side canvas) =================
-const SHARE_ICO = `<svg viewBox="0 0 14 14" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 2.5H3a1 1 0 0 0-1 1v7.5a1 1 0 0 0 1 1h7.5a1 1 0 0 0 1-1V8.5M8.5 2h3.5v3.5M6 8l6-6"/></svg>`;
+const SHARE_ICO = `<svg viewBox="0 0 14 14" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 2.5H3a1 1 0 0 0-1 1v7.5a1 1 0 0 0 1 1h7.5a1 1 0 0 0 1-1V8.5M8.5 2h3.5v3.5M6 8l6-6"/></svg>`;
 const PNL_GIF_MAX = 10;
 let pnlCardData = null;
 let pnlItems = [];
