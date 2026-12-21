@@ -10123,6 +10123,7 @@ function drawPnlCard(targetCv = $("#pnlCanvas"), phase = null) {
   c.imageSmoothingEnabled = true;
   c.imageSmoothingQuality = "high";
   const showUsd = $("#pnlOptUsd").checked, showPrices = $("#pnlOptPrices").checked;
+  const showChart = !$("#pnlOptChart") || $("#pnlOptChart").checked;
   const incFund = d.funding != null && $("#pnlOptFund").checked;
   const effPnl = (d.pnl || 0) + (incFund ? d.funding : 0);
   const effPct = incFund && d.margin ? (effPnl / d.margin) * 100 : d.pct;
@@ -10151,8 +10152,8 @@ function drawPnlCard(targetCv = $("#pnlCanvas"), phase = null) {
   c.fillStyle = rad;
   c.fillRect(0, 0, W, H);
 
-  // 4. Right visual: stylized candlestick + glowing trajectory chart panel
-  drawPnlDefaultChart(c, d, pos, accent, phase);
+  // 4. Right visual: stylized candlestick chart panel (optional)
+  if (showChart) drawPnlDefaultChart(c, d, pos, accent, phase);
 
   // 5. Official LighterDeck square-L logo (top-left)
   const ox = 40, oy = 26, k = 52 / 64;
@@ -10299,6 +10300,7 @@ function wirePnlModal() {
   $("#pnlShade").onclick = closePnlCard;
   $("#pnlOptUsd").onchange = () => drawPnlCard();
   $("#pnlOptPrices").onchange = () => drawPnlCard();
+  $("#pnlOptChart").onchange = () => drawPnlCard();
   $("#pnlOptFund").onchange = () => drawPnlCard();
   const renderStaticExport = () => {
     const off = document.createElement("canvas");
