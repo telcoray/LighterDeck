@@ -466,7 +466,7 @@ class LighterAPI:
                 "price": m.disp_price(t["price"]) if m else float(t["price"]),
                 "usd": float(t["usd_amount"]), "role": role,
                 # the fee this fill paid: Lighter gives each side's rate in millionths, as the account's fee ticks
-                "fee": float(t["usd_amount"]) * _fee_rate(t.get(f"{role}_fee")),
+                "fee": float(t["usd_amount"]) * (_fee_rate(t.get(f"{role}_fee")) + _fee_rate(t.get(f"integrator_{role}_fee"))),
             })
             fills.append({
                 "market_id": t["market_id"], "side": 1 if is_buyer else -1, "size": float(t["size"]),

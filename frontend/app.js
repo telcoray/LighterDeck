@@ -4563,10 +4563,13 @@ function renderTicketEstimates(m, p, qty, entry) {
   $("#tkMargin").textContent = qty && !reduce ? `${fusd(Formulas.orderMargin(notional, leverage))} · ${leverage}x` : "—";
   const feePct = (r) => +((r || 0) * 100).toFixed(3);
   $("#tkFee").textContent = `${qty ? fusd(feeUsd) + " · " : ""}T ${feePct(rates.taker)}% · M ${feePct(rates.maker)}%`;
+  const deckFee = rates.deck ? (isMaker ? rates.deck.maker : rates.deck.taker) : 0; // LighterDeck's own part, on paid plans
+  const deckNote = deckFee ? " · " + t("di cui LighterDeck {p}%", { p: feePct(deckFee) }) : "";
+  $("#tkFee").textContent += deckNote;
   $("#tkFee").classList.toggle("hidden", !rates.taker && !rates.maker); // no fees, no row
   if (ticket.kind === "twap" && !twapStyled()) { // Lighter's TWAP has its own fee, shown even on a plan with no others
-    const rate = twapRate();
-    $("#tkFee").textContent = `${qty ? fusd(notional * rate) + " · " : ""}TWAP ${feePct(rate)}%`;
+    const rate = twapRate() + deckFee;
+    $("#tkFee").textContent = `${qty ? fusd(notional * rate) + " · " : ""}TWAP ${feePct(rate)}%${deckNote}`;
     $("#tkFee").classList.toggle("hidden", !rate);
   }
   renderAdvHints(m, p, qty);
@@ -9554,7 +9557,7 @@ function wireKeyDialog() {
     if (cfg.taker_bps > 0) feeParts.push(`${cfg.taker_bps} bp taker`);
     if (cfg.maker_bps > 0) feeParts.push(`${cfg.maker_bps} bp maker`);
     $("#intDesc").textContent = t(
-      "Per inviare ordini su un account Plus/Advanced tramite LighterDeck, Lighter richiede una firma wallet una tantum (senza gas) per autorizzare la fee integratore ({fees}). Puoi revocarla in qualsiasi momento su Lighter.",
+      "Sugli account Plus e Advanced LighterDeck applica una sua fee ({fees}), in aggiunta alle commissioni di Lighter. Per autorizzarla, Lighter chiede una firma del wallet, senza gas. Vale un anno e si può revocare. Gli account Standard non la pagano. Senza approvazione puoi comunque chiudere le posizioni.",
       { fees: feeParts.join(" · ") }
     );
     errBox.classList.add("hidden");

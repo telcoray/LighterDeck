@@ -337,6 +337,13 @@ const Live = (() => {
     if (approvedInt.expiry > 0 && approvedInt.expiry <= Date.now()) return false;
     return approvedInt.maxTaker >= reqTaker && approvedInt.maxMaker >= reqMaker;
   };
+  // what an order costs here: the plan's rates plus, on paid plans, LighterDeck's own fee (deck: that part alone)
+  function shownFees() {
+    const cfg = integratorCfg();
+    if (!fees || !cfg || !isPaidTier()) return fees;
+    const taker = (cfg.taker_fee || 0) / 1e6, maker = (cfg.maker_fee || 0) / 1e6;
+    return { ...fees, taker: fees.taker + taker, maker: fees.maker + maker, deck: { taker, maker } };
+  }
   function integratorArgs() {
     const cfg = integratorCfg();
     if (!cfg || !intApprovedFor(0, 0)) return [0, 0, 0];
@@ -504,7 +511,7 @@ const Live = (() => {
       });
     }
     const next = { index: cred.account_index, collateral: +(a.collateral || 0), available: +(a.available_balance || 0),
-      total_value: +(a.total_asset_value || 0), positions, settings, fees,
+      total_value: +(a.total_asset_value || 0), positions, settings, fees: shownFees(),
       cross_value: a.cross_asset_value != null ? +a.cross_asset_value : null,
       initial: a.cross_initial_margin_requirement != null ? +a.cross_initial_margin_requirement : null,
       maintenance: a.cross_maintenance_margin_requirement != null ? +a.cross_maintenance_margin_requirement : null };
@@ -531,7 +538,7 @@ const Live = (() => {
     try {
       const d = await get("accountLimits", { account_index: cred.account_index }, true);
       fees = { taker: d.current_taker_fee_tick / 1e6, maker: d.current_maker_fee_tick / 1e6, tier: d.user_tier_name || d.user_tier };
-      if (acc) acc = { ...acc, fees };
+      if (acc) acc = { ...acc, fees: shownFees() };
       changed = true;
     } catch {} // the ticket falls back on the market's listed fees
   }
@@ -588,7 +595,7 @@ const Live = (() => {
         entry_quote: +(x[`${role}_entry_quote_before`] || 0), self_trade: x.bid_account_id === x.ask_account_id });
       return { ts: x.timestamp, market_id: x.market_id, symbol: m ? m.symbol : String(x.market_id), order_id: buyer ? x.bid_id : x.ask_id,
         side: buyer ? "buy" : "sell", size: dispSize(m, x.size), price: dispPrice(m, x.price), usd: +x.usd_amount, role,
-        fee: +x.usd_amount * feeRateOf(x[`${role}_fee`]) };
+        fee: +x.usd_amount * (feeRateOf(x[`${role}_fee`]) + feeRateOf(x[`integrator_${role}_fee`])) };
     });
     const real = {};
     for (const p of (acc || {}).positions || []) if (marketId === null || p.market_id === marketId) real[p.market_id] = p.size / (byId[p.market_id] || { multiplier: 1 }).multiplier;
@@ -655,6 +662,7 @@ const Live = (() => {
     if (styledTwap && !(auto.on && auto.armed)) err(t("Il TWAP con stile lavora con Auto: attivalo prima di inviarlo"));
     if (worked && !(auto.on && auto.armed)) err(t("Chase e Iceberg lavorano con Auto: attivalo prima di inviarli"));
     const pl = plan(o, true), m = mkt(o.market_id), signed = pl.size * pl.side;
+    if (!o.reduce_only) await ensureIntegratorApproved(); // every kind of opening order; closing never waits for it
     if (worked) { // it needs someone watching the book: the engine, with the dedicated key, also with this page closed
       await server("/working", { method: "POST", body: JSON.stringify({ kind: o.kind, market_id: m.id, side: pl.side, qty: pl.size, reduce_only: !!o.reduce_only,
         cap: (styledTwap ? o.price : o.chase_cap) || null, minutes: (styledTwap ? o.twap_minutes : o.chase_minutes) || null, then_market: !!o.chase_market,
@@ -679,7 +687,6 @@ const Live = (() => {
       return { ok: true, size: pl.size, armed: auto.armed };
     }
     if (o.kind === "scale") { // several limits in one batch
-      if (!o.reduce_only) await ensureIntegratorApproved();
       const base = coi(), tif = o.post_only ? POST_ONLY : GTT, isAsk = pl.side < 0 ? 1 : 0, reduce = o.reduce_only ? 1 : 0, ia = integratorArgs();
       await sendBatch(pl.scale_levels.map((x, i) => (n) => sign("SignCreateOrder", m.id, base + i,
         sizeInt(m, x.qty), priceInt(m, roundPrice(m, x.price)), isAsk, LIMIT, tif, reduce, 0, -1, ...ia, 0, 0, 0, n)));
@@ -690,7 +697,6 @@ const Live = (() => {
       if (o.kind === "limit") await limitOrder(m, signed, o.price, true, o.post_only);
       else await marketOrder(m, signed, pl.ref, true, pl.slippage_bps / 10000);
     } else {
-      await ensureIntegratorApproved();
       await entry(m, signed, o.kind, pl.worst, o.sl_price, o.tp_price, pl.slippage_bps / 10000, o.post_only, o.sl_limit_price, o.tp_limit_price);
     }
     note(`${o.kind} ${o.side} ${pl.size} ${m.symbol} @ ~${pl.ref}` + (o.sl_price ? ` SL ${o.sl_price}` : "") + (o.tp_price ? ` TP ${o.tp_price}` : ""), "warning");
