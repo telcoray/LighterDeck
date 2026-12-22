@@ -158,6 +158,7 @@ che devono funzionare a pagina chiusa.
 Gli account Standard sono attribuiti a fee zero. Gli account Plus e Advanced pagano una fee integratore
 (`INTEGRATOR_TAKER_FEE_BPS` e `INTEGRATOR_MAKER_FEE_BPS`, 1 bp ciascuna di default, al massimo 10) solo dopo averla
 approvata una volta con una firma del wallet, che possono revocare su Lighter in qualsiasi momento.
+Con entrambe a 0 si conta solo il volume: nessun account paga e non serve la firma del wallet.
 
 Le automazioni girano nel motore degli ordini di LighterDeck, scritto in Go (`engine/`). Reagisce al book dei mercati
 con una regola attiva (il canale `order_book` di Lighter, un aggiornamento ogni pochi millisecondi), sposta uno stop al

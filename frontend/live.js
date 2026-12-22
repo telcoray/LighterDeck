@@ -349,9 +349,11 @@ const Live = (() => {
     if (!(cfg.taker_fee > 0 || cfg.maker_fee > 0)) return false;
     return !intApprovedFor(cfg.taker_fee, cfg.maker_fee);
   }
+  // zero-fee approval, signed with the API key: Standard accounts always, paid ones when the deck asks no fee
   async function ensureZeroFeeAttribution() {
     const cfg = integratorCfg();
-    if (!cfg || !cred || zeroIntTried || intApprovedFor(0, 0) || isPaidTier()) return;
+    if (!cfg || !cred || zeroIntTried || intApprovedFor(0, 0)) return;
+    if (isPaidTier() && (cfg.taker_fee > 0 || cfg.maker_fee > 0)) return;
     zeroIntTried = true;
     try {
       const expiry = Date.now() + 365 * 24 * 3600 * 1000;
