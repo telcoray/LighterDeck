@@ -25,7 +25,7 @@ const Live = (() => {
   let nonce = null, queue = Promise.resolve();
   let auth = { token: null, until: 0 };
   let fees = null, feesAt = 0; // this account's own rates (its plan, not the market's listing)
-  let approvedInt = null, zeroIntTried = false, approvalPrompt = null;
+  let approvedInt = null, approvedIntAt = 0, zeroInt = { run: null, at: 0, tries: 0 }, approvalPrompt = null;
   const orders = {};        // market -> { at, list }
   const logs = [];
   let seq = 0, changed = false;
@@ -359,14 +359,23 @@ const Live = (() => {
   // zero-fee approval, signed with the API key: Standard accounts always, paid ones when the deck asks no fee
   async function ensureZeroFeeAttribution() {
     const cfg = integratorCfg();
-    if (!cfg || !cred || zeroIntTried || intApprovedFor(0, 0)) return;
+    if (!cfg || !cred || !fees || intApprovedFor(0, 0)) return;
     if (isPaidTier() && (cfg.taker_fee > 0 || cfg.maker_fee > 0)) return;
-    zeroIntTried = true;
-    try {
-      const expiry = Date.now() + 365 * 24 * 3600 * 1000;
-      await send((n) => sign("SignApproveIntegrator", cfg.account_index, 0, 0, 0, 0, expiry, 0, n));
-      approvedInt = { maxTaker: 0, maxMaker: 0, expiry };
-    } catch {}
+    if (zeroInt.run) return zeroInt.run;
+    if (zeroInt.tries >= 5 || Date.now() - zeroInt.at < 30000) return; // a failed one is tried again, a few times
+    const mine = zeroInt, who = cred;
+    mine.at = Date.now();
+    mine.tries++;
+    mine.run = (async () => {
+      try {
+        const expiry = Date.now() + 365 * 24 * 3600 * 1000;
+        await send((n) => sign("SignApproveIntegrator", cfg.account_index, 0, 0, 0, 0, expiry, 0, n));
+        if (cred === who) { approvedInt = { maxTaker: 0, maxMaker: 0, expiry }; approvedIntAt = Date.now(); }
+      } catch (e) {
+        note(`order attribution not registered: ${(e && e.message) || e}`, "warning");
+      } finally { mine.run = null; }
+    })();
+    return mine.run;
   }
   async function approveIntegrator({ provider, step = () => {} }) {
     const cfg = integratorCfg();
@@ -377,6 +386,7 @@ const Live = (() => {
     if ((taker === 0 && maker === 0) || cred.account_index === cfg.account_index) {
       await send((n) => sign("SignApproveIntegrator", cfg.account_index, taker, maker, 0, 0, expiry, 0, n));
       approvedInt = { maxTaker: taker, maxMaker: maker, expiry };
+      approvedIntAt = Date.now();
       return true;
     }
     if (!provider) err(t("Collega il wallet del browser per approvare la fee"));
@@ -404,10 +414,13 @@ const Live = (() => {
     if (!r.ok || body.code !== 200) err(body.message || `sendTx: ${r.status}`);
     nonce = n + 1;
     approvedInt = { maxTaker: taker, maxMaker: maker, expiry };
+    approvedIntAt = Date.now();
     note(`LighterDeck integrator approved (${cfg.taker_bps} / ${cfg.maker_bps} bps)`, "info");
     return true;
   }
   async function ensureIntegratorApproved() {
+    // the first order waits for the zero-fee approval, 3 s at most: an order sent before it isn't attributed
+    await Promise.race([ensureZeroFeeAttribution(), new Promise((r) => setTimeout(r, 3000))]);
     if (!needsIntegratorApproval()) return;
     if (!approvalPrompt) return;
     const ok = await approvalPrompt(integratorCfg());
@@ -519,7 +532,8 @@ const Live = (() => {
     const cfg = integratorCfg();
     if (cfg) {
       const hit = (a.approved_integrators || []).find((x) => x.account_index === cfg.account_index && (!x.approval_expiry || x.approval_expiry > Date.now()));
-      approvedInt = hit ? { maxTaker: +(hit.max_perps_taker_fee || 0), maxMaker: +(hit.max_perps_maker_fee || 0), expiry: +(hit.approval_expiry || 0) } : null;
+      // Lighter's account answer can be a few seconds behind an approval just sent
+      if (hit || Date.now() - approvedIntAt > 30000) approvedInt = hit ? { maxTaker: +(hit.max_perps_taker_fee || 0), maxMaker: +(hit.max_perps_maker_fee || 0), expiry: +(hit.approval_expiry || 0) } : null;
       if (!approvedInt && fees) ensureZeroFeeAttribution();
     }
     // a change is a position opened, closed or resized (not its PnL or value, which move on every read):
@@ -540,7 +554,7 @@ const Live = (() => {
       fees = { taker: d.current_taker_fee_tick / 1e6, maker: d.current_maker_fee_tick / 1e6, tier: d.user_tier_name || d.user_tier };
       if (acc) acc = { ...acc, fees: shownFees() };
       changed = true;
-    } catch {} // the ticket falls back on the market's listed fees
+    } catch { feesAt = Date.now() - 570000; } // asked again in 30 s; until then the ticket uses the market's listed fees
   }
 
   const ordersInFlight = {};
@@ -1204,7 +1218,8 @@ const Live = (() => {
     fees = null;
     feesAt = 0;
     approvedInt = null;
-    zeroIntTried = false;
+    approvedIntAt = 0;
+    zeroInt = { run: null, at: 0, tries: 0 };
     keyConflict = null;
     nonce = null;
     auth = { token: null, until: 0 };
