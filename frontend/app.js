@@ -2852,7 +2852,7 @@ async function loadFundingHistory() {
     fundView.rate = fundView.chart.addSeries(LightweightCharts.BaselineSeries, { baseValue: { type: "price", price: 0 }, lineWidth: 1.5, priceFormat: pct, priceLineVisible: false });
     const bnLine = { color: "#f0b90b", priceFormat: pct, lastValueVisible: false, priceLineVisible: false };
     fundView.bnCum = fundView.chart.addSeries(LightweightCharts.LineSeries, { ...bnLine, priceScaleId: "left", lineWidth: 1, lineStyle: 2 });
-    fundView.bnRate = fundView.chart.addSeries(LightweightCharts.LineSeries, { ...bnLine, lineWidth: 1.5 });
+    fundView.bnRate = fundView.chart.addSeries(LightweightCharts.LineSeries, { ...bnLine, lineWidth: 1.5, lastValueVisible: true });
     fundView.chart.subscribeCrosshairMove(fundTip);
   }
   fundView.chart.applyOptions({ ...chartTheme(), leftPriceScale: { visible: innerWidth > 640 } }); // phones: room for the chart, cumulative still drawn
