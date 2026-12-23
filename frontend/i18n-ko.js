@@ -905,3 +905,4 @@ Object.assign(DICTS.ko, {
   "Clipboard copy not supported: use Download PNG": "복사가 지원되지 않습니다: PNG 다운로드를 사용하세요",
 });
 Object.assign(DICTS.ko, {"Next Binance · every {h}h": "다음 Binance · {h}시간마다", "Binance cumulative": "Binance 누적", "{r} every {h}h": "{h}시간마다 {r}", "Binance doesn't list this market": "Binance에 없는 마켓입니다", "Binance isn't answering: try again shortly": "Binance가 응답하지 않습니다: 잠시 후 다시 시도하세요", "Compare with Binance": "Binance와 비교"});
+Object.assign(DICTS.ko, {"Dividends": "배당", "{a} per share": "주당 {a}", "payment {d}": "{d} 지급", "much larger than usual": "평소보다 훨씬 큼"});

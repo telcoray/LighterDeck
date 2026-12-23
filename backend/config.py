@@ -71,6 +71,10 @@ SITE_URL = _env("SITE_URL", "https://lighterdeck.xyz").rstrip("/")
 # them): "mainnet=https://lighterdeck.xyz,testnet=https://testnet.lighterdeck.xyz". Empty: no switch.
 NETWORK_SITES = {k.strip(): v.strip().rstrip("/") for k, v in
                  (x.split("=", 1) for x in _env("NETWORK_SITES", "").split(",") if "=" in x)}  # absolute links in link previews
+# dividends in the calendar (dividends.py): a free key from alphavantage.co. Its free plan allows 25 requests a day for
+# the key, so two sites sharing one keep to 12 each
+ALPHAVANTAGE_API_KEY = _env("ALPHAVANTAGE_API_KEY", None)
+ALPHAVANTAGE_PER_DAY = _env("ALPHAVANTAGE_PER_DAY", 12, int)
 BLOCKED_COUNTRIES = {"US", "GB", "CA"}  # where Lighter isn't available
 if PUBLIC_MODE:
     ACCOUNT_INDEX = API_KEY_INDEX = API_PRIVATE_KEY = CREDENTIALS_SOURCE = None

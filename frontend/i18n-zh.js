@@ -905,3 +905,4 @@ Object.assign(DICTS.zh, {
   "Clipboard copy not supported: use Download PNG": "浏览器不支持复制：请使用下载 PNG",
 });
 Object.assign(DICTS.zh, {"Next Binance · every {h}h": "下次 Binance · 每 {h} 小时", "Binance cumulative": "Binance 累计", "{r} every {h}h": "每 {h} 小时 {r}", "Binance doesn't list this market": "Binance 没有该市场", "Binance isn't answering: try again shortly": "Binance 无响应：请稍后重试", "Compare with Binance": "与 Binance 对比"});
+Object.assign(DICTS.zh, {"Dividends": "股息", "{a} per share": "每股 {a}", "payment {d}": "{d} 派付", "much larger than usual": "远高于往常"});

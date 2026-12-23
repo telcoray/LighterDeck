@@ -14,6 +14,9 @@ Sources, merged:
   listed on Lighter and for US companies worth $300B or more (they move the indices). Nasdaq
   only says "before the open" or "after the close", so those times are approximate.
 
+- Dividends: the ex-dividend dates of the US stocks and ETFs on Lighter (dividends.py), when there is a key for them.
+  US500 and US100 show those of SPY and QQQ.
+
 - China: the National Bureau of Statistics' yearly release calendar (CPI and PPI, PMI, the monthly
   activity data with GDP every quarter; 09:30 / 10:00 Beijing). The weekly feed has only China's PMIs,
   rated low; these releases move Chinese stocks, copper and oil, so they carry those assets.
@@ -48,6 +51,7 @@ from zoneinfo import ZoneInfo
 import aiohttp
 
 import config
+from dividends import SOURCE as DIVIDENDS, Dividends
 
 log = logging.getLogger("econ")
 
@@ -415,6 +419,20 @@ def parse_earnings(day, data, stocks):
     return out
 
 
+def dividend_events(dividends, since):
+    """One event per ex-dividend date, at the open of that day: medium, high for a stock's unusually large one."""
+    out = []
+    for sym, r, big, moves in dividends.upcoming(since.isoformat()):
+        e = _make(f"{sym} ex-dividend", "USD", _at(date.fromisoformat(r["ex"]), (9, 30)), "Low", DIVIDENDS)
+        e["assets"] = [f"sym:{m}" for m in moves]
+        e["impact_by"] = {a: "High" if big else "Medium" for a in e["assets"]}
+        e["when"], e["approx"], e["amount"], e["unusual"] = "before the open", True, r["amount"], big
+        if r["pay"]:
+            e["pays"] = r["pay"]
+        out.append(e)
+    return out
+
+
 def option_expiries(start, end):
     """Deribit BTC/ETH options: monthly on the last Friday at 08:00 UTC, quarterly in Mar/Jun/Sep/Dec."""
     out = []
@@ -494,6 +512,7 @@ class Calendar:
     def __init__(self):
         self.events = {}  # id -> event
         self._official_at = 0
+        self.dividends = Dividends()
         self.stock_symbols = lambda: set()  # set by main once the markets are loaded
         self.custom = {}  # the user's own events, kept apart from the feeds and never pruned
         if CACHE.exists():
@@ -628,6 +647,11 @@ class Calendar:
                     if time.time() - 35 * 86400 <= e["ts"] <= horizon:
                         self.events[e["id"]] = e
                 log.info("official calendar: %d events", len(found))
+            await self.dividends.refresh(s)
+
+        # made again every time from what is kept: a date that moved leaves no old copy
+        self.events = {k: v for k, v in self.events.items() if v.get("source") != DIVIDENDS}
+        self.events.update({e["id"]: e for e in dividend_events(self.dividends, datetime.now(EASTERN).date() - timedelta(days=35))})
 
         merge_notable(self.events)
         cutoff = time.time() - 35 * 86400  # keep ~5 weeks of history

@@ -102,7 +102,7 @@ OUTPUT_SCHEMAS = {
         "symbol funding_rate_1h_pct", market_id=_INT, symbol=_STR, funding_rate_1h_pct=_NUM, funding_rate_apr_pct=_NUM, mark=_NUM0))),
     "get_economic_calendar": _obj("total returned events", total=_INT, returned=_INT, events=_list(_obj(
         "time_utc title", time_utc=_STR, title=_STR, country=_STR, impact=_STR, forecast=_STR, previous=_STR, actual=_STR,
-        assets=_list(_STR), when=_STR, approx=_BOOL))),
+        assets=_list(_STR), when=_STR, approx=_BOOL, amount=_NUM, pays=_STR))),
     "get_network_status": _obj("network markets", network=_STR, lighter_url=_STR, location=_STR0, ws_ping_ms=_NUM0,
                                api_median_ms=_NUM0, markets=_INT, feed_age_sec=_NUM0),
     "preview_order": _obj(
@@ -488,7 +488,7 @@ class ReadOnlyMCP:
                     continue
                 # what an agent reads, without the ids and the empty fields
                 row = {"time_utc": time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime(ts))}
-                row.update({k: e[k] for k in ("title", "country", "impact", "forecast", "previous", "actual", "assets", "when", "approx") if e.get(k)})
+                row.update({k: e[k] for k in ("title", "country", "impact", "forecast", "previous", "actual", "assets", "when", "approx", "amount", "pays") if e.get(k)})
                 out.append(row)
             limit = max(1, min(100, int(args.get("limit") or 40)))
             total = len(out)

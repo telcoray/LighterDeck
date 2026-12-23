@@ -2595,7 +2595,7 @@ function contextBadges(m) {
   const ev = events.filter((e) => eventFor(e, m.symbol) && impactFor(e, m.symbol) === "High" && e.when !== "time not given"
     && e.ts > now / 1000 - BADGE_EVENT_AFTER && e.ts < now / 1000 + BADGE_EVENT_BEFORE).sort((a, b) => a.ts - b.ts)[0];
   if (ev) {
-    const left = ev.ts * 1000 - now, name = `${ev.country && ev.source !== "Nasdaq" ? ev.country + " " : ""}${ev.title}`;
+    const left = ev.ts * 1000 - now, name = `${ev.country && !["Nasdaq", "Alpha Vantage"].includes(ev.source) ? ev.country + " " : ""}${ev.title}`;
     // earnings come with the session only, so no countdown to a made-up minute
     const text = ev.approx && WHEN[ev.when] ? `${name} · ${t(WHEN[ev.when])}` : left > 0 ? t("{ev} tra {d}", { ev: name, d: dur(left) }) : t("{ev} {d} fa", { ev: name, d: dur(-left) });
     out.push({ key: `event:${ev.id || ev.ts}`, cls: left > 0 && left < 900000 && !ev.approx ? "warn hot" : "warn", text,
@@ -6073,8 +6073,13 @@ const WHEN = { "before the open": "prima dell'apertura", "after the close": "dop
 const evLabel = (e) => `${e.country ? esc(e.country) + " · " : ""}${esc(e.title)}${e.source && e.source !== "ff" ? `<span class="src">${esc(SOURCES[e.source] ? t(SOURCES[e.source]) : e.source)}</span>` : ""}`;
 const SOURCES = { custom: "tuo" };
 const eventTime = (e, d) => (e.when === "time not given" ? "—" : (e.approx ? "≈ " : "") + d.toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" }));
+// what a share pays and when; the ex-dividend day is the event itself
+const dividendDetail = (e) => t("{a} per azione o quota", { a: "$" + e.amount.toLocaleString(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 6 }) })
+  + (e.pays ? " · " + t("pagamento {d}", { d: new Date(e.pays + "T12:00:00").toLocaleDateString(LOCALE, { day: "numeric", month: "short" }) }) : "")
+  + (e.unusual ? " · " + t("molto più alto del solito") : "");
 const eventDetail = (e) => (e.source === "custom" ? esc((e.markets || []).join(", "))
   : e.source === "Deribit" ? t("scadenza opzioni BTC ed ETH")
+  : e.source === "Alpha Vantage" ? dividendDetail(e)
   : e.source === "Nasdaq"
   ? `${t(WHEN[e.when] || e.when)} · ${t("stima EPS {f} · anno scorso {p}", { f: esc(e.forecast || "—"), p: esc(e.previous || "—") })}`
   : e.forecast || e.previous ? t("prev. {f} · prec. {p}", { f: esc(e.forecast || "—"), p: esc(e.previous || "—") }) : "");
@@ -6455,9 +6460,9 @@ function renderAccountMarkets() {
 
 // ---------- Calendar page ----------
 // what kind of event it is, for the filters
-const evType = (e) => (e.source === "custom" ? "mine" : e.source === "Deribit" ? "crypto" : e.source === "Nasdaq" ? "earnings"
+const evType = (e) => (e.source === "custom" ? "mine" : e.source === "Deribit" ? "crypto" : e.source === "Nasdaq" ? "earnings" : e.source === "Alpha Vantage" ? "dividends"
   : e.assets && e.assets.some((a) => a === "oil" || a === "natgas") ? "energy" : "macro");
-const TYPE_LABEL = { macro: "Macro", energy: "Energia", earnings: "Trimestrali", crypto: "Crypto", mine: "Tuoi" };
+const TYPE_LABEL = { macro: "Macro", energy: "Energia", earnings: "Trimestrali", dividends: "Dividendi", crypto: "Crypto", mine: "Tuoi" };
 // impact anywhere: the highest it has for any market (an oil report is high for WTI)
 function impactAny(e) {
   if (!e.assets || !e.assets.length) return e.impact;
@@ -6476,8 +6481,10 @@ function evMarkets(e) {
   }
   return [...new Set(out)];
 }
-const cp = { scope: "all", types: ["macro", "energy", "earnings", "crypto", "mine"], impacts: ["High", "Medium"], range: "7", ...load("cp", {}) };
-function saveCp() { store("cp", { scope: cp.scope, types: cp.types, impacts: cp.impacts, range: cp.range, market: cp.market }); }
+const cp = { scope: "all", types: ["macro", "energy", "earnings", "dividends", "crypto", "mine"], impacts: ["High", "Medium"], range: "7", ...load("cp", {}) };
+// filters saved before dividends existed: shown, until switched off here
+if (load("cp", null) && !cp.div && !cp.types.includes("dividends")) cp.types = [...cp.types, "dividends"];
+function saveCp() { store("cp", { scope: cp.scope, types: cp.types, impacts: cp.impacts, range: cp.range, market: cp.market, div: true }); }
 
 // The calendar's market panel: the picker's tabs and categories over the markets' names, A to Z in three
 // columns; typing in the box searches all of them

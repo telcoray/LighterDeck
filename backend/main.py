@@ -124,6 +124,7 @@ async def lifespan(app):
     await api.start()
     share_multipliers()
     calendar.stock_symbols = lambda: {m.symbol for m in api.markets.values() if "STOCK" in m.categories}
+    calendar.dividends.markets = lambda: list(api.markets.values())
     if go:
         await go.start()
         if api.signer:

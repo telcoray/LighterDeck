@@ -27,7 +27,7 @@ Terminale di trading per i perpetual di Lighter (lighter.xyz), su Lighter Core e
 - **Ordini avanzati**: TWAP, scale, Chase Limit, Iceberg, basket e ordini condizionati, eseguiti da un motore in Go accanto a Lighter
 - **SL / TP nativi**: inviati con l'entrata, come prezzo o come distanza in % o $, con trailing stop e uscite scalari
 - **Fino a quattro grafici**: ordini e alert da trascinare sul grafico, i tuoi eseguiti, entrata e liquidazione; indicatori, strumenti di disegno e grandi trade in Avanzato
-- **Un calendario eventi per ogni mercato**: dati macro, report energetici, trimestrali, scadenze delle opzioni e orari delle borse, e trade sulle uscite dei dati
+- **Un calendario eventi per ogni mercato**: dati macro, report energetici, trimestrali, dividendi, scadenze delle opzioni e orari delle borse, e trade sulle uscite dei dati
 - **Pair trading**: grafici dello spread con bande di z-score, entrambe le gambe in un clic
 - **Paper trading**: la stessa schermata con soldi simulati sui prezzi veri, senza account
 - **La chiave resta tua**: gli ordini sono firmati nel tuo browser e vanno dritti a Lighter
@@ -49,7 +49,7 @@ Terminale di trading per i perpetual di Lighter (lighter.xyz), su Lighter Core e
 | Rischio (facoltativo) | Spenti di default, ognuno si attiva da solo: limiti per ordine, mercato ed esposizione totale in % del capitale, perdita giornaliera in % del capitale alle 00:00 UTC (posizioni aperte incluse), leva, numero posizioni, stop-loss obbligatorio, niente inversioni |
 | Automazioni | Stop gestito (iniziale, breakeven, trailing, in % di PnL con la leva della posizione) e trade su eventi macro (orario o breakout del range, disegnato sul grafico), con kill switch. Girano in un motore degli ordini scritto in Go che segue il book; sul sito pubblico si attivano con una firma nel wallet |
 | Agenti AI (MCP) | Un server MCP in sola lettura su `/mcp` (https://lighterdeck.xyz/mcp, https://rh.lighterdeck.xyz/mcp): Claude, ChatGPT o qualsiasi client MCP legge mercati, ticker, funding, book, candele, storico del funding e calendario, e calcola l'anteprima di un ordine con i numeri del ticket. Niente chiavi, niente dati dell'account, niente ordini |
-| Calendario | Pagina dedicata con filtri per mercato (una casella che apre un pannello come il selettore dei mercati, con preferiti propri), tipo (macro, energia, trimestrali, crypto, tuoi), impatto, periodo e testo, più una breve lista per il mercato selezionato accanto al ticket. Eventi economici della settimana (Forex Factory), rilasci BEA e riunioni Fed ufficiali, report sull'energia (scorte EIA di greggio e gas con il calendario festività EIA, bollettino API, rig count Baker Hughes), trimestrali delle azioni su Lighter e delle maggiori società USA (calendario Nasdaq, con stima EPS), scadenze mensili e trimestrali delle opzioni BTC/ETH su Deribit, eventi tuoi per qualsiasi mercato (uno sblocco di token, un aggiornamento), aperture delle principali borse con festività, mezze giornate e pause pranzo; calendario, punti sul grafico e trade su evento seguono il mercato selezionato (report sul petrolio per WTI e Brent, la trimestrale di ogni azione, quelle delle maggiori società per gli indici, entrambe le valute per una coppia forex) |
+| Calendario | Pagina dedicata con filtri per mercato (una casella che apre un pannello come il selettore dei mercati, con preferiti propri), tipo (macro, energia, trimestrali, dividendi, crypto, tuoi), impatto, periodo e testo, più una breve lista per il mercato selezionato accanto al ticket. Eventi economici della settimana (Forex Factory), rilasci BEA e riunioni Fed ufficiali, report sull'energia (scorte EIA di greggio e gas con il calendario festività EIA, bollettino API, rig count Baker Hughes), trimestrali delle azioni su Lighter e delle maggiori società USA (calendario Nasdaq, con stima EPS), scadenze mensili e trimestrali delle opzioni BTC/ETH su Deribit, eventi tuoi per qualsiasi mercato (uno sblocco di token, un aggiornamento), aperture delle principali borse con festività, mezze giornate e pause pranzo; calendario, punti sul grafico e trade su evento seguono il mercato selezionato (report sul petrolio per WTI e Brent, la trimestrale di ogni azione, quelle delle maggiori società per gli indici, entrambe le valute per una coppia forex) |
 | Account | Una pagina per tutti, paper compreso: equity, PnL di oggi, margine disponibile, leva e margine usato; curva del PnL senza depositi e prelievi (o dell'equity con i movimenti segnati), statistiche del periodo (rendimento, massimo drawdown, giorno migliore e peggiore, giorni verdi e rossi, volume), calendario del PnL dove un click mostra i trade del giorno, PnL realizzato e funding per mercato |
 | Storico | Trade raggruppati per ordine o come singoli fill, PnL realizzato calcolato da ogni fill |
 | Link | Ogni pagina ha il suo indirizzo (`/trade/WTI`, `/calendar`, `/markets`, `/account`…): condividi un mercato (l'anteprima del link mostra grafico, prezzo e variazione 24h di quel mercato), salva una pagina tra i preferiti, usa il tasto indietro del browser |
@@ -100,6 +100,10 @@ chown root:lighterdeck /etc/lighterdeck/lighterdeck.env && chmod 640 /etc/lighte
 cp /opt/lighterdeck/deploy/lighterdeck.service /etc/systemd/system/
 systemctl daemon-reload && systemctl enable --now lighterdeck
 ```
+
+Per i dividendi nel calendario serve una chiave gratuita di [Alpha Vantage](https://www.alphavantage.co/support/#api-key)
+nel file env (`ALPHAVANTAGE_API_KEY`). Il piano gratuito legge 25 titoli al giorno, quindi l'elenco si riempie in qualche
+giorno. Senza chiave i dividendi non compaiono.
 
 ## Test
 
@@ -198,7 +202,7 @@ claude mcp add --transport http lighterdeck https://lighterdeck.xyz/mcp
 | `list_markets` | I mercati con mark, variazione 24h, funding, volume, open interest e leva; per volume, rialzi, ribassi o open interest; filtro per testo, tipo di asset o volume minimo; `detail: full` per tutti i campi |
 | `get_ticker` | Un mercato: mark, variazione, massimo e minimo 24h, index, bid/ask, spread, funding orario e annuo, volume 24h, open interest in USD, decimali |
 | `get_funding_rates` | Il funding attuale dei mercati, per grandezza, più alto o più basso |
-| `get_economic_calendar` | Eventi macro, report energetici e trimestrali dal calendario del deck, per giorni e impatto |
+| `get_economic_calendar` | Eventi macro, report energetici, trimestrali e dividendi dal calendario del deck, per giorni e impatto |
 | `get_network_status` | Rete, andata e ritorno del server verso Lighter, latenza dell'API di Lighter, freschezza del feed |
 | `preview_order` | Un ordine calcolato come fa il ticket, senza inviarlo: market, limit o scale; size in USD, in quantità o come $ di rischio allo stop; decimali e minimi, margine, fee, liquidazione stimata (isolata), prezzo peggiore, risultato di SL/TP in $ e in % del margine, R:R, ogni livello dello scale; un avviso se lo stop è oltre la liquidazione; `ticket_url`, un link che apre il deck con il ticket già compilato |
 | `get_orderbook` | La cima del book, fino a 25 livelli (in cache 2 s) |
