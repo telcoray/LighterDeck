@@ -904,3 +904,4 @@ Object.assign(DICTS.ko, {
   "The link has no valid order: ticket not filled in": "링크에 유효한 주문이 없습니다: 주문 창을 채우지 않았습니다",
   "Clipboard copy not supported: use Download PNG": "복사가 지원되지 않습니다: PNG 다운로드를 사용하세요",
 });
+Object.assign(DICTS.ko, {"Next Binance · every {h}h": "다음 Binance · {h}시간마다", "Binance cumulative": "Binance 누적", "{r} every {h}h": "{h}시간마다 {r}", "Binance doesn't list this market": "Binance에 없는 마켓입니다", "Binance isn't answering: try again shortly": "Binance가 응답하지 않습니다: 잠시 후 다시 시도하세요", "Compare with Binance": "Binance와 비교"});

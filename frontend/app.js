@@ -2122,9 +2122,13 @@ function binanceSymbols() {
   }
   return bnSymsPromise;
 }
+// Lighter markets that go by another name on Binance, and the ones whose name there belongs to a different asset
+const BN_NAMES = { WTI: "CL", BRENTOIL: "BZ", XCU: "COPPER", SKHYNIXUSD: "SKHYNIX", SAMSUNGUSD: "SAMSUNG", HYUNDAIUSD: "HYUNDAI" };
+const BN_OTHERS = new Set(["BB", "PRL"]);
 async function binanceResolve(sym) {
-  const s = String(sym || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-  if (!s) return null;
+  let s = String(sym || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (!s || BN_OTHERS.has(s)) return null;
+  s = BN_NAMES[s] || s;
   const set = await binanceSymbols();
   if (!set.size) return null;
   if (set.has(s + "USDT")) return { pair: s + "USDT", div: 1 };
@@ -2681,7 +2685,7 @@ function wireBadges() {
 
 // ---------- funding details ----------
 // Lighter pays funding every hour; the estimate in the market bar is the % per hour, positive when longs pay
-const fundView = { open: false, days: 7, chart: null, rate: null, cum: null, timer: null };
+const fundView = { open: false, days: 7, chart: null, rate: null, cum: null, timer: null, rows: [], bn: null, bnRate: null, bnCum: null };
 const fpctf = (v) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(4)}%`;
 
 function toggleFunding(open = !fundView.open) {
@@ -2717,6 +2721,91 @@ function renderFundingStats() {
     el.textContent = `${usd >= 0 ? t("ricevi") : t("paghi")} ${fusd(Math.abs(usd))}/h`;
     el.className = usd >= 0 ? "up" : "down";
   }
+  renderFundingBinance(m, r);
+}
+
+// Binance Futures' funding beside Lighter's (read by the browser, like the chart overlay). Binance pays every 1, 4 or 8
+// hours: its rate is spread over the hours it covers, so both read as % per hour.
+const bnFundCache = {}; // "pair|days" -> { at, list: [{ t, rate, h }] }: settlements, % for the whole period of h hours
+async function binanceFundingHistory(pair, days) {
+  const key = `${pair}|${days}`, hit = bnFundCache[key];
+  if (hit && Date.now() - hit.at < 300000) return hit.list;
+  const raw = [];
+  for (let from = Date.now() - days * 86400000 - 16 * 3600000, page; ; from = page[page.length - 1].fundingTime + 1) {
+    const r = await fetch(`https://fapi.binance.com/fapi/v1/fundingRate?symbol=${pair}&startTime=${from}&limit=1000`);
+    if (!r.ok) throw new Error(`Binance ${r.status}`);
+    page = await r.json();
+    raw.push(...page);
+    if (page.length < 1000) break;
+  }
+  const at = raw.map((x) => Math.round(x.fundingTime / 3600000) * 3600); // a few ms past the hour
+  const hours = (i) => Math.min(8, Math.max(1, (at[i] - at[i - 1]) / 3600));
+  const list = raw.map((x, i) => ({ t: at[i], rate: +x.fundingRate * 100, h: raw.length < 2 ? 8 : hours(i || 1) }));
+  bnFundCache[key] = { at: Date.now(), list };
+  return list;
+}
+
+async function binanceFundingNow(pair) {
+  const r = await fetch(`https://fapi.binance.com/fapi/v1/premiumIndex?symbol=${pair}`);
+  if (!r.ok) throw new Error(`Binance ${r.status}`);
+  const d = await r.json();
+  return { rate: +d.lastFundingRate * 100, next: d.nextFundingTime, at: Date.now() };
+}
+
+async function loadFundingBinance() {
+  const m = activeMarket(), days = fundView.days, on = !!binanceCfg.funding;
+  $("#fundBnBtn").classList.toggle("active", on);
+  $("#fundBnBtn").setAttribute("aria-pressed", on);
+  $("#fundBnLeg").classList.toggle("hidden", !on);
+  const clear = () => { fundView.bnRate.setData([]); fundView.bnCum.setData([]); };
+  if (!m || !on) { fundView.bn = null; clear(); renderFundingStats(); return; }
+  if (!fundView.bn || fundView.bn.id !== m.id) { fundView.bn = { id: m.id }; clear(); renderFundingStats(); }
+  const stale = () => !fundView.open || !binanceCfg.funding || activeMarket() !== m || fundView.days !== days;
+  let bn, list = [];
+  try {
+    const spec = await binanceResolve(m.symbol);
+    if (!spec) {
+      const down = !(await binanceSymbols()).size;
+      if (down) bnSymsPromise = null; // the list didn't come: ask again next time
+      bn = { id: m.id, err: down ? "down" : "none" };
+    } else {
+      const [now, hist] = await Promise.all([binanceFundingNow(spec.pair), binanceFundingHistory(spec.pair, days)]);
+      const last = hist[hist.length - 1];
+      list = hist;
+      bn = { id: m.id, pair: spec.pair, now, h: last ? Math.min(8, Math.max(1, Math.round(now.next / 3600000 - last.t / 3600))) : 8 };
+    }
+  } catch { bn = { id: m.id, err: "down" }; }
+  if (stale()) return;
+  fundView.bn = bn;
+  // on Lighter's own hours: a settlement covers the h hours that end with it. The period still open isn't drawn
+  const perHour = new Map();
+  for (const x of list) for (let k = 0; k < x.h; k++) perHour.set(x.t - k * 3600, x.rate / x.h);
+  const pts = fundView.rows.filter((r) => perHour.has(r.t)).map((r) => ({ time: r.t, value: perHour.get(r.t) }));
+  let sum = 0;
+  fundView.bnRate.setData(pts);
+  fundView.bnCum.setData(pts.map((x) => ({ time: x.time, value: (sum += x.value) })));
+  renderFundingStats();
+}
+
+function renderFundingBinance(m, r) {
+  const bn = binanceCfg.funding && fundView.bn && fundView.bn.id === m.id ? fundView.bn : null;
+  $("#fundBn").classList.toggle("hidden", !bn || !!bn.err);
+  $("#fundBnNote").classList.toggle("hidden", !bn || !bn.err);
+  if (!bn) return;
+  if (bn.err) { $("#fundBnNote").textContent = bn.err === "none" ? t("Binance non ha questo mercato") : t("Binance non risponde: riprova tra poco"); return; }
+  const show = (id, v) => { const el = $(id); el.textContent = v === null ? "—" : fpctf(v); el.className = v === null ? "" : v >= 0 ? "up" : "down"; };
+  const rate = bn.now ? bn.now.rate / bn.h : null;
+  show("#fdBnNow", rate);
+  show("#fdBnDiff", rate === null || r === null ? null : r - rate);
+  $("#fdBnNow").title = bn.now ? t("{r} ogni {h}h", { r: fpctf(bn.now.rate), h: bn.h }) : "";
+  $("#fdBnNextL").textContent = t("Prossimo Binance · ogni {h}h", { h: bn.h || "…" });
+  const left = bn.now ? Math.max(0, Math.floor((bn.now.next - Date.now()) / 1000)) : null, two = (n) => String(n).padStart(2, "0");
+  $("#fdBnNext").textContent = left === null ? "—" : `${left >= 3600 ? Math.floor(left / 3600) + ":" : ""}${two(Math.floor(left / 60) % 60)}:${two(left % 60)}`;
+  // the estimate moves: read again every minute
+  if (bn.now && !bn.busy && Date.now() - bn.now.at > 60000) {
+    bn.busy = true;
+    binanceFundingNow(bn.pair).then((now) => { bn.now = now; }).catch(() => { bn.now.at = Date.now(); }).finally(() => { bn.busy = false; });
+  }
 }
 
 // the hour under the pointer: its rate and the running total, and who paid whom
@@ -2726,9 +2815,13 @@ function fundTip(p) {
   if (!rate) { tip.classList.add("hidden"); return; }
   const who = (v) => (v > 0 ? t("i long pagano gli short") : v < 0 ? t("gli short pagano i long") : "");
   const line = (label, v) => `<div class="ft-row"><span>${label}</span><b class="${v > 0 ? "up" : v < 0 ? "down" : ""}">${fpctf(v, 4)}</b></div>${v ? `<div class="ft-who">${who(v)}</div>` : ""}`;
+  const bn = p.seriesData.get(fundView.bnRate), bnCum = p.seriesData.get(fundView.bnCum);
+  const plain = (label, v) => `<div class="ft-row"><span>${label}</span><b class="${v > 0 ? "up" : v < 0 ? "down" : ""}">${fpctf(v)}</b></div>`;
+  const bnRows = bn ? `<div class="ft-bn">${plain("Binance · 1h", bn.value)}${bnCum ? plain(t("Binance cumulato"), bnCum.value) : ""}</div>` : "";
   // in local time, like the chart's time axis
   tip.innerHTML = `<div class="ft-time">${new Date(p.time * 1000).toLocaleString(LOCALE, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</div>`
-    + line(t("Funding dell'ora"), rate.value) + (cum ? line(t("Cumulato"), cum.value) : "");
+    + line(t("Funding dell'ora"), rate.value) + (cum ? line(t("Cumulato"), cum.value) : "")
+    + bnRows;
   tip.classList.remove("hidden");
   // at the top, on the half away from the pointer: never over the hour being read
   const plot = fundView.chart.timeScale().width(), left = box.clientWidth - plot - fundView.chart.priceScale("right").width();
@@ -2757,6 +2850,9 @@ async function loadFundingHistory() {
     fundView.cum = fundView.chart.addSeries(LightweightCharts.LineSeries, { priceScaleId: "left", lineWidth: 1.5, priceFormat: pct, lastValueVisible: false, priceLineVisible: false });
     fundView.chart.applyOptions(LOCAL_TIME);
     fundView.rate = fundView.chart.addSeries(LightweightCharts.BaselineSeries, { baseValue: { type: "price", price: 0 }, lineWidth: 1.5, priceFormat: pct, priceLineVisible: false });
+    const bnLine = { color: "#f0b90b", priceFormat: pct, lastValueVisible: false, priceLineVisible: false };
+    fundView.bnCum = fundView.chart.addSeries(LightweightCharts.LineSeries, { ...bnLine, priceScaleId: "left", lineWidth: 1, lineStyle: 2 });
+    fundView.bnRate = fundView.chart.addSeries(LightweightCharts.LineSeries, { ...bnLine, lineWidth: 1.5 });
     fundView.chart.subscribeCrosshairMove(fundTip);
   }
   fundView.chart.applyOptions({ ...chartTheme(), leftPriceScale: { visible: innerWidth > 640 } }); // phones: room for the chart, cumulative still drawn
@@ -2768,7 +2864,9 @@ async function loadFundingHistory() {
   let sum = 0;
   fundView.rate.setData(rows.map((r) => ({ time: r.t, value: r.rate })));
   fundView.cum.setData(rows.map((r) => ({ time: r.t, value: (sum += r.rate) })));
+  fundView.rows = rows;
   fundView.chart.timeScale().fitContent();
+  loadFundingBinance();
 }
 
 // the 24h change a favourite shows in the bar (a spread: its ratio's), null when not known yet
@@ -7721,6 +7819,7 @@ function wire() {
     e.stopPropagation();
     const b = e.target.closest("[data-d]");
     if (b) { fundView.days = +b.dataset.d; loadFundingHistory(); }
+    if (e.target.closest("#fundBnBtn")) { binanceCfg.funding = !binanceCfg.funding; store("binanceCfg", binanceCfg); loadFundingBinance(); }
   };
   document.addEventListener("click", () => fundView.open && toggleFunding(false));
   // a dot on Elements until it is first opened: a first visit finds it

@@ -904,3 +904,4 @@ Object.assign(DICTS.zh, {
   "The link has no valid order: ticket not filled in": "链接中没有有效订单：未填写订单面板",
   "Clipboard copy not supported: use Download PNG": "浏览器不支持复制：请使用下载 PNG",
 });
+Object.assign(DICTS.zh, {"Next Binance · every {h}h": "下次 Binance · 每 {h} 小时", "Binance cumulative": "Binance 累计", "{r} every {h}h": "每 {h} 小时 {r}", "Binance doesn't list this market": "Binance 没有该市场", "Binance isn't answering: try again shortly": "Binance 无响应：请稍后重试", "Compare with Binance": "与 Binance 对比"});
