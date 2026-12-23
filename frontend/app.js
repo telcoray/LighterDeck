@@ -2424,7 +2424,10 @@ function wireSelMenus() {
 
 // a menu opened next to its button is moved sideways to stay inside the screen (on a phone the button
 // can sit anywhere along a wrapped toolbar)
+const fitted = new Set(); // what was placed here, to place it again if it's open when the screen changes (a phone turned)
+window.addEventListener("resize", () => { for (const el of fitted) if (el.isConnected && !el.classList.contains("hidden")) fitInView(el); });
 function fitInView(el) {
+  fitted.add(el);
   el.style.transform = "";
   const r = el.getBoundingClientRect(), pad = 8;
   const dx = r.left < pad ? pad - r.left : r.right > innerWidth - pad ? innerWidth - pad - r.right : 0;
