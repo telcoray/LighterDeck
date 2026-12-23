@@ -2894,9 +2894,10 @@ function favFirst(syms) {
   renderTicker();
   if (!$("#picker").classList.contains("hidden")) renderPicker();
 }
+const accountWho = () => (Paper.on ? "paper" : `${Live.on ? "live" : "key"}:${account.index ?? ""}`);
 function favTraded() {
   if (!account || tickerDrag) return; // a favourite being dragged: at the next tick
-  const who = Paper.on ? "paper" : `${Live.on ? "live" : "key"}:${account.index ?? ""}`;
+  const who = accountWho();
   const ids = new Set(account.positions.filter((p) => p.size).map((p) => p.market_id));
   const fresh = opened.who === who ? [...ids].filter((id) => !opened.ids.has(id)) : [];
   opened.who = who;
@@ -5137,12 +5138,14 @@ const AUTO_KINDS = [
   ["funding", "Funding che paghi", "Il funding supera lo 0,01% all'ora dal lato della tua posizione"],
 ];
 let autoAlertsOn = { liq: true, event: true, funding: false, ...load("autoAlerts", {}) };
-const autoActive = new Set(); // conditions true right now, so they fire once
+// conditions that fired and haven't cleared yet, "account|key": kept on this device, so a reload doesn't repeat them
+const autoActive = new Set(load("autoActive", []));
 let autoSeen = load("autoSeen", {}); // event alerts already sent (survive a reload), key -> time
 
 function autoFire(key, sym, text) {
-  if (autoActive.has(key)) return false;
-  autoActive.add(key);
+  const id = `${accountWho()}|${key}`;
+  if (autoActive.has(id)) return false;
+  autoActive.add(id);
   alertsFired.unshift({ auto: true, id: key, symbol: sym, text, at: Date.now() });
   notify(text, key);
   return true;
@@ -5152,7 +5155,11 @@ function checkAutoAlerts() {
   if (!account) return;
   const now = Date.now();
   let fired = false;
-  const clear = (key) => autoActive.delete(key);
+  const who = accountWho() + "|", before = [...autoActive].join();
+  const clear = (key) => autoActive.delete(who + key);
+  // a position closed: its alerts can fire again on the next one
+  const held = new Set(account.positions.map((p) => String(p.market_id)));
+  for (const id of [...autoActive]) if (id.startsWith(who) && !held.has(id.slice(who.length).split(":")[1])) autoActive.delete(id);
   for (const p of account.positions) {
     const m = byId[p.market_id], q = prices[p.market_id];
     if (!m || !q) continue;
@@ -5184,14 +5191,15 @@ function checkAutoAlerts() {
       if (autoSeen[key]) continue;
       const mine = [...syms].filter((s) => eventFor(e, s) && impactFor(e, s) === "High");
       if (!mine.length) continue;
-      autoSeen[key] = now;
-      autoActive.delete(key);
+      autoSeen[key] = now; // an event is remembered here, once and for all
       const name = `${e.country && e.source !== "Nasdaq" ? e.country + " " : ""}${e.title}`;
       fired = autoFire(key, mine.join(", "), t("{ev} tra {d} · {syms}", { ev: name, d: dur(left), syms: mine.join(", ") })) || fired;
+      clear(key);
     }
     for (const [k, at] of Object.entries(autoSeen)) if (now - at > 86400000) delete autoSeen[k];
     store("autoSeen", autoSeen);
   }
+  if ([...autoActive].join() !== before) store("autoActive", [...autoActive]);
   if (!fired) return;
   alertsFired.length = Math.min(alertsFired.length, 20);
   alertSound();
