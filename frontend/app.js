@@ -2896,7 +2896,7 @@ function renderTicker() {
   const active = panelCfg[activeIdx].symbol;
   box.innerHTML = shownFavs().map((s, i) => {
     const pr = pairOf(s);
-    const key = i < 10 ? ` title="${t("Tasto {n}: nel grafico selezionato", { n: (i + 1) % 10 })}"` : ""; // the number key that loads it
+    const key = i < 10 && curView === "trade" ? ` title="${t("Tasto {n}: nel grafico selezionato", { n: (i + 1) % 10 })}"` : ""; // the number key that loads it: it works on the Trade page only
     if (pr) { // a spread: its ratio and the ratio's 24h change, as in the market bar
       const [pa, pb] = [prices[pr[0].id], prices[pr[1].id]];
       const xa = pa && (pa.last || pa.mark), xb = pb && (pb.last || pb.mark), r = xa && xb ? xa / xb : null;
@@ -7784,6 +7784,7 @@ function switchView(v, opts = {}) {
   if (v === "auto") { renderAutoPage(); measureLatency(); loadRules(); fetchOpenOrders(true).catch(() => {}); if (autoOpsShown()) loadLimits(); }
   store("view", v);
   curView = v;
+  renderTicker(); // the number keys' hint is only for Trade
   if (!opts.fromUrl) syncUrl(true);
 }
 
