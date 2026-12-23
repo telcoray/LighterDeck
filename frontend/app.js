@@ -6867,13 +6867,16 @@ function renderLimitValues() {
 
 // ---------- leverage: a wheel on the ticket's button ----------
 // Mouse wheel or finger on the button turn a drum right there, no window to open: whole numbers and, beside them,
-// tenths, like a date picker. Down towards the maximum, up towards 1x, and it stops dead at both ends. A change is
-// sent once the drum has rested for a moment, because on Lighter each one is a transaction; an order about to go
+// tenths, like a date picker. Down towards the maximum, up towards 1x, and it stops dead at both ends; the tenths go
+// round without end (.9 then .0, the whole number stays). A change is sent once the drum has rested for a moment, because on Lighter each one is a transaction; an order about to go
 // out sends a waiting one first. Cross or isolated is a separate choice, always on the ticket's first row.
 const LEV_ROW = 26, LEV_STEP_DEG = 20, LEV_SEND_MS = 800, LEV_IDLE_CLOSE_MS = 1400;
 const LEV_RADIUS = LEV_ROW / (2 * Math.tan((LEV_STEP_DEG / 2) * Math.PI / 180));
 const lev = { open: false, pinned: false, market: null, max: 1, cols: [{ pos: 0, target: 0, n: 1 }, { pos: 0, target: 0, n: 10 }], cross: true, raf: 0, last: 0,
-  drag: null, sendTimer: 0, closeTimer: 0, snapTimer: 0, pending: null, sending: null };
+  drag: null, sendTimer: 0, closeTimer: 0, snapTimer: 0, pending: null, sending: null, notice: null };
+const levTenth = (v) => ((Math.round(v) % 10) + 10) % 10; // the tenths' column turns freely: its position can be any number
+// how far row i is from the column's position: on the tenths, the short way round
+const levGap = (k, pos, i) => (k ? ((((pos - i + 5) % 10) + 10) % 10) - 5 : pos - i);
 
 // the market's settings, with a change that is on its way counted as made
 function levSet(m) {
@@ -6903,7 +6906,7 @@ function levPlace() {
 
 // what the two columns read; at the maximum there are no tenths left
 const levAtMax = () => Math.round(lev.cols[0].pos) + 1 >= lev.max;
-const levValue = () => +(Math.round(lev.cols[0].pos) + 1 + (levAtMax() ? 0 : Math.round(lev.cols[1].pos) / 10)).toFixed(1);
+const levValue = () => +(Math.round(lev.cols[0].pos) + 1 + (levAtMax() ? 0 : levTenth(lev.cols[1].pos) / 10)).toFixed(1);
 
 function levLoad(value) {
   const tenths = Math.round(Math.max(1, Math.min(lev.max, value)) * 10);
@@ -6950,20 +6953,23 @@ function levClose() {
   clearTimeout(lev.snapTimer);
   $("#levDrum").classList.add("hidden");
   if (lev.sendTimer) levSend(); // what is showing is what gets set
+  // the change made while it was open is told now, unless a newer one is on its way and will tell its own
+  if (lev.notice && !lev.sending) toast(lev.notice, "ok");
+  lev.notice = null;
 }
 
 function levDraw() {
-  // at the maximum the tenths go back to .0 by themselves
-  if (levAtMax() && lev.cols[1].target !== 0) { lev.cols[1].target = 0; levAnimate(); }
+  // at the maximum the tenths go back to .0 by themselves, the short way
+  if (levAtMax() && lev.cols[1].target % 10 !== 0) { lev.cols[1].target = Math.round(lev.cols[1].target / 10) * 10; levAnimate(); }
   lev.cols.forEach((c, k) => {
     $$(`#levCyl .lev-col[data-col="${k}"] .lev-row`).forEach((el, i) => {
-      const angle = (c.pos - i) * LEV_STEP_DEG;
+      const gap = levGap(k, c.pos, i), angle = gap * LEV_STEP_DEG;
       const seen = Math.abs(angle) < 80;
       el.style.visibility = seen ? "visible" : "hidden";
       if (!seen) return;
       el.style.transform = `translateZ(${-LEV_RADIUS}px) rotateX(${angle}deg) translateZ(${LEV_RADIUS}px)`;
       el.style.opacity = Math.max(0.12, Math.cos(angle * Math.PI / 180) ** 2);
-      el.classList.toggle("on", Math.abs(c.pos - i) < 0.5);
+      el.classList.toggle("on", Math.abs(gap) < 0.5);
     });
   });
   const value = levValue();
@@ -7016,8 +7022,9 @@ function levAnimate() {
   lev.raf = requestAnimationFrame(step);
 }
 
-// a hard stop at both ends: nothing goes past them and nothing springs back
-const levClamp = (k, v) => Math.max(0, Math.min(k && levAtMax() ? 0 : lev.cols[k].n - 1, v));
+// whole numbers: a hard stop at both ends, nothing goes past them and nothing springs back. Tenths: no ends, but
+// they stay on .0 at the maximum
+const levClamp = (k, v) => (!k ? Math.max(0, Math.min(lev.cols[0].n - 1, v)) : levAtMax() ? Math.round(lev.cols[1].pos / 10) * 10 : v);
 
 function levRest() {
   clearTimeout(lev.closeTimer);
@@ -7037,7 +7044,8 @@ async function levSend() {
   if (sent && sent.leverage === p.leverage && sent.cross === p.cross) { lev.pending = null; return; }
   lev.lastSent = { id: p.id, leverage: p.leverage, cross: p.cross, at: Date.now() };
   const run = api(`/leverage?market_id=${p.id}&leverage=${p.leverage}&cross=${p.cross}`, { method: "POST" }).then(() => {
-    toast(t("{sym}: leva impostata a {lev}x {mode}", { sym: m.symbol, lev: p.leverage, mode: p.cross ? "cross" : "isolated" }), "ok");
+    const said = t("{sym}: leva impostata a {lev}x {mode}", { sym: m.symbol, lev: p.leverage, mode: p.cross ? "cross" : "isolated" });
+    if (lev.open) lev.notice = said; else toast(said, "ok"); // with the drum still open, only once it closes
     return true;
   }).catch((e) => {
     toast(e.message, true);
@@ -7084,7 +7092,7 @@ function wireLevWheel() {
   btn.addEventListener("wheel", onWheel, { passive: false });
   box.addEventListener("wheel", onWheel, { passive: false });
 
-  // a finger, or the mouse held down: the drum follows it; a short flick carries on and stops at the ends
+  // a finger, or the mouse held down: the drum follows it; a short flick carries on (whole numbers stop at the ends)
   const down = (e) => {
     if (e.button) return;
     const k = colOf(e.target);
@@ -7117,7 +7125,7 @@ function wireLevWheel() {
     if (!d.moved) { // a tap: on the button it opens or closes the drum, on a row it picks that row
       if (d.onBtn) { if (lev.open) levClose(); else levOpen(true); return; }
       const row = d.target.closest && d.target.closest("[data-row]");
-      if (row) { lev.cols[d.k].target = levClamp(d.k, +row.dataset.row); levAnimate(); }
+      if (row) { const c = lev.cols[d.k], at = Math.round(c.pos); c.target = levClamp(d.k, at - levGap(d.k, at, +row.dataset.row)); levAnimate(); }
       return;
     }
     const flick = e.timeStamp - d.lastT < 80 ? d.v * 220 : 0, c = lev.cols[d.k];
