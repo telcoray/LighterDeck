@@ -2882,6 +2882,34 @@ function favChange(s) {
 // the sort button: the bar ordered by 24h change, best first (unknown ones last), without touching the user's
 // own order, which comes back with a second click. Remembered on this device.
 let tickerByChange = load("tickerByChange", false);
+// A market whose position has just opened (ticket, limit order filled, automation, another device) joins the favourites,
+// first in the bar; one already there keeps its place. The positions found when the page opens, or when the account
+// changes, are not new: a star taken off while the position is open stays off.
+const opened = { who: null, ids: new Set(), pair: null }; // pair: { ids, until }, legs sent from a spread chart
+function favFirst(syms) {
+  const add = syms.filter((s) => !favs.includes(s));
+  if (!add.length) return;
+  favs = [...add, ...favs];
+  store("favs", favs);
+  renderTicker();
+  if (!$("#picker").classList.contains("hidden")) renderPicker();
+}
+function favTraded() {
+  if (!account || tickerDrag) return; // a favourite being dragged: at the next tick
+  const who = Paper.on ? "paper" : `${Live.on ? "live" : "key"}:${account.index ?? ""}`;
+  const ids = new Set(account.positions.filter((p) => p.size).map((p) => p.market_id));
+  const fresh = opened.who === who ? [...ids].filter((id) => !opened.ids.has(id)) : [];
+  opened.who = who;
+  opened.ids = ids;
+  const pair = opened.pair && Date.now() < opened.pair.until ? opened.pair.ids : []; // there the favourite is the spread
+  favFirst(fresh.filter((id) => byId[id] && !pair.includes(id)).map((id) => byId[id].symbol));
+}
+// a pair trade: the spread itself, with its star in the Spread tab too, not its two markets
+function favTradedPair(sym) {
+  if (!favPairs.includes(sym)) { favPairs = [...favPairs, sym]; store("favPairs", favPairs); }
+  favFirst([sym]);
+}
+
 // the favourites as the bar shows them: the number keys follow this order (1 is the first, 0 the tenth)
 const shownFavs = () => {
   const list = favs.filter((s) => bySymbol[s] || pairOf(s));
@@ -3910,7 +3938,7 @@ async function previewPair() {
 }
 
 async function executePair(byMouse) {
-  const b = pairBody();
+  const b = pairBody(), sym = panelCfg[activeIdx].symbol;
   if (!(b.size_usd > 0)) return ticketMsg(t("Inserisci una size valida."), "err");
   const [l, s] = pairLegs();
   if (!(pendingConfirm && pendingConfirm.key === "order")) {
@@ -3929,8 +3957,11 @@ async function executePair(byMouse) {
       await api(`/leverage?market_id=${pl.second.id}&leverage=${pl.to}&cross=${pl.cross}`, { method: "POST" });
       if (account && account.settings) account.settings[pl.second.id] = { ...(account.settings[pl.second.id] || {}), leverage: pl.to, cross: pl.cross };
     }
+    opened.pair = { ids: [b.long_id, b.short_id], until: Date.now() + 60000 };
     const r = await api("/pair_order", { method: "POST", body: JSON.stringify(b) });
+    opened.pair.until = Date.now() + 15000; // the account may show the legs a few seconds later
     if (r.ok) {
+      favTradedPair(sym);
       ticketMsg(t("Eseguito: long {a} {qa} / short {b} {qb}.", { a: r.legs[0].symbol, qa: r.legs[0].size, b: r.legs[1].symbol, qb: r.legs[1].size }), "ok");
       switchBottom("positions");
       if (byMouse) keyboardTip();
@@ -3946,6 +3977,7 @@ async function executePair(byMouse) {
 // the second leg failed: the first is open on its own, so offer to close exactly what it bought or sold
 function pairLegFailed(r) {
   const f = r.filled[0];
+  favFirst([f.symbol]);
   ticketMsg(t("{b} non eseguito ({err}). {a} è aperto da solo: la coppia non è coperta.", { b: r.failed.symbol, err: r.error, a: f.symbol }), "err");
   const fix = document.createElement("button");
   fix.className = "pair-fix";
@@ -7399,6 +7431,7 @@ function onTick(msg) {
     const accChanged = stopsChanged || JSON.stringify(msg.account) !== JSON.stringify(account);
     account = msg.account;
     accountPageFollow();
+    favTraded();
     panels.forEach((p) => p.tick());
     renderMarketBar();
     renderTicker();
