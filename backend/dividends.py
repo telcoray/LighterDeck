@@ -24,6 +24,7 @@ STORE = config.DATA_DIR / "dividends.json"
 SOURCE = "Alpha Vantage"
 PAYER_DAYS, QUIET_DAYS = 4, 30
 PAUSE = 2  # seconds between two requests
+RETRY = 60  # after a refusal: two sites sharing the key and restarted together ask in the same second
 KEEP_ROWS = 12
 FIRST = ("SPY", "QQQ", "IWM")
 # an index pays nothing: it shows the dates of the ETF that tracks it
@@ -100,8 +101,9 @@ class Dividends:
         today = datetime.now(timezone.utc).date().isoformat()
         if self.store["day"] != today:
             self.store.update(day=today, used=0)
-        read = 0
-        for sym in self.due():
+        read, refused, queue = 0, False, self.due()
+        while queue:
+            sym = queue[0]
             if self.store["used"] >= config.ALPHAVANTAGE_PER_DAY:
                 break
             self.store["used"] += 1
@@ -112,9 +114,14 @@ class Dividends:
             except Exception as e:
                 log.warning("dividends of %s not read: %s", sym, type(e).__name__)  # the message may hold the address, with the key
                 break
+            if rows is None and not refused:
+                refused = True
+                await asyncio.sleep(RETRY)
+                continue
             if rows is None:
                 log.warning("dividends of %s not read: a limit or the key", sym)  # again at the calendar's next round
                 break
+            queue.pop(0)
             self.store["symbols"][sym] = {"at": time.time(), "rows": rows}
             read += 1
             await asyncio.sleep(PAUSE)

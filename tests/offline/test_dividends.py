@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
 import dividends
 import econ
 
-dividends.PAUSE = 0
+dividends.PAUSE = dividends.RETRY = 0
 logged = []
 h = logging.Handler(); h.emit = lambda r: logged.append(r.getMessage())
 logging.getLogger("dividends").addHandler(h)
@@ -46,7 +46,7 @@ asyncio.run(d.refresh(Session()))
 check("none left today", len(asked) == 3, asked)
 d.store["used"] = 1
 asyncio.run(d.refresh(Session()))
-check("the next one read is the one never read; a refusal ends the round and counts", asked[3:] == ["TSLA"] and d.store["used"] == 2 and "TSLA" not in d.store["symbols"], (asked, d.store["used"]))
+check("the next one read is the one never read; a refusal is tried once more, then ends the round", asked[3:] == ["TSLA", "TSLA"] and d.store["used"] == 3 and "TSLA" not in d.store["symbols"], (asked, d.store["used"]))
 check("the key is never logged nor saved", logged and not any("SECRETKEY" in x for x in logged) and "SECRETKEY" not in dividends.STORE.read_text(), logged)
 later = time.time() + 5 * 86400
 check("payers again after a few days, the others later", d.due(later) == ["TSLA", "SPY", "AAPL"], d.due(later))
