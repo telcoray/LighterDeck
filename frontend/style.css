@@ -73,31 +73,31 @@
   --amber: #fdaa35;
   --blue: #6b91cd;
 }
-/* Ambra: the pro terminal look. Pure black, neutral grey panels; values in white, labels and secondary text
-   in orange; bright green and red for up and down, a blue highlight for the selected item, yellow warnings */
+/* Ambra: the pro terminal look, with a real terminal's roles for each colour. Pure black; orange says what a
+   thing is (labels), light grey what it's worth (values), white is for titles; blue links, yellow warnings.
+   The rest of it (grey tabs, the orange symbol, the bars) is at the end of the file */
 :root[data-theme="ambra"] {
   --bg: #000000;
-  --surface: #0b0b0b;
-  --raised: #1d1d1d;
+  --surface: #0c0c0c;
+  --raised: #262626;
   --hover: #141414;
-  --line: #1f1f1f;
-  --line-2: #2c2c2c;
-  --line-3: #4a4a4a;
-  --chart-grid: #121212;
-  --text: #f4f4f4;
-  --text-2: #ffa028;
-  --muted: #e8962e;
-  --faint: #8c5a1e;
-  --green: #3ddc4a;
-  --green-ink: #031405;
-  --green-soft: rgba(61, 220, 74, .1);
-  --red: #ff3b3b;
-  --red-soft: rgba(255, 59, 59, .12);
-  --amber: #ffd400;
-  --blue: #2f6fd6;
+  --line: #242424;
+  --line-2: #383838;
+  --line-3: #5a5a5a;
+  --chart-grid: #161616;
+  --text: #fafafa;
+  --text-2: #d4d4d4;
+  --muted: #ffa028;
+  --faint: #8a8a8a;
+  --green: #4af068;
+  --green-ink: #001c06;
+  --green-soft: rgba(74, 240, 104, .1);
+  --red: #ff433d;
+  --red-soft: rgba(255, 67, 61, .13);
+  --amber: #f8e000;
+  --blue: #62a8ff;
+  --r: 2px;
 }
-/* the selected timeframe, page and layout get the terminal's blue highlight */
-:root[data-theme="ambra"] :is(.seg button.active, .views button.active) { background: var(--blue); color: #fff; }
 /* Ghiaccio: cool blue-black with ice-blue text */
 :root[data-theme="ghiaccio"] {
   --bg: #07090c;
@@ -2405,3 +2405,28 @@ button.b-busy::after { content: ""; flex: none; width: 10px; height: 10px; margi
 .pnl-chip small.down { color: var(--down); }
 .pnl-opts { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0 0 10px; font-size: 12px; color: var(--text); }
 .pnl-opts label { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
+
+/* ================= Ambra: the terminal's own pieces (its colours are at the top) ================= */
+:root[data-theme="ambra"] { --float-radius: 2px; --bar: #1a1a1a; --tab: #404040; --tab-on: #9c9c9c; --axis: var(--text-2); }
+/* square corners */
+:root[data-theme="ambra"] :is(.tk, .tag, .seg button, .views button, .tfs button, .sidesel button, .chipsel button, .chips button, .qbtn button, .tk-mode, .tk-mode button,
+  .tk-lev, .field, .field input, .field select, .ctx, .pill, .src, .badge, .mode-tag, .ghost, .trail-btn, .execute, .table td.mk .fills, .cp-row .mk button,
+  .mkt-spread, .acct-split, .pk-cats button, .cp-pop-cats button, .chart-mode, .chart-mode button, .ac-kpis, .ac-card, .auto-grid .card, .ax-hero, .ax-tile, .ax-card, .ax-cta, .ax-mcp, .ax-vs, .ax-trust > div,
+  .ma-list, .picker, .pk-card, .modal, .tk-peek, .fund-tip, .ev-tip, .tf-menu, .theme-menu, .mode-menu) { border-radius: 2px; }
+/* tabs: light grey on dark grey, the picked one black on light grey */
+:root[data-theme="ambra"] :is(.sidesel, .chipsel, .kindsel, .tk-mode, .subtabs, .seg, .chart-mode, .pk-tabs, .pk-cats, .cp-pop-tabs, .cp-pop-cats) button:not(.active) { color: var(--text-2); }
+:root[data-theme="ambra"] :is(.views, .seg, .chipsel, .tk-mode, .chart-mode, .pk-cats, .cp-pop-cats, .ticket .kindsel:not(.tk-exec)) button.active { background: var(--tab-on); border-color: var(--tab-on); box-shadow: none; color: #000; }
+:root[data-theme="ambra"] .views button:not(.active):hover { background: var(--tab); }
+:root[data-theme="ambra"] :is(.subtabs, .pk-tabs, .cp-pop-tabs) button.active { border-color: var(--muted); }
+/* the symbol on screen: black on orange, as in the terminal's security field */
+:root[data-theme="ambra"] #mkSym { padding: 1px 7px; background: var(--muted); color: #000; }
+:root[data-theme="ambra"] .tk.active { background: var(--raised); box-shadow: inset 0 -2px 0 var(--muted); }
+/* the bars that head a section */
+:root[data-theme="ambra"] :is(.table th, .bottom .subtabs, .statusbar, .book-head) { background: var(--bar); }
+:root[data-theme="ambra"] :is(input, textarea)::placeholder { color: var(--faint); }
+:root[data-theme="ambra"] .fund-legend .sw.cum { background: var(--axis); }
+:root[data-theme="ambra"] :is(.tool, .mkt-spread, #advBtn:not(.active)) { color: var(--text-2); }
+:root[data-theme="ambra"] .cp-row .tm small { color: var(--faint); }
+:root[data-theme="ambra"] .ticket #advBtn.active { background: var(--tab-on); color: #000; }
+:root[data-theme="ambra"] .pubbar { background: #80081a; border-color: #80081a; color: #fafafa; }
+:root[data-theme="ambra"] .pubbar :is(a, .xbtn) { color: #fafafa; }

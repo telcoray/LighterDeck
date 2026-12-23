@@ -117,7 +117,7 @@ window.addEventListener("resize", applyChartFont);
 function chartTheme() {
   return {
     // panes: the indicators' own (RSI, MACD, ATR) under the candles, split by a line in the theme's colour
-    layout: { textColor: cssVar("--muted"), panes: { separatorColor: cssVar("--line"), separatorHoverColor: cssVar("--line-2") } },
+    layout: { textColor: cssVar("--axis") || cssVar("--muted"), panes: { separatorColor: cssVar("--line"), separatorHoverColor: cssVar("--line-2") } },
     grid: { vertLines: { color: cssVar("--chart-grid") }, horzLines: { color: cssVar("--chart-grid") } },
     rightPriceScale: { borderColor: cssVar("--line") },
     timeScale: { borderColor: cssVar("--line") },
@@ -2856,7 +2856,7 @@ async function loadFundingHistory() {
     fundView.chart.subscribeCrosshairMove(fundTip);
   }
   fundView.chart.applyOptions({ ...chartTheme(), leftPriceScale: { visible: innerWidth > 640 } }); // phones: room for the chart, cumulative still drawn
-  fundView.cum.applyOptions({ color: cssVar("--muted") });
+  fundView.cum.applyOptions({ color: cssVar("--axis") || cssVar("--muted") });
   fundView.rate.applyOptions({ topLineColor: C.green, bottomLineColor: C.red, topFillColor1: "transparent", topFillColor2: "transparent",
     bottomFillColor1: "transparent", bottomFillColor2: C.red + "22" });
   const rows = await api(`/funding?market_id=${m.id}&days=${days}`).catch(() => null);
