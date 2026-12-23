@@ -60,3 +60,18 @@ check("amount and payment day", spy["amount"] == 1.99 and spy["pays"] == D(40), 
 check("a stock's unusual payout is high; no payment day yet", aapl["unusual"] and aapl["impact_by"] == {"sym:AAPL": "High"} and "pays" not in aapl, aapl)
 check("an answer that is no list", dividends.parse({"Note": "x"}) is None and dividends.parse([]) is None and dividends.parse({"data": [{"amount": "None"}]}) == [])
 json.dumps(list(ev.values()))
+
+# the calendar itself: dividends don't wait for the other sources, and a silent Nasdaq is left alone after three days
+import config
+config.ALPHAVANTAGE_API_KEY = None  # nothing to ask: only what is kept
+cal = econ.Calendar(); cal.dividends = d; cal.stock_symbols = lambda: {"AAPL"}
+asyncio.run(cal.refresh_dividends())
+asyncio.run(cal.refresh_dividends())
+check("in the calendar, once each", sorted(e["title"] for e in cal.listing() if e["source"] == econ.DIVIDENDS and e["ts"] > time.time()) == ["AAPL ex-dividend", "SPY ex-dividend"])
+tried = []
+async def fetch(s, url, as_json=False):
+    if "nasdaq" in url: tried.append(url)
+cal._fetch = fetch
+asyncio.run(cal.refresh())
+check("three tries, then no more", len(tried) == 3, len(tried))
+check("the other sources' round keeps the dividends", any(e["source"] == econ.DIVIDENDS for e in cal.listing()))

@@ -129,7 +129,7 @@ async def lifespan(app):
         await go.start()
         if api.signer:
             go.set_deck_key(config.ACCOUNT_INDEX, config.API_KEY_INDEX, config.API_PRIVATE_KEY)
-    tasks = [asyncio.create_task(t) for t in (markets_loop(), feed.run(), calendar.run(), engine.run(), broadcast_loop(), pair_watch_loop(), visitor_pair_watch_loop(), recent_funding_loop())]
+    tasks = [asyncio.create_task(t) for t in (markets_loop(), feed.run(), calendar.run(), calendar.run_dividends(), engine.run(), broadcast_loop(), pair_watch_loop(), visitor_pair_watch_loop(), recent_funding_loop())]
     if config.ENGINE_FAST and not go:
         tasks.append(asyncio.create_task(book.run()))
     await users.start()

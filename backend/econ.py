@@ -629,10 +629,16 @@ class Calendar:
                 found += korea_trade_events(today - timedelta(days=35), today + timedelta(days=OFFICIAL_HORIZON_DAYS))
                 stocks = self.stock_symbols()
                 if stocks:
+                    silent = 0  # days in a row without an answer: Nasdaq refuses or hangs, and each try can take 20 seconds
                     for n in range(-35, EARNINGS_AHEAD_DAYS + 1):
                         day = today + timedelta(days=n)
                         if day.weekday() < 5:
-                            found += parse_earnings(day, await self._fetch(s, NASDAQ_EARNINGS.format(day), as_json=True), stocks)
+                            data = await self._fetch(s, NASDAQ_EARNINGS.format(day), as_json=True)
+                            silent = 0 if data else silent + 1
+                            if silent == 3:
+                                log.warning("earnings: Nasdaq doesn't answer, the ones already known stay")
+                                break
+                            found += parse_earnings(day, data, stocks)
                             await asyncio.sleep(0.3)  # one gentle request at a time
                 if bea and fomc:
                     self._official_at = time.time()
@@ -647,16 +653,28 @@ class Calendar:
                     if time.time() - 35 * 86400 <= e["ts"] <= horizon:
                         self.events[e["id"]] = e
                 log.info("official calendar: %d events", len(found))
-            await self.dividends.refresh(s)
-
-        # made again every time from what is kept: a date that moved leaves no old copy
-        self.events = {k: v for k, v in self.events.items() if v.get("source") != DIVIDENDS}
-        self.events.update({e["id"]: e for e in dividend_events(self.dividends, datetime.now(EASTERN).date() - timedelta(days=35))})
 
         merge_notable(self.events)
         cutoff = time.time() - 35 * 86400  # keep ~5 weeks of history
         self.events = {k: v for k, v in self.events.items() if v["ts"] >= cutoff}
         CACHE.write_text(json.dumps(list(self.events.values())))
+
+    async def refresh_dividends(self):
+        """On its own, not after the other sources: a slow one doesn't hold the dividends back."""
+        async with aiohttp.ClientSession(headers={"User-Agent": "LighterDeck/1.0 (personal calendar)"}) as s:
+            await self.dividends.refresh(s)
+        # made again every time from what is kept: a date that moved leaves no old copy
+        self.events = {k: v for k, v in self.events.items() if v.get("source") != DIVIDENDS}
+        self.events.update({e["id"]: e for e in dividend_events(self.dividends, datetime.now(EASTERN).date() - timedelta(days=35))})
+        CACHE.write_text(json.dumps(list(self.events.values())))
+
+    async def run_dividends(self):
+        while True:
+            try:
+                await self.refresh_dividends()
+            except Exception as e:
+                log.warning("dividends not refreshed: %s", type(e).__name__)
+            await asyncio.sleep(REFRESH_SECONDS)
 
     async def run(self):
         while True:
