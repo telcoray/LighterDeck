@@ -2155,7 +2155,8 @@ function syncBinanceFeed() {
   if (key === bnFeed.key && bnFeed.ws && bnFeed.ws.readyState <= 1) return;
   if (bnFeed.ws) { const ws = bnFeed.ws; bnFeed.ws = null; ws.onclose = ws.onmessage = null; try { ws.close(); } catch {} }
   bnFeed.key = key;
-  const ws = new WebSocket(`wss://fstream.binance.com/stream?streams=${key}`);
+  // klines live under /market: without it Binance still accepts the socket, but never sends anything
+  const ws = new WebSocket(`wss://fstream.binance.com/market/stream?streams=${key}`);
   bnFeed.ws = ws;
   ws.onmessage = (ev) => {
     let msg;
