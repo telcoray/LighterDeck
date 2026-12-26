@@ -12,8 +12,21 @@ const LANGS = [
   { id: "zh", name: "简体中文", english: "Chinese (Simplified)", short: "中", locale: "zh-CN" },
   { id: "ko", name: "한국어", english: "Korean", short: "KO", locale: "ko-KR" },
 ];
-// other languages translate the English text (i18n-zh.js, i18n-ko.js fill this in); what they miss shows in English
+// other languages translate the English text (i18n-zh.js, i18n-ko.js fill this in on demand); what they miss shows in English
 const DICTS = {};
+const LANG_FILES = { zh: "i18n-zh.js?v=646", ko: "i18n-ko.js?v=646" };
+const langLoading = {};
+function loadLangDict(id) {
+  const src = LANG_FILES[id];
+  if (!src || DICTS[id]) return Promise.resolve();
+  if (langLoading[id]) return langLoading[id];
+  return (langLoading[id] = new Promise((ok) => {
+    const s = document.createElement("script");
+    s.src = src;
+    s.onload = s.onerror = () => ok();
+    document.head.appendChild(s);
+  }));
+}
 const localeOf = (id) => (LANGS.find((l) => l.id === id) || LANGS[0]).locale;
 let LANG = (() => {
   // first visit: the browser's language when LighterDeck has it, English otherwise
@@ -1523,7 +1536,9 @@ function translateDom(root = document.body) {
       el.setAttribute(attr, tr(orig) ?? orig);
     });
   }
-  document.documentElement.classList.remove("i18n-pending"); // reveal the page (see index.html)
+  if (LANG === "it" || LANG === "en" || DICTS[LANG]) {
+    document.documentElement.classList.remove("i18n-pending"); // reveal the page (see index.html)
+  }
 }
 
 // switch language in place: static text is re-translated, dynamic parts re-render via the hook
@@ -1533,6 +1548,11 @@ function setLang(id) {
   LANG = id;
   LOCALE = localeOf(LANG);
   try { localStorage.setItem("ld.lang", JSON.stringify(id)); } catch {}
+  if (LANG_FILES[id] && !DICTS[id]) {
+    loadLangDict(id).then(() => { if (LANG === id) { translateDom(); onLangChange(); } });
+    return;
+  }
   translateDom();
   onLangChange();
 }
+if (LANG_FILES[LANG]) loadLangDict(LANG).then(() => { translateDom(); onLangChange(); });

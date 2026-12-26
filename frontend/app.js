@@ -10887,9 +10887,18 @@ function wirePnlModal() {
   };
   $("#pnlGif").onclick = async () => {
     const btn = $("#pnlGif");
-    if (!pnlActiveItems().length || typeof PnlGif === "undefined") return;
+    if (!pnlActiveItems().length) return;
     btn.classList.add("b-busy");
     try {
+      if (typeof PnlGif === "undefined") {
+        await new Promise((ok, no) => {
+          const s = document.createElement("script");
+          s.src = "pnl_gif.js?v=3";
+          s.onload = ok; s.onerror = no;
+          document.head.appendChild(s);
+        }).catch(() => {});
+        if (typeof PnlGif === "undefined") return;
+      }
       await new Promise((r) => setTimeout(r, 20)); // let button paint busy state
       const { W: w, H: h } = pnlCardDims();
       const off = document.createElement("canvas");

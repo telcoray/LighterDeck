@@ -226,13 +226,18 @@ async def auth(request: Request, call_next):
     elif response.status_code == 200 and config.PUBLIC_MODE and not config.DASH_TOKEN and request.method == "GET":
         # the public site: what is the same for every visitor is kept by Cloudflare for a short while, so the
         # first load is answered near the visitor instead of from Tokyo. Browsers still revalidate it.
-        edge = (300 if path in ("/robots.txt", "/sitemap.xml") else
-                60 if path in ("/", "/about", "/security", "/terms") or path.startswith("/trade/") else
-                30 if path == "/api/info" else
-                10 if path == "/api/candles" else
-                2 if path == "/api/tick" else 0)
+        edge = (
+            "public, max-age=604800, stale-while-revalidate=86400" if path.startswith("/logos/") else
+            "public, max-age=600, stale-while-revalidate=1800" if path.startswith("/og/") else
+            "public, max-age=300, stale-while-revalidate=600" if path in ("/robots.txt", "/sitemap.xml", "/api/calendar") else
+            "public, max-age=120, stale-while-revalidate=300" if path == "/api/funding" else
+            "public, max-age=60, stale-while-revalidate=300" if path in ("/", "/about", "/security", "/terms") or path.startswith("/trade/") else
+            "public, max-age=30, stale-while-revalidate=60" if path == "/api/info" else
+            "public, max-age=10, stale-while-revalidate=20" if path == "/api/candles" else
+            "public, max-age=2, stale-while-revalidate=5" if path == "/api/tick" else ""
+        )
         if edge:
-            response.headers["Cloudflare-CDN-Cache-Control"] = f"public, max-age={edge}"
+            response.headers["Cloudflare-CDN-Cache-Control"] = edge
     response.headers.setdefault("Cache-Control", "no-cache")
     # pages: revalidated by their ETag only. A date isn't enough: a copy the browser got between a commit and
     # its deploy looked newer than the deployed file, and the browser kept the old page on reload.
