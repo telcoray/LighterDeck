@@ -561,6 +561,7 @@ class Panel {
     this.last = null;
     if (this.loadedSym !== m.symbol) {
       this.loadedSym = m.symbol;
+      this.fitPrices();
       this.data = new Map();
       this.series.setData([]);
       this.vol.setData([]);
@@ -587,6 +588,10 @@ class Panel {
     this.drawIndicators();
     this.renderLegend();
   }
+
+  // the scale follows the candles again: a chart dragged up or down keeps its prices fixed, and on another market
+  // those are the old one's (ETH on BTC's prices: an empty chart)
+  fitPrices() { this.chart.priceScale("right").applyOptions({ autoScale: true }); }
 
   // the last 600 candles, or null when the request failed or timed out (it is tried again)
   fetchCandles(m) {
@@ -647,6 +652,7 @@ class Panel {
     this.last = null;
     if (this.loadedSym !== this.cfg.symbol) {
       this.loadedSym = this.cfg.symbol;
+      this.fitPrices();
       this.data = new Map();
       this.series.setData([]);
       this.vol.setData([]);
