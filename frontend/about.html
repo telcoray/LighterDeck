@@ -101,243 +101,294 @@
 }
 </script>
 <style>
-  html, body { height: auto; overflow: auto; }
-  body { display: block; font-family: var(--ui); line-height: 1.6; color: var(--text); background: var(--bg); }
-  .ld-wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+  html, body { height: auto; overflow: visible; }
+  html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+  body { display: block; font: 16px/1.6 var(--ui); color: var(--text-2); overflow-x: clip; }
+  a { color: inherit; }
+  h1, h2, h3 { color: var(--text); font-weight: 600; text-wrap: balance; margin: 0; }
+  h2 { font-size: clamp(26px, 3.2vw, 38px); line-height: 1.12; letter-spacing: -.025em; }
+  h3 { font-size: 17px; line-height: 1.35; }
+  p { margin: 0; text-wrap: pretty; }
+  code { font-family: var(--mono); font-size: .9em; color: var(--text); overflow-wrap: anywhere; }
+  :focus-visible { outline: 2px solid var(--green); outline-offset: 3px; border-radius: 3px; }
+  .ab-w { max-width: 1240px; margin: 0 auto; padding: 0 clamp(18px, 4vw, 40px); }
 
-  /* top nav */
-  .ld-nav { position: sticky; top: 0; z-index: 20; backdrop-filter: blur(10px); background: color-mix(in srgb, var(--bg) 86%, transparent); border-bottom: 1px solid var(--line); }
-  .ld-nav-in { max-width: 1040px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; gap: 18px; }
-  .ld-brand { display: inline-flex; align-items: center; gap: 8px; color: var(--text); text-decoration: none; font-weight: 600; font-size: 15px; }
-  .ld-links { display: flex; align-items: center; gap: 16px; margin-left: 8px; }
-  .ld-links a { color: var(--text-2); text-decoration: none; font-size: 13px; }
-  .ld-links a:hover { color: var(--text); }
-  .ld-grow { flex: 1; }
+  .ab-nav { position: sticky; top: 0; z-index: 20; background: var(--bg); border-bottom: 1px solid var(--line); }
+  .ab-nav .ab-w { display: flex; align-items: center; gap: 28px; min-height: 60px; }
+  .ab-brand { display: inline-flex; align-items: center; gap: 9px; margin-right: auto; color: var(--text); font-weight: 600; text-decoration: none; }
+  .ab-nav nav { display: flex; gap: 26px; font-size: 14px; }
+  .ab-nav nav a, .ab-foot a { text-decoration: none; }
+  .ab-nav nav a:hover, .ab-foot a:hover { color: var(--text); }
 
-  /* buttons */
-  .ld-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 8px 15px; border-radius: var(--r); font-size: 13px; font-weight: 600; text-decoration: none; border: 1px solid var(--line-2); color: var(--text); background: var(--surface); transition: border-color .15s, background .15s, transform .1s; cursor: pointer; }
-  .ld-btn:hover { border-color: var(--line-3); background: var(--surface-2, var(--surface)); }
-  .ld-btn.primary { background: var(--green); color: #06130f; border-color: transparent; }
-  .ld-btn.primary:hover { filter: brightness(1.06); }
-  .ld-btn.lg { padding: 11px 20px; font-size: 14px; }
+  .ab-btn { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border: 1px solid var(--line-3); border-radius: var(--r); color: var(--text); font-size: 15px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+  .ab-btn:hover { background: var(--raised); }
+  .ab-btn.ab-go { background: var(--green); border-color: var(--green); color: var(--green-ink); }
+  .ab-btn.ab-go:hover { background: color-mix(in srgb, var(--green) 88%, white); }
+  .ab-nav .ab-btn { min-height: 38px; padding: 0 16px; font-size: 14px; }
+  .ab-btns { display: flex; flex-wrap: wrap; gap: 12px; }
+  .ab-more { color: var(--green); font-weight: 500; text-underline-offset: 4px; text-decoration-thickness: 1px; }
 
-  /* hero */
-  .ld-hero { padding: 64px 0 44px; text-align: center; }
-  .ld-badge { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--surface); color: var(--text-2); font-size: 12px; font-family: var(--mono); margin-bottom: 18px; }
-  .ld-badge i { width: 7px; height: 7px; border-radius: 50%; background: var(--green); display: inline-block; }
-  .ld-hero h1 { font-size: clamp(30px, 5vw, 48px); line-height: 1.12; letter-spacing: -0.025em; margin: 0 auto 16px; max-width: 780px; font-weight: 700; }
-  .ld-hero p.lede { font-size: clamp(15px, 2vw, 17px); color: var(--text-2); max-width: 660px; margin: 0 auto 28px; }
-  .ld-cta-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 26px; }
-  .ld-trust { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 22px; color: var(--muted); font-size: 12.5px; }
-  .ld-trust span { display: inline-flex; align-items: center; gap: 6px; }
-  .ld-trust b { color: var(--text-2); font-weight: 500; }
+  /* a piece of a 1600x900 screenshot: --x --y --cw --ch are its corner and size in the picture's own pixels */
+  .ab-shot { position: relative; margin: 0; overflow: hidden; border: 1px solid var(--line-2); border-radius: 10px; background: #07090c; aspect-ratio: var(--cw) / var(--ch); }
+  .ab-shot img { position: absolute; top: 0; left: 0; display: block; width: calc(1600 / var(--cw) * 100%); height: auto; max-width: none;
+    transform: translate(calc(var(--x) / -1600 * 100%), calc(var(--y) / -900 * 100%)); }
 
-  /* sections */
-  .ld-sec { padding: 44px 0; border-top: 1px solid var(--line); }
-  .ld-sec-head { max-width: 640px; margin-bottom: 26px; }
-  .ld-sec-head .k { font-family: var(--mono); font-size: 11.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--green); margin-bottom: 6px; display: block; }
-  .ld-sec-head h2 { font-size: clamp(21px, 3vw, 28px); line-height: 1.2; margin: 0 0 8px; letter-spacing: -0.015em; }
-  .ld-sec-head p { margin: 0; color: var(--text-2); font-size: 14.5px; }
+  .ab-hero { padding-top: clamp(40px, 6vw, 76px); background: linear-gradient(var(--bg), var(--raised)); }
+  .ab-hero-top { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 28px 64px; align-items: end; }
+  .ab-hero h1 { font-size: clamp(36px, 5.2vw, 64px); line-height: 1.02; letter-spacing: -.04em; }
+  .ab-hero p { margin-bottom: 24px; font-size: 17px; max-width: 54ch; }
+  .ab-hero .ab-shot { --x: 0; --y: 0; --cw: 1600; --ch: 878; margin-top: clamp(32px, 4.4vw, 56px); border-bottom: 0; border-radius: 12px 12px 0 0; box-shadow: 0 -20px 90px -30px color-mix(in srgb, var(--green) 32%, transparent); }
 
-  /* feature grid */
-  .ld-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-  .ld-card { padding: 18px 18px 20px; border: 1px solid var(--line-2); border-radius: var(--r); background: var(--surface); display: flex; flex-direction: column; gap: 8px; }
-  .ld-card h3 { margin: 0; font-size: 15px; font-weight: 600; color: var(--text); }
-  .ld-card p { margin: 0; font-size: 13.5px; color: var(--text-2); }
-  .ld-card .tag { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: auto; padding-top: 6px; }
+  .ab-facts { border-block: 1px solid var(--line-2); }
+  .ab-facts .ab-w { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ab-facts p { padding: 26px 28px; font-size: 15px; }
+  .ab-facts p + p { border-left: 1px solid var(--line-2); }
+  .ab-facts p:first-child { padding-left: 0; }
+  .ab-facts b { display: block; color: var(--text); font-size: 18px; font-weight: 600; }
 
-  /* steps */
-  .ld-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-  .ld-step { padding: 18px; border: 1px solid var(--line); border-radius: var(--r); background: color-mix(in srgb, var(--surface) 65%, transparent); }
-  .ld-step .num { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 999px; border: 1px solid var(--line-2); font-family: var(--mono); font-size: 12px; color: var(--green); margin-bottom: 10px; }
-  .ld-step h3 { margin: 0 0 6px; font-size: 15px; }
-  .ld-step p { margin: 0; font-size: 13.5px; color: var(--text-2); }
+  .ab-sec { padding: clamp(56px, 7.5vw, 100px) 0; }
+  .ab-alt { background: var(--surface); border-block: 1px solid var(--line); }
+  .ab-split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 36px clamp(36px, 6vw, 88px); align-items: center; }
+  .ab-split.ab-flip { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+  .ab-split.ab-top { align-items: start; }
+  .ab-txt > * + * { margin-top: 18px; }
+  .ab-chart { --x: 0; --y: 164; --cw: 650; --ch: 322; }
+  .ab-ticket { --x: 1301; --y: 76; --cw: 299; --ch: 363; }
+  .ab-cal { --x: 290; --y: 180; --cw: 700; --ch: 435; }
+  .ab-mk { --x: 24; --y: 222; --cw: 860; --ch: 464; }
 
-  /* market pills */
-  .ld-pills { display: flex; flex-wrap: wrap; gap: 8px; }
-  .ld-pill { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 1px solid var(--line-2); border-radius: var(--r); background: var(--surface); color: var(--text); text-decoration: none; font-family: var(--mono); font-size: 12.5px; }
-  .ld-pill:hover { border-color: var(--green); color: var(--green); }
-  .ld-pill small { color: var(--muted); font-family: var(--ui); font-size: 11.5px; }
+  .ab-rows { margin: 28px 0 0; }
+  .ab-rows > div { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 4px 24px; padding: 15px 0; border-top: 1px solid var(--line-2); }
+  .ab-rows dt { color: var(--text); font-weight: 600; }
+  .ab-rows dd { margin: 0; }
 
-  /* security banner */
-  .ld-box { padding: 22px 24px; border: 1px solid var(--line-2); border-radius: var(--r); background: var(--surface); display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 20px; align-items: center; }
-  .ld-box h2 { margin: 0 0 8px; font-size: 20px; }
-  .ld-box p { margin: 0 0 12px; font-size: 14px; color: var(--text-2); }
-  .ld-box ul { margin: 0; padding-left: 18px; color: var(--text-2); font-size: 13.5px; }
-  .ld-box li { margin: 5px 0; }
-  .ld-box a { color: var(--green); }
+  .ab-spread { margin: 0; }
+  .ab-spread svg { display: block; width: 100%; height: auto; }
+  .ab-spread path { fill: none; stroke: var(--line-3); }
+  .ab-spread .ab-band { fill: color-mix(in srgb, var(--blue) 7%, transparent); }
+  .ab-spread .ab-g { stroke-dasharray: 2 6; } .ab-spread .ab-sd { stroke: var(--blue); stroke-dasharray: 6 5; }
+  .ab-spread .ab-ratio { stroke: var(--text); stroke-width: 2; stroke-linejoin: round; }
+  .ab-spread .ab-hi { fill: var(--red); } .ab-spread .ab-lo { fill: var(--green); }
+  .ab-spread text { fill: var(--muted); font: 13px var(--mono); }
+  .ab-spread figcaption { margin-top: 10px; font-size: 14px; color: var(--muted); }
 
-  /* faq */
-  .ld-faq { display: grid; gap: 10px; max-width: 820px; }
-  .ld-faq details { border: 1px solid var(--line-2); border-radius: var(--r); background: var(--surface); padding: 13px 16px; }
-  .ld-faq summary { cursor: pointer; font-weight: 600; font-size: 14.5px; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  .ld-faq summary::-webkit-details-marker { display: none; }
-  .ld-faq summary::after { content: "+"; font-family: var(--mono); color: var(--muted); font-size: 16px; }
-  .ld-faq details[open] summary::after { content: "−"; color: var(--green); }
-  .ld-faq details p { margin: 10px 0 0; font-size: 13.5px; color: var(--text-2); }
-  .ld-faq a { color: var(--green); }
+  .ab-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ab-two > div { padding-right: clamp(28px, 5vw, 72px); }
+  .ab-two > div + div { padding: 0 0 0 clamp(28px, 5vw, 72px); border-left: 1px solid var(--line-2); }
+  .ab-cmd { margin: 24px 0 0; padding: 16px 18px; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--line-2); border-radius: var(--r); background: var(--bg); font: 13.5px/1.6 var(--mono); color: var(--text); }
 
-  /* bottom cta */
-  .ld-final { padding: 48px 24px; margin: 20px 0 40px; text-align: center; border: 1px solid var(--line-2); border-radius: var(--r); background: var(--surface); }
-  .ld-final h2 { margin: 0 0 10px; font-size: 24px; }
-  .ld-final p { margin: 0 auto 22px; max-width: 560px; color: var(--text-2); font-size: 14.5px; }
+  .ab-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px 48px; margin: 44px 0 0; padding: 0; list-style: none; counter-reset: n; }
+  .ab-steps li { counter-increment: n; }
+  .ab-steps li::before { content: counter(n); display: block; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--line-3); color: var(--green); font: 500 30px/1 var(--mono); }
+  .ab-steps p { margin-top: 8px; font-size: 15px; }
 
-  /* footer */
-  .ld-foot { border-top: 1px solid var(--line); padding: 24px 0 42px; color: var(--muted); font-size: 12.5px; }
-  .ld-foot-in { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
-  .ld-foot-links { display: flex; flex-wrap: wrap; gap: 16px; }
-  .ld-foot-links a { color: var(--text-2); text-decoration: none; }
-  .ld-foot-links a:hover { color: var(--text); }
+  .ab-go-to { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; margin-top: 26px; }
+  .ab-go-to a { display: flex; justify-content: space-between; align-items: center; min-height: 46px; border-top: 1px solid var(--line-2); font-size: 14px; text-decoration: none; }
+  .ab-go-to b { color: var(--text); font: 500 16px var(--mono); }
+  .ab-go-to a:hover b { color: var(--green); }
+  .ab-links { display: flex; flex-wrap: wrap; gap: 10px 26px; }
+
+  .ab-faq details { border-top: 1px solid var(--line-2); }
+  .ab-faq details:last-child { border-bottom: 1px solid var(--line-2); }
+  .ab-faq summary { display: flex; justify-content: space-between; gap: 20px; padding: 18px 0; color: var(--text); font-size: 17px; font-weight: 500; cursor: pointer; list-style: none; }
+  .ab-faq summary::-webkit-details-marker { display: none; }
+  .ab-faq summary::after { content: "+"; font: 400 22px/1.2 var(--mono); color: var(--muted); }
+  .ab-faq details[open] summary::after { content: "−"; }
+  .ab-faq details p { padding: 0 44px 22px 0; }
+  .ab-faq p a, .ab-steps a { color: var(--green); }
+
+  .ab-end { background: var(--green); color: var(--green-ink); }
+  .ab-end .ab-w { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 28px 48px; padding-block: clamp(48px, 6vw, 80px); }
+  .ab-end h2 { color: inherit; font-size: clamp(30px, 4.4vw, 52px); letter-spacing: -.035em; }
+  .ab-end p { margin-top: 12px; max-width: 52ch; }
+  .ab-end .ab-btn { border-color: var(--green-ink); color: var(--green-ink); }
+  .ab-end .ab-btn:hover { background: color-mix(in srgb, var(--green-ink) 12%, transparent); }
+  .ab-end .ab-btn.ab-go { background: var(--green-ink); color: var(--green); }
+  .ab-end .ab-btn.ab-go:hover { background: color-mix(in srgb, var(--green-ink) 86%, white); }
+  .ab-end :focus-visible { outline-color: var(--green-ink); }
+
+  .ab-foot { padding: 30px 0 44px; font-size: 14px; }
+  .ab-foot .ab-w { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px 32px; }
+  .ab-foot nav { display: flex; flex-wrap: wrap; gap: 10px 22px; }
 
   @media (max-width: 860px) {
-    .ld-grid, .ld-steps, .ld-box { grid-template-columns: minmax(0, 1fr); }
-    .ld-links { display: none; }
-    .ld-hero { padding: 42px 0 32px; }
+    .ab-nav nav { display: none; }
+    .ab-hero-top, .ab-split, .ab-split.ab-flip, .ab-two, .ab-steps { grid-template-columns: minmax(0, 1fr); }
+    .ab-split.ab-flip > .ab-shot, .ab-split.ab-flip > .ab-spread { order: 2; }
+    .ab-two > div, .ab-two > div + div { padding: 0; border: 0; }
+    .ab-two > div + div { margin-top: 44px; padding-top: 44px; border-top: 1px solid var(--line-2); }
+    .ab-ticket { max-width: 420px; }
   }
+  @media (max-width: 600px) {
+    .ab-hero .ab-shot { --y: 76; --cw: 650; --ch: 410; }
+    .ab-cal { --cw: 400; --ch: 348; }
+    .ab-mk { --x: 90; --cw: 500; --ch: 350; }
+    .ab-facts .ab-w { grid-template-columns: minmax(0, 1fr); }
+    .ab-facts p, .ab-facts p:first-child { padding: 18px 0; }
+    .ab-facts p + p { border-left: 0; border-top: 1px solid var(--line-2); }
+    .ab-rows > div { grid-template-columns: minmax(0, 1fr); }
+    .ab-btns .ab-btn { flex: 1 1 auto; justify-content: center; }
+    .ab-faq details p { padding-right: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 </style>
 </head>
 <body>
 
-<header class="ld-nav">
-  <div class="ld-nav-in">
-    <a class="ld-brand" href="/"><img src="/logo.svg?v=1" alt="" width="22" height="22">LighterDeck</a>
-    <nav class="ld-links" aria-label="Primary">
+<header class="ab-nav">
+  <div class="ab-w">
+    <a class="ab-brand" href="/"><img src="/logo.svg?v=1" alt="" width="24" height="24">LighterDeck</a>
+    <nav aria-label="Primary">
       <a href="#features">Features</a>
       <a href="#how-it-works">How it works</a>
       <a href="#security">Security</a>
       <a href="#faq">FAQ</a>
       <a href="https://github.com/telcoray/LighterDeck" target="_blank" rel="noopener">GitHub</a>
     </nav>
-    <div class="ld-grow"></div>
-    <a class="ld-btn primary" href="/">Open Terminal →</a>
+    <a class="ab-btn ab-go" href="/">Open terminal</a>
   </div>
 </header>
 
-<main class="ld-wrap">
-  <section class="ld-hero">
-    <span class="ld-badge"><i></i>Open-source · Lighter Core &amp; Robinhood · Go order engine</span>
-    <h1>A trading terminal built for Lighter perpetuals.</h1>
-    <p class="lede">Trade with up to four charts, drag-on-chart orders, native SL/TP, server-side trailing stops, pair trading, a market-aware macro calendar, and instant paper trading — with your API key kept in your browser.</p>
-    <div class="ld-cta-row">
-      <a class="ld-btn primary lg" href="/">Open Terminal →</a>
-      <a class="ld-btn lg" href="/markets">Explore Markets</a>
-      <a class="ld-btn lg" href="https://github.com/telcoray/LighterDeck" target="_blank" rel="noopener">Source on GitHub</a>
-    </div>
-    <div class="ld-trust">
-      <span><b>Non-custodial</b> · keys stay in your browser</span>
-      <span><b>Free</b> · open source (MIT), zero fee on Standard accounts</span>
-      <span><b>No signup</b> · live paper trading out of the box</span>
+<main>
+  <section class="ab-hero">
+    <div class="ab-w">
+      <div class="ab-hero-top">
+        <h1>A trading terminal built for Lighter perpetuals</h1>
+        <div>
+          <p>Up to four charts, orders you drag on the candles, trailing stops that run on the server, pair trading and a calendar for each market. Your API key stays in your browser.</p>
+          <div class="ab-btns">
+            <a class="ab-btn ab-go" href="/">Open terminal</a>
+            <a class="ab-btn" href="https://github.com/telcoray/LighterDeck" target="_blank" rel="noopener">Source on GitHub</a>
+          </div>
+        </div>
+      </div>
+      <figure class="ab-shot"><img src="/shots/trade.webp" width="1600" height="900" alt="The LighterDeck terminal: BTC, ETH, SPY and LIT charts beside the order ticket with its stop-loss and take-profit"></figure>
     </div>
   </section>
 
-  <section class="ld-sec" id="features">
-    <div class="ld-sec-head">
-      <span class="k">Features</span>
-      <h2>Everything around the order ticket, in one fast workspace</h2>
-      <p>Designed for active perpetual traders who want execution speed, clear chart feedback, and automation without giving up custody.</p>
-    </div>
-    <div class="ld-grid">
-      <article class="ld-card">
-        <h3>Multi-chart &amp; drag-on-chart orders</h3>
-        <p>Run 1, 2, or 4 synchronized charts across 14 timeframes. Place limit orders, stop-loss, take-profit, and price alerts right on the candles, and drag lines to modify them. Advanced mode adds indicators (SMA, EMA, Bollinger, VWAP, RSI, MACD, ATR, Funding), drawing tools, and big-trade bubbles.</p>
-        <span class="tag">TradingView Lightweight Charts · 1m to 1M</span>
-      </article>
-      <article class="ld-card">
-        <h3>Advanced orders &amp; Go automations</h3>
-        <p>Send native OTO/OTOCO stop-loss and take-profit with your entry, or use trailing stops, breakeven, scaled exits (2–5 TPs), TWAP (passive, mid, aggressive), Scale, Chase Limit, Iceberg, Basket, and conditional orders — executed by a low-latency Go order engine running next to Lighter.</p>
-        <span class="tag">Go engine · order-book reactive</span>
-      </article>
-      <article class="ld-card">
-        <h3>Pair trading &amp; spread charts</h3>
-        <p>Chart any ratio like <code>ETH/BTC</code> or <code>LIT/HYPE</code> with z-score bands, hedge ratio (β), return correlation (ρ), and half-life. Execute both legs in one click (50/50 or β-weighted), monitor combined PnL, and set stop-loss or take-profit directly on the spread ratio.</p>
-        <span class="tag">Ratio charts · z-score · one-click legs</span>
-      </article>
-      <article class="ld-card">
-        <h3>Event calendar per market</h3>
-        <p>Follow the catalysts that actually move each market: macro releases, Fed meetings, EIA/API crude &amp; gas storage, stock earnings and dividends, Deribit BTC/ETH option expiries, and exchange sessions — plotted directly on the chart with optional release or breakout trades.</p>
-        <span class="tag">Macro · Energy · Earnings · Expiries</span>
-      </article>
-      <article class="ld-card">
-        <h3>Paper trading on live prices</h3>
-        <p>Test strategies with simulated capital on Lighter's live feed without creating an account. Market and limit fills, SL/TP, scaled exits, trailing stops, hourly funding, and liquidations run locally in your browser — and time away is replayed from historical candles.</p>
-        <span class="tag">Zero setup · instant sandbox</span>
-      </article>
-      <article class="ld-card">
-        <h3>Read-only MCP for AI agents</h3>
-        <p>Connect Claude, ChatGPT, or any MCP client to <code>/mcp</code> to inspect live markets, tickers, funding history, order books, candles, calendar events, and order ticket previews — strictly read-only, with no API key or account data required.</p>
-        <span class="tag">https://lighterdeck.xyz/mcp</span>
-      </article>
+  <section class="ab-facts" aria-label="At a glance">
+    <div class="ab-w">
+      <p><b>Non-custodial</b>Keys stay in your browser</p>
+      <p><b>Free and open source</b>MIT license, zero fee on Standard accounts</p>
+      <p><b>No signup</b>Live paper trading out of the box</p>
     </div>
   </section>
 
-  <section class="ld-sec" id="how-it-works">
-    <div class="ld-sec-head">
-      <span class="k">Getting started</span>
-      <h2>From zero to trading in under a minute</h2>
-      <p>Start in Paper mode with one click, then connect a Lighter API key only when you are ready to send real orders.</p>
-    </div>
-    <div class="ld-steps">
-      <div class="ld-step">
-        <span class="num">1</span>
-        <h3>Open the terminal</h3>
-        <p>Go straight to <a href="/" style="color:var(--green)">lighterdeck.xyz</a>. Charts, order book, funding history, calendar, and paper trading work immediately with no account required.</p>
-      </div>
-      <div class="ld-step">
-        <span class="num">2</span>
-        <h3>Connect a Lighter API key</h3>
-        <p>Create or paste a Lighter API key in the top bar. Orders are signed locally in your browser via Lighter's official WebAssembly signer and sent directly to Lighter.</p>
-      </div>
-      <div class="ld-step">
-        <span class="num">3</span>
-        <h3>Enable automations (optional)</h3>
-        <p>Want trailing stops, scaled TPs, or event trades to run while your tab is closed? Turn on Automations with a separate, encrypted automation key — or self-host your own deck.</p>
+  <section class="ab-sec" id="features">
+    <div class="ab-w ab-split ab-flip">
+      <figure class="ab-shot ab-chart"><img src="/shots/trade.webp" width="1600" height="900" alt="BTC one-hour chart with the take-profit and stop-loss prices marked on its axis" loading="lazy"></figure>
+      <div class="ab-txt">
+        <h2>Trade straight from the chart</h2>
+        <p>Run 1, 2 or 4 charts across 14 timeframes. Place limit orders, stop-loss, take-profit and price alerts right on the candles, then drag the lines to change them.</p>
+        <p>Advanced mode adds indicators (SMA, EMA, Bollinger, VWAP, RSI, MACD, ATR, Funding), drawing tools and big-trade bubbles.</p>
       </div>
     </div>
   </section>
 
-  <section class="ld-sec">
-    <div class="ld-sec-head">
-      <span class="k">Jump straight in</span>
-      <h2>Popular markets &amp; views</h2>
-      <p>Every market and view has its own direct link so you can bookmark or share a setup.</p>
-    </div>
-    <div class="ld-pills">
-      <a class="ld-pill" href="/trade/BTC">BTC <small>Crypto</small></a>
-      <a class="ld-pill" href="/trade/ETH">ETH <small>Crypto</small></a>
-      <a class="ld-pill" href="/trade/SOL">SOL <small>Crypto</small></a>
-      <a class="ld-pill" href="/trade/LIT">LIT <small>Lighter</small></a>
-      <a class="ld-pill" href="/trade/XAU">XAU <small>Gold</small></a>
-      <a class="ld-pill" href="/trade/WTI">WTI <small>Oil</small></a>
-      <a class="ld-pill" href="/trade/SPY">SPY <small>S&amp;P 500</small></a>
-      <a class="ld-pill" href="/trade/NVDA">NVDA <small>Equity</small></a>
-      <a class="ld-pill" href="/markets">All Markets →</a>
-      <a class="ld-pill" href="/calendar">Event Calendar →</a>
-      <a class="ld-pill" href="/automations">Automations →</a>
-    </div>
-  </section>
-
-  <section class="ld-sec" id="security">
-    <div class="ld-box">
+  <section class="ab-sec ab-alt">
+    <div class="ab-w ab-split ab-flip ab-top">
       <div>
-        <h2>Security &amp; non-custodial architecture</h2>
-        <p>LighterDeck never touches your funds and never asks for your wallet seed phrase or private key. The entire codebase is open source on GitHub so you can audit how every order is signed.</p>
-        <a class="ld-btn" href="/security">Read the full Security page →</a>
+        <h2>Orders that keep working after you send them</h2>
+        <dl class="ab-rows">
+          <div><dt>Protection</dt><dd>Native stop-loss and take-profit sent with your entry (OTO/OTOCO), trailing stops and breakeven</dd></div>
+          <div><dt>Exits</dt><dd>Scaled take-profits, from 2 to 5 levels, each closing its share of the position</dd></div>
+          <div><dt>Execution</dt><dd>TWAP (passive, mid or aggressive), Scale, Chase Limit, Iceberg, Basket and conditional orders</dd></div>
+          <div><dt>Engine</dt><dd>Automations run in an order engine written in Go, next to Lighter, that reacts to the order book</dd></div>
+        </dl>
       </div>
-      <ul>
-        <li><b>Browser-only signing:</b> your trading API key stays in your browser and signs with Lighter's official <code>lighter-go</code> WASM signer.</li>
-        <li><b>Strict Content-Security-Policy:</b> blocks third-party scripts and only permits connections to LighterDeck and Lighter.</li>
-        <li><b>Separate automation key:</b> only if you opt into background automations, encrypted at rest with AES-256-GCM and deleted when disabled.</li>
-        <li><b>Self-hostable:</b> run your own private instance locally or on a VPS behind an SSH tunnel.</li>
-      </ul>
+      <figure class="ab-shot ab-ticket"><img src="/shots/trade.webp" width="1600" height="900" alt="The order ticket: margin mode, side, leverage, size and stop-loss" loading="lazy"></figure>
     </div>
   </section>
 
-  <section class="ld-sec" id="faq">
-    <div class="ld-sec-head">
-      <span class="k">FAQ</span>
-      <h2>Common questions</h2>
+  <section class="ab-sec">
+    <div class="ab-w ab-split">
+      <div class="ab-txt">
+        <h2>Trade one market against another</h2>
+        <p>Chart any ratio, like <code>ETH/BTC</code> or <code>LIT/HYPE</code>, with z-score bands, hedge ratio (β), correlation (ρ) and half-life.</p>
+        <p>Open both legs in one click, 50/50 or weighted by β, follow their combined PnL, and set a stop-loss or take-profit on the ratio itself.</p>
+      </div>
+      <figure class="ab-spread"><svg viewBox="0 0 620 320" role="img" aria-label="Diagram of a spread chart: the ETH/BTC ratio moving between its z-score bands"><rect class="ab-band" x="0" y="48" width="564" height="224"/><path class="ab-sd" d="M0 48H564"/><text x="576" y="52">+2σ</text><path class="ab-g" d="M0 104H564"/><text x="576" y="108">+1σ</text><path class="ab-mean" d="M0 160H564"/><text x="576" y="164">mean</text><path class="ab-g" d="M0 216H564"/><text x="576" y="220">−1σ</text><path class="ab-sd" d="M0 272H564"/><text x="576" y="276">−2σ</text><path class="ab-ratio" d="M4.0 161.6L7.7 157.8L11.5 148.6L15.2 154.6L18.9 167.8L22.7 167.6L26.4 162.3L30.1 151.6L33.9 164.0L37.6 175.9L41.3 167.6L45.0 162.4L48.8 147.5L52.5 139.4L56.2 142.4L60.0 146.8L63.7 123.7L67.4 130.0L71.2 140.5L74.9 153.3L78.6 153.1L82.4 152.4L86.1 156.4L89.8 157.4L93.6 155.0L97.3 148.9L101.0 139.6L104.8 139.6L108.5 158.7L112.2 152.2L115.9 166.5L119.7 167.4L123.4 180.7L127.1 178.6L130.9 184.2L134.6 164.6L138.3 117.6L142.1 107.2L145.8 89.3L149.5 93.9L153.3 88.1L157.0 73.9L160.7 68.3L164.5 58.8L168.2 52.8L171.9 58.0L175.7 47.7L179.4 51.5L183.1 29.4L186.8 32.2L190.6 23.3L194.3 21.8L198.0 26.6L201.8 45.7L205.5 47.6L209.2 60.0L213.0 58.0L216.7 62.2L220.4 70.7L224.2 87.0L227.9 87.0L231.6 89.9L235.4 81.2L239.1 92.7L242.8 94.2L246.6 95.9L250.3 99.6L254.0 103.7L257.7 107.6L261.5 118.5L265.2 132.3L268.9 138.9L272.7 135.4L276.4 123.4L280.1 117.8L283.9 112.0L287.6 109.4L291.3 107.8L295.1 111.3L298.8 108.8L302.5 97.0L306.3 106.4L310.0 118.4L313.7 103.9L317.4 107.2L321.2 103.2L324.9 100.6L328.6 117.3L332.4 98.4L336.1 102.8L339.8 122.0L343.6 133.7L347.3 150.3L351.0 174.8L354.8 189.5L358.5 198.1L362.2 198.8L366.0 203.3L369.7 213.5L373.4 210.4L377.2 227.7L380.9 228.5L384.6 226.2L388.3 237.5L392.1 261.9L395.8 275.4L399.5 261.6L403.3 246.5L407.0 223.1L410.7 226.3L414.5 219.7L418.2 207.5L421.9 204.3L425.7 222.4L429.4 208.5L433.1 181.6L436.9 169.9L440.6 177.6L444.3 179.8L448.1 175.7L451.8 150.4L455.5 145.5L459.2 145.9L463.0 132.5L466.7 136.0L470.4 120.7L474.2 131.1L477.9 138.5L481.6 133.8L485.4 122.9L489.1 120.4L492.8 121.5L496.6 142.7L500.3 151.2L504.0 157.9L507.8 163.2L511.5 157.3L515.2 160.7L519.0 153.2L522.7 153.1L526.4 156.9L530.1 156.1L533.9 152.4L537.6 145.0L541.3 151.0L545.1 154.2L548.8 167.7L552.5 151.7L556.3 138.7L560.0 142.5"/><circle class="ab-hi" cx="194.3" cy="21.8" r="5"/><circle class="ab-lo" cx="395.8" cy="275.4" r="5"/></svg><figcaption>How a spread chart reads: the ratio, its mean and its bands. Illustration, not market data.</figcaption></figure>
     </div>
-    <div class="ld-faq">
+  </section>
+
+  <section class="ab-sec ab-alt">
+    <div class="ab-w ab-split ab-flip">
+      <figure class="ab-shot ab-cal"><img src="/shots/calendar.webp" width="1600" height="900" alt="The event calendar: each release with its time, countdown, forecast and previous value" loading="lazy"></figure>
+      <div class="ab-txt">
+        <h2>Know what is about to move your market</h2>
+        <p>Macro releases, Fed meetings, EIA and API crude and gas storage, earnings and dividends, Deribit BTC and ETH option expiries, and exchange sessions.</p>
+        <p>Events are plotted on the chart, and you can set a trade for the release or for the breakout.</p>
+        <p><a class="ab-more" href="/calendar">Open the calendar</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="ab-sec">
+    <div class="ab-w ab-two">
+      <div class="ab-txt">
+        <h2>Practice on live prices</h2>
+        <p>Paper trading uses simulated money on Lighter's live feed, with no account. Market and limit fills, SL/TP, scaled exits, trailing stops, hourly funding and liquidations all run in your browser.</p>
+        <p>Time away is replayed from historical candles.</p>
+      </div>
+      <div class="ab-txt">
+        <h2>Ask your AI agent</h2>
+        <p>Claude, ChatGPT or any MCP client can read markets, funding, order books, candles and the calendar, and preview an order. It is read-only, with no API key or account data.</p>
+        <pre class="ab-cmd">claude mcp add --transport http lighterdeck https://lighterdeck.xyz/mcp</pre>
+      </div>
+    </div>
+  </section>
+
+  <section class="ab-sec ab-alt" id="how-it-works">
+    <div class="ab-w">
+      <h2>From zero to trading in under a minute</h2>
+      <ol class="ab-steps">
+        <li><h3>Open the terminal</h3><p>Go to <a href="/">lighterdeck.xyz</a>. Charts, order book, funding history, calendar and paper trading work right away, with no account.</p></li>
+        <li><h3>Connect a Lighter API key</h3><p>Create or paste a key in the top bar when you are ready for real orders. They are signed in your browser and sent directly to Lighter.</p></li>
+        <li><h3>Turn on automations, if you want them</h3><p>Trailing stops, scaled exits and event trades can run while your tab is closed, with a separate encrypted key or on your own server.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="ab-sec">
+    <div class="ab-w ab-split">
+      <div>
+        <h2>Crypto, stocks, gold and oil in one place</h2>
+        <div class="ab-go-to">
+          <a href="/trade/BTC"><b>BTC</b>Crypto</a>
+          <a href="/trade/ETH"><b>ETH</b>Crypto</a>
+          <a href="/trade/SOL"><b>SOL</b>Crypto</a>
+          <a href="/trade/LIT"><b>LIT</b>Lighter</a>
+          <a href="/trade/XAU"><b>XAU</b>Gold</a>
+          <a href="/trade/WTI"><b>WTI</b>Oil</a>
+          <a href="/trade/SPY"><b>SPY</b>S&amp;P 500</a>
+          <a href="/trade/NVDA"><b>NVDA</b>Equity</a>
+        </div>
+        <p class="ab-links" style="margin-top:22px"><a class="ab-more" href="/markets">All markets</a><a class="ab-more" href="/automations">Automations</a></p>
+      </div>
+      <figure class="ab-shot ab-mk"><img src="/shots/markets.webp" width="1600" height="900" alt="The markets table with price, 24-hour change, volume and open interest" loading="lazy"></figure>
+    </div>
+  </section>
+
+  <section class="ab-sec ab-alt" id="security">
+    <div class="ab-w ab-split ab-top">
+      <div class="ab-txt">
+        <h2>Your keys and your funds stay yours</h2>
+        <p>LighterDeck never touches your funds and never asks for your wallet's seed phrase or private key. The code is open, so you can check how every order is signed.</p>
+        <p><a class="ab-more" href="/security">Read the full security page</a></p>
+      </div>
+      <dl class="ab-rows" style="margin-top:0">
+        <div><dt>Signed locally</dt><dd>Your trading key stays in your browser and signs with Lighter's official <code>lighter-go</code> WebAssembly signer</dd></div>
+        <div><dt>Locked-down page</dt><dd>A strict Content-Security-Policy blocks third-party scripts and limits where the page can connect</dd></div>
+        <div><dt>Separate key</dt><dd>Only if you opt into automations: encrypted at rest with AES-256-GCM, deleted when you turn them off</dd></div>
+        <div><dt>Self-hostable</dt><dd>Run your own instance locally, or on a VPS behind an SSH tunnel</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="ab-sec" id="faq">
+    <div class="ab-w ab-split ab-top">
+      <h2>Common questions</h2>
+      <div class="ab-faq">
       <details open>
         <summary>Is LighterDeck free to use?</summary>
         <p>Yes. LighterDeck is open source (MIT license) and free on Lighter Standard accounts — including charts, indicators, pair trading, calendar, paper trading, and browser-signed orders.</p>
@@ -362,23 +413,28 @@
         <summary>Can I run LighterDeck on my own computer or server?</summary>
         <p>Yes. The full Python backend, vanilla JS frontend, and Go order engine are available on <a href="https://github.com/telcoray/LighterDeck" target="_blank" rel="noopener">GitHub</a> with setup instructions for local use and private VPS deployments.</p>
       </details>
+      </div>
     </div>
   </section>
 
-  <section class="ld-final">
-    <h2>Ready to trade on Lighter?</h2>
-    <p>Jump straight into the live multi-chart terminal — try Paper Trading first or connect your Lighter API key when ready.</p>
-    <div class="ld-cta-row" style="margin-bottom:0">
-      <a class="ld-btn primary lg" href="/">Open Terminal →</a>
-      <a class="ld-btn lg" href="https://discord.gg/KPNJxFQX9t" target="_blank" rel="noopener">Join Discord</a>
+  <section class="ab-end">
+    <div class="ab-w">
+      <div>
+        <h2>Ready to trade on Lighter?</h2>
+        <p>Try paper trading first, and connect your Lighter API key when you are ready.</p>
+      </div>
+      <div class="ab-btns">
+        <a class="ab-btn ab-go" href="/">Open terminal</a>
+        <a class="ab-btn" href="https://discord.gg/KPNJxFQX9t" target="_blank" rel="noopener">Join Discord</a>
+      </div>
     </div>
   </section>
 </main>
 
-<footer class="ld-foot">
-  <div class="ld-wrap ld-foot-in">
-    <span>LighterDeck · Open-source trading terminal for Lighter perpetuals</span>
-    <div class="ld-foot-links">
+<footer class="ab-foot">
+  <div class="ab-w">
+    <span>LighterDeck, open-source trading terminal for Lighter perpetuals</span>
+    <nav aria-label="Footer">
       <a href="/">Terminal</a>
       <a href="/markets">Markets</a>
       <a href="/calendar">Calendar</a>
@@ -387,7 +443,7 @@
       <a href="/terms">Terms</a>
       <a href="https://github.com/telcoray/LighterDeck" target="_blank" rel="noopener">GitHub</a>
       <a href="https://discord.gg/KPNJxFQX9t" target="_blank" rel="noopener">Discord</a>
-    </div>
+    </nav>
   </div>
 </footer>
 
