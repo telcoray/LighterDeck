@@ -42,6 +42,10 @@ function barStart(tf, ts) {
   const secs = TF_SECS[tf];
   return Math.floor(ts / secs) * secs;
 }
+function nextBarStart(tf, t) {
+  if (tf === "1M") { const d = new Date(t * 1000); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) / 1000; }
+  return t + TF_SECS[tf];
+}
 // up and down: the theme's own green and red (read when used, so a theme change carries over)
 const C = { get green() { return cssVar("--green") || "#2bd9a4"; }, get red() { return cssVar("--red") || "#f2546d"; } };
 
@@ -578,6 +582,10 @@ class Panel {
     this.series.setData(candles);
     this.vol.setData(candles.map((c) => ({ time: c.time, value: c.volume, color: c.close >= c.open ? "rgba(43,217,164,.28)" : "rgba(242,84,109,.28)" })));
     this.last = candles[candles.length - 1] || null;
+    this.loadedAt = Date.now();
+    this.tickAt = this.loadedAt;
+    this.loadedBar = barStart(this.cfg.tf, Math.floor(this.loadedAt / 1000));
+    this.loadedStale = !!(this.last && this.loadedBar > nextBarStart(this.cfg.tf, this.last.time));
     viewLog(this, "setData");
     this.keepGap();
     viewLog(this, "keepGap after load");
@@ -680,6 +688,10 @@ class Panel {
     this.series.setData(candles);
     this.vol.setData([]);
     this.last = candles[candles.length - 1] || null;
+    this.loadedAt = Date.now();
+    this.tickAt = this.loadedAt;
+    this.loadedBar = barStart(this.cfg.tf, Math.floor(this.loadedAt / 1000));
+    this.loadedStale = !!(this.last && this.loadedBar > nextBarStart(this.cfg.tf, this.last.time));
     this.keepGap();
     this.drawZ();
     this.drawIndicators();
@@ -1012,6 +1024,16 @@ class Panel {
     this.z = sd ? (this.last.close - mean) / sd : 0;
   }
 
+  // one or more whole candles are missing between the last bar on the chart and the current one:
+  // reload the history instead of drawing one giant bar across the gap. When the server itself had no
+  // newer bar (a closed market over the weekend), wait a minute before asking again so it doesn't loop.
+  hasGap(barTime) {
+    if (!this.last || barTime <= nextBarStart(this.cfg.tf, this.last.time)) return false;
+    if (this.loadedBar === barTime) return false;
+    if (this.loadedStale && Date.now() - (this.loadedAt || 0) < 60000) return false;
+    return true;
+  }
+
   tickPair() {
     const [a, b] = this.pair;
     const pa = prices[a.id], pb = prices[b.id];
@@ -1019,6 +1041,7 @@ class Panel {
     if (!xa || !xb || !this.last) return;
     const price = xa / xb;
     const barTime = barStart(this.cfg.tf, Math.floor(Date.now() / 1000));
+    if (this.hasGap(barTime)) { viewLog(this, "reload after bar gap"); this.load(); return; }
     if (barTime > this.last.time) {
       const prev = this.last.close; // a new bar opens where the last one closed, as Lighter's candles do
       this.last = { time: barTime, open: prev, high: Math.max(prev, price), low: Math.min(prev, price), close: price };
@@ -1033,18 +1056,20 @@ class Panel {
   tick() {
     this.keepGap();
     if (!this.last && this.loadingAt && Date.now() - this.loadingAt > 30000) { this.load(); return; }
+    if (!this.last) return;
     // no tick for a while: the page was frozen or asleep, and the candles of that time are missing. They are read
     // again in one go, rather than a bar opened now next to the old last one (and everything since put on it)
     const idle = this.tickAt && Date.now() - this.tickAt > 30000;
     this.tickAt = Date.now();
-    if (idle && this.last) { viewLog(this, "reload after a pause"); this.load(); return; }
+    if (idle) { viewLog(this, "reload after a pause"); this.load(); return; }
     if (this.pair) return this.tickPair();
     const m = this.market;
     const p = m && prices[m.id];
-    if (!p || !this.last) return;
+    if (!p) return;
     const price = p.mark || p.last; // the mark moves between trades, as on Lighter's chart (history merges it too)
     if (!price) return;
     const barTime = barStart(this.cfg.tf, Math.floor(Date.now() / 1000));
+    if (this.hasGap(barTime)) { viewLog(this, "reload after bar gap"); this.load(); return; }
     if (barTime > this.last.time) {
       // a new bar opens where the last one closed, as Lighter's candles do (no step between them), and the bar
       // just closed is read again from Lighter in a moment: built here from the prices that came in, it can lack
@@ -7404,9 +7429,14 @@ function addLogs(entries) {
 }
 
 // ================= live socket =================
+let wsDownAt = 0, onWake = null;
 function connect() {
   const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws?token=${encodeURIComponent(TOKEN)}`);
-  ws.onopen = () => setStatus(true);
+  ws.onopen = () => {
+    setStatus(true);
+    if (wsDownAt && Date.now() - wsDownAt > 15000 && onWake) onWake();
+    wsDownAt = 0;
+  };
   // ticks that piled up while the page was frozen (a background tab, a computer asleep) come in all at once:
   // only the newest is applied, with the log lines of all of them, instead of playing them back one by one
   let queued = null;
@@ -7417,7 +7447,7 @@ function connect() {
     queued = msg;
     setTimeout(() => { const m = queued; queued = null; onTick(m); }, 0);
   };
-  ws.onclose = () => { setStatus(false); setTimeout(connect, 2000); };
+  ws.onclose = () => { if (!wsDownAt) wsDownAt = Date.now(); setStatus(false); setTimeout(connect, 2000); };
 }
 // a tick: from the live socket every second, or the snapshot the page asked for while it opened
 function onTick(msg) {
@@ -9993,15 +10023,19 @@ async function init() {
   // - a phone or a background tab: the page was hidden for a while;
   // - a computer that slept with the page in view: the timers stopped, so a 5-second beat comes late;
   // - a page the browser froze or kept in its back/forward cache and brings back as it was.
-  const wake = () => {
+  let wakeAt = 0;
+  const wake = (force = false) => {
+    if (!force && Date.now() - wakeAt < 1000) return;
+    wakeAt = Date.now();
     panels.forEach((p) => p.load());
     if (chartEls.orders && info.trading) fetchOpenOrders(true).catch(() => {});
     loadCalendar().catch(() => {});
   };
-  let hiddenAt = 0, beat = Date.now();
+  onWake = () => wake(true);
+  let hiddenAt = document.hidden ? Date.now() : 0, beat = Date.now();
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) { hiddenAt = Date.now(); return; }
-    if (!hiddenAt || Date.now() - hiddenAt < 15000) return;
+    if (document.hidden) { hiddenAt ||= Date.now(); return; }
+    if (!hiddenAt || Date.now() - hiddenAt < 15000) { hiddenAt = 0; return; }
     hiddenAt = 0;
     beat = Date.now();
     wake();
@@ -10009,8 +10043,12 @@ async function init() {
   setInterval(() => {
     const gap = Date.now() - beat;
     beat = Date.now();
-    if (gap > 30000 && !document.hidden) wake();
+    if (gap > 30000) {
+      if (document.hidden) hiddenAt ||= Date.now() - gap;
+      else wake();
+    }
   }, 5000);
+  addEventListener("online", () => { beat = Date.now(); wake(true); });
   addEventListener("pageshow", (e) => { if (e.persisted) { beat = Date.now(); wake(); } });
   document.addEventListener("resume", () => { beat = Date.now(); wake(); }); // Chromium: a frozen page thawed
 }
