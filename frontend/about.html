@@ -128,16 +128,17 @@
   .ab-btns { display: flex; flex-wrap: wrap; gap: 12px; }
   .ab-more { color: var(--green); font-weight: 500; text-underline-offset: 4px; text-decoration-thickness: 1px; }
 
-  /* a piece of a 1600x900 screenshot: --x --y --cw --ch are its corner and size in the picture's own pixels */
-  .ab-shot { position: relative; margin: 0; overflow: hidden; border: 1px solid var(--line-2); border-radius: 10px; background: #07090c; aspect-ratio: var(--cw) / var(--ch); }
-  .ab-shot img { position: absolute; top: 0; left: 0; display: block; width: calc(1600 / var(--cw) * 100%); height: auto; max-width: none;
-    transform: translate(calc(var(--x) / -1600 * 100%), calc(var(--y) / -900 * 100%)); }
+  /* a piece of a screenshot, 1600x900 unless --iw --ih say otherwise: --x --y --cw --ch are its corner and size in
+     the picture's own pixels */
+  .ab-shot { --iw: 1600; --ih: 900; position: relative; margin: 0; overflow: hidden; border: 1px solid var(--line-2); border-radius: 10px; background: #07090c; aspect-ratio: var(--cw) / var(--ch); }
+  .ab-shot img { position: absolute; top: 0; left: 0; display: block; width: calc(var(--iw) / var(--cw) * 100%); height: auto; max-width: none;
+    transform: translate(calc(var(--x) / var(--iw) * -100%), calc(var(--y) / var(--ih) * -100%)); }
 
   .ab-hero { padding-top: clamp(40px, 6vw, 76px); background: linear-gradient(var(--bg), var(--raised)); }
   .ab-hero-top { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 28px 64px; align-items: end; }
   .ab-hero h1 { font-size: clamp(36px, 5.2vw, 64px); line-height: 1.02; letter-spacing: -.04em; }
   .ab-hero p { margin-bottom: 24px; font-size: 17px; max-width: 54ch; }
-  .ab-hero .ab-shot { --x: 0; --y: 0; --cw: 1600; --ch: 878; margin-top: clamp(32px, 4.4vw, 56px); border-bottom: 0; border-radius: 12px 12px 0 0; box-shadow: 0 -20px 90px -30px color-mix(in srgb, var(--green) 32%, transparent); }
+  .ab-hero .ab-shot { --iw: 1200; --ih: 760; --x: 0; --y: 0; --cw: 1200; --ch: 736; margin-top: clamp(32px, 4.4vw, 56px); border-bottom: 0; border-radius: 12px 12px 0 0; box-shadow: 0 -20px 90px -30px color-mix(in srgb, var(--green) 32%, transparent); }
 
   .ab-facts { border-block: 1px solid var(--line-2); }
   .ab-facts .ab-w { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -220,7 +221,7 @@
     .ab-ticket { max-width: 420px; }
   }
   @media (max-width: 600px) {
-    .ab-hero .ab-shot { --y: 76; --cw: 650; --ch: 410; }
+    .ab-hero .ab-shot { --y: 153; --cw: 450; --ch: 277; }
     .ab-cal { --cw: 400; --ch: 348; }
     .ab-mk { --x: 90; --cw: 500; --ch: 350; }
     .ab-facts .ab-w { grid-template-columns: minmax(0, 1fr); }
@@ -262,7 +263,7 @@
           </div>
         </div>
       </div>
-      <figure class="ab-shot"><img src="/shots/trade.webp?v=3" width="1600" height="900" alt="The LighterDeck terminal: BTC, ETH, SPY and LIT charts beside the order ticket with its stop-loss and take-profit"></figure>
+      <figure class="ab-shot"><img src="/shots/hero.webp" width="1200" height="760" alt="The LighterDeck terminal: BTC, ETH, SPY and LIT charts beside the order ticket with its stop-loss and take-profit"></figure>
     </div>
   </section>
 
@@ -276,7 +277,7 @@
 
   <section class="ab-sec" id="features">
     <div class="ab-w ab-split ab-flip">
-      <figure class="ab-shot ab-chart"><img src="/shots/trade.webp?v=3" width="1600" height="900" alt="BTC one-hour chart with the take-profit and stop-loss prices marked on its axis" loading="lazy"></figure>
+      <figure class="ab-shot ab-chart"><img src="/shots/trade.webp?v=4" width="1600" height="900" alt="BTC one-hour chart with the take-profit and stop-loss prices marked on its axis" loading="lazy"></figure>
       <div class="ab-txt">
         <h2>Trade straight from the chart</h2>
         <p>Run 1, 2 or 4 charts across 14 timeframes. Place limit orders, stop-loss, take-profit and price alerts right on the candles, then drag the lines to change them.</p>
@@ -297,7 +298,7 @@
           <div><dt>Engine</dt><dd>Automations run in an order engine written in Go, next to Lighter, that reacts to the order book</dd></div>
         </dl>
       </div>
-      <figure class="ab-shot ab-ticket"><img src="/shots/trade.webp?v=3" width="1600" height="900" alt="The order ticket: margin mode, side, leverage, size and stop-loss" loading="lazy"></figure>
+      <figure class="ab-shot ab-ticket"><img src="/shots/trade.webp?v=4" width="1600" height="900" alt="The order ticket: margin mode, side, leverage, size and stop-loss" loading="lazy"></figure>
     </div>
   </section>
 
@@ -314,7 +315,7 @@
 
   <section class="ab-sec ab-alt">
     <div class="ab-w ab-split ab-flip">
-      <figure class="ab-shot ab-cal"><img src="/shots/calendar.webp?v=2" width="1600" height="900" alt="The event calendar: each release with its time, countdown, forecast and previous value" loading="lazy"></figure>
+      <figure class="ab-shot ab-cal"><img src="/shots/calendar.webp?v=3" width="1600" height="900" alt="The event calendar: each release with its time, countdown, forecast and previous value" loading="lazy"></figure>
       <div class="ab-txt">
         <h2>Know what is about to move your market</h2>
         <p>Macro releases, Fed meetings, EIA and API crude and gas storage, earnings and dividends, Deribit BTC and ETH option expiries, and exchange sessions.</p>
@@ -366,7 +367,7 @@
         </div>
         <p class="ab-links" style="margin-top:22px"><a class="ab-more" href="/markets">All markets</a><a class="ab-more" href="/automations">Automations</a></p>
       </div>
-      <figure class="ab-shot ab-mk"><img src="/shots/markets.webp?v=2" width="1600" height="900" alt="The markets table with price, 24-hour change, volume and open interest" loading="lazy"></figure>
+      <figure class="ab-shot ab-mk"><img src="/shots/markets.webp?v=3" width="1600" height="900" alt="The markets table with price, 24-hour change, volume and open interest" loading="lazy"></figure>
     </div>
   </section>
 
