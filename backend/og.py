@@ -123,3 +123,23 @@ def site_card(bars=None, last_label=""):
     d.text(_p(600, 470), "LighterDeck", font=name, fill=TEXT, anchor="mm")
     d.text(_p(600, 534), "A trading terminal for Lighter", font=_font("inter-600.ttf", 28), fill=MUTED, anchor="mm")
     return _png(img)
+
+
+def about_card(screenshot):
+    """The About page's card: what LighterDeck is, beside a piece of its Trade screen running off the corner."""
+    img = _ground((820, 330), 420, 0.6)
+    x, y, k = 590, 92, 1.16  # where the picture starts, and how much it is enlarged
+    w, h = W + 20 - x, H + 20 - y  # past the card's edges, so only the top left corner shows
+    piece = Image.open(screenshot).convert("RGB").crop((0, 76, round(w / k), 76 + round(h / k))).resize((w * S, h * S), Image.LANCZOS)
+    mask = Image.new("L", piece.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, w * S, h * S], radius=16 * S, fill=255)
+    img.paste(piece, _p(x, y), mask)
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([_p(x, y), _p(x + w, y + h)], radius=16 * S, outline=(58, 74, 95), width=2 * S)
+    _logo(d, 50, 84, 0.9)
+    d.text(_p(118, 113), "LighterDeck", font=_font("inter-600.ttf", 34), fill=TEXT, anchor="lm")
+    title = _font("inter-700.ttf", 66)
+    for i, row in enumerate(("A trading", "terminal built", "for Lighter", "perpetuals")):
+        d.text(_p(62, 206 + i * 74), row, font=title, fill=TEXT)
+    d.text(_p(64, 540), "Open source. Keys stay with you.", font=_font("inter-600.ttf", 27), fill=TEXT2)
+    return _png(img)
