@@ -6,39 +6,82 @@
  },
  "releases": [
   {
-   "v": null,
-   "from": "2026-12-14",
-   "date": "2026-12-19",
-   "intro": "Multi-device API key management with cross-key preferences sync, smarter charts with crosshair sync, free vertical panning and clustered liquidations, a unified top-bar mode menu, and a read-only MCP server.",
+   "v": "0.11.0",
+   "date": "2026-12-26",
+   "intro": "Binance's prices and funding beside Lighter's, PnL cards to share, preferences and API keys that follow you across devices, dividends in the calendar, a read-only MCP server for AI agents, and an Advanced tour of what LighterDeck adds.",
    "tags": [
+    "Binance overlay",
+    "PnL cards",
     "Devices & keys",
     "Crosshair sync",
-    "Bubble clustering",
-    "Free pan",
-    "MCP server"
+    "Dividends",
+    "MCP server",
+    "Advanced tour"
    ],
    "groups": [
     {
+     "h": "Fees",
+     "items": [
+      "**A 1 bp (0.01%) LighterDeck fee on Plus and Advanced accounts,** on filled orders, maker and taker, opening and closing, automations included. It is added to Lighter's fees and shown in the ticket's estimate; you approve it with a wallet signature. **Standard accounts and paper trading stay free.** The details are in the Terms."
+     ]
+    },
+    {
      "h": "Charts",
      "items": [
-      "**Crosshair mode and multi-chart sync:** choose Off, Normal or Magnet (OHLC) in the Indicators menu, with thicker 2px lines and cross-chart sync (vertical time line across different markets, full time and price on the same market).",
-      "**Clustered big trades and liquidations:** overlapping circles on the same candle merge into one volume-weighted bubble with a `×N` badge and range tooltip, adapting automatically to zoom and timeframe.",
-      "**Free vertical panning:** dragging vertically on a chart unlocks auto-scale automatically so you can pan freely in every direction; double-click the price axis or press reset to re-fit."
+      "**Binance Futures beside Lighter:** its price on the chart and the spread between the two in basis points, in a pane of its own. In Advanced, from the Indicators menu; your browser reads Binance directly.",
+      "**Crosshair Off, Normal or Magnet,** from the toolbar on the left, in step across your charts: the same time on different markets, time and price on the same one.",
+      "**Big trades and liquidations that overlap** on a candle merge into one circle with a `×N` badge, and split again as you zoom in.",
+      "**Drag a chart up and down freely;** a double click on the price axis fits it again.",
+      "Candles missed while the computer slept or the connection dropped are loaded again.",
+      "**Thanks to GainsGoblin** for two fixes: Binance's live price streams again, and another market opens with its own price scale."
      ]
     },
     {
-     "h": "Keys & devices",
+     "h": "Funding and calendar",
      "items": [
-      "**Devices & API keys list** in Manage keys: shows all active Lighter API keys on your account, labels each device automatically (renamable inline across devices), warns when the same key is used on multiple devices, and links to Lighter to revoke keys.",
-      "**Cross-key preferences sync:** favourites, indicators, drawings, alerts and chart settings now sync across PC, laptop and phone even when each device uses its own API key.",
-      "**Unified mode & keys menu:** one top-bar button for Paper, Live and Auto, a cleaner Manage keys dialog, keeping your saved browser key when switching between Live and Paper, and in-place replacement for legacy Schnorr keys."
+      "**Binance's funding in the funding window:** current rate, next payment, the difference per hour and the history on the same chart.",
+      "**Ex-dividend dates** of the US stocks and ETFs on Lighter, with the amount and the payment day, under a new Dividends filter."
      ]
     },
     {
-     "h": "Automations & MCP",
+     "h": "PnL cards",
      "items": [
-      "**Read-only MCP server at `/mcp`:** connect AI assistants to inspect LighterDeck markets, funding, open interest, orderbooks and run `preview_order` simulations.",
-      "**Automations page rework:** cleaner layout with latency tiles and faster first-paint navigation."
+      "**An image to share** for open positions, pairs and closed trades, one or several together, with the market's candles. Copy it, or save it as a PNG or an animated GIF.",
+      "You choose what it shows: the amount in $, the prices, the chart and the funding."
+     ]
+    },
+    {
+     "h": "Account and keys",
+     "items": [
+      "**Your API keys and devices in one list,** in Manage keys, with a name for each and a warning when two devices use the same key.",
+      "**Preferences sync across devices with different API keys,** as long as the account is the same.",
+      "**One button in the top bar** for Paper, Live, keys and Auto. Switching to Paper and back keeps your browser's key.",
+      "**Old Schnorr keys** are pointed out and replaced in place, keeping trailing stops and rules: Lighter is retiring them.",
+      "Turning automations off for good also revokes their key on Lighter, and tells you if Lighter didn't confirm it."
+     ]
+    },
+    {
+     "h": "AI agents",
+     "items": [
+      "**A read-only MCP server at `/mcp`:** Claude, ChatGPT or any MCP client reads markets, funding, order books, candles and the calendar. No key, no account data, no orders.",
+      "**Order previews with a link** that opens the ticket already filled in. Nothing is sent until you check it and confirm."
+     ]
+    },
+    {
+     "h": "Around the screen",
+     "items": [
+      "**An Advanced tour,** beside Take a tour: pair trading, worked orders, event trades and the rest of what LighterDeck adds to Lighter.",
+      "**A new Automations page,** with one clear order and the latency measured live, and an About page.",
+      "A market whose position opens joins the favourites, first in line; a pair adds its spread.",
+      "Automatic alerts no longer fire again on a reload.",
+      "The Amber theme is closer to a professional terminal, and the top bar fits on one line on tablets."
+     ]
+    },
+    {
+     "h": "For your own deck",
+     "items": [
+      "`ALPHAVANTAGE_API_KEY`, a free key, turns on the dividends in the calendar (see the README).",
+      "Updated Python packages and Go 1.27.5: run `pip install -r backend/requirements.txt` and build the engine again. `deploy/update.sh` does both."
      ]
     }
    ]
