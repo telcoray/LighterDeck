@@ -10,6 +10,8 @@ import re
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
+from urllib.parse import quote
+from xml.sax.saxutils import escape as xml_escape
 
 from fastapi import FastAPI, HTTPException, Request, WebSocket
 from fastapi.responses import FileResponse, JSONResponse, Response
@@ -224,7 +226,8 @@ async def auth(request: Request, call_next):
     elif response.status_code == 200 and config.PUBLIC_MODE and not config.DASH_TOKEN and request.method == "GET":
         # the public site: what is the same for every visitor is kept by Cloudflare for a short while, so the
         # first load is answered near the visitor instead of from Tokyo. Browsers still revalidate it.
-        edge = (60 if path == "/" or path.startswith("/trade/") else
+        edge = (300 if path in ("/robots.txt", "/sitemap.xml") else
+                60 if path in ("/", "/about", "/security", "/terms") or path.startswith("/trade/") else
                 30 if path == "/api/info" else
                 10 if path == "/api/candles" else
                 2 if path == "/api/tick" else 0)
@@ -2114,6 +2117,42 @@ async def index():
     return FileResponse(FRONTEND / "index.html")
 
 
+@app.get("/about", include_in_schema=False)
+async def about():
+    return FileResponse(FRONTEND / "about.html")
+
+
+@app.get("/robots.txt", include_in_schema=False)
+async def robots_txt():
+    base = config.SITE_URL.rstrip("/")
+    body = f"User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: {base}/sitemap.xml\n"
+    return Response(body, media_type="text/plain; charset=utf-8")
+
+
+@app.get("/sitemap.xml", include_in_schema=False)
+async def sitemap_xml():
+    base = config.SITE_URL.rstrip("/")
+    static_urls = [
+        (f"{base}/", "1.0"),
+        (f"{base}/about", "0.9"),
+        (f"{base}/markets", "0.8"),
+        (f"{base}/calendar", "0.7"),
+        (f"{base}/automations", "0.7"),
+        (f"{base}/security", "0.6"),
+        (f"{base}/terms", "0.4"),
+    ]
+    market_urls = [
+        (f"{base}/trade/{quote(m.symbol, safe='')}", "0.7")
+        for m in sorted(api.markets.values(), key=lambda x: -x.volume_usd)
+    ]
+    rows = "\n".join(
+        f"  <url><loc>{xml_escape(u)}</loc><priority>{p}</priority></url>"
+        for u, p in static_urls + market_urls
+    )
+    body = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + rows + "\n</urlset>\n"
+    return Response(body, media_type="application/xml; charset=utf-8")
+
+
 @app.get("/terms", include_in_schema=False)
 async def terms():
     return FileResponse(FRONTEND / "terms.html")
@@ -2169,6 +2208,7 @@ async def trade_page(symbol: str):
         desc += f" Next: {(nxt['country'] + ' ') if nxt['country'] and (not nxt.get('assets') or nxt['country'] != 'USD') else ''}{nxt['title']}, {when}."
     url = f"{config.SITE_URL}/trade/{m.symbol}"
     html = html.replace("<title>LighterDeck</title>", f"<title>{title}</title>", 1)
+    html = html.replace('<link rel="canonical" href="https://lighterdeck.xyz/">', f'<link rel="canonical" href="{url}">', 1)
     for key, value in (("og:title", title), ("twitter:title", title), ("og:description", desc), ("twitter:description", desc),
                        ("description", desc), ("og:url", url), ("og:image", f"{config.SITE_URL}/og/{m.symbol}.png?v=3"),
                        ("twitter:image", f"{config.SITE_URL}/og/{m.symbol}.png?v=3"), ("og:image:alt", f"{m.symbol} on LighterDeck: price, 24h change and its last nine days")):

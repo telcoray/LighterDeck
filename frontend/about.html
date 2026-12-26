@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LighterDeck — Open-Source Trading Terminal for Lighter Perpetuals</title>
+<meta name="description" content="Open-source trading terminal for Lighter perpetual futures: multi-chart workspace, orders on chart, trailing stops, Chase &amp; Iceberg, pair trading, macro calendar, and paper trading. Non-custodial, free on Standard accounts.">
+<meta name="theme-color" content="#07090c">
+<link rel="canonical" href="https://lighterdeck.xyz/about">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="LighterDeck">
+<meta property="og:url" content="https://lighterdeck.xyz/about">
+<meta property="og:title" content="LighterDeck — Open-Source Trading Terminal for Lighter Perpetuals">
+<meta property="og:description" content="Multi-chart trading terminal for Lighter perpetuals: orders on chart, trailing stops, Chase &amp; Iceberg, pair trading, event calendar, and paper trading. Keys stay in your browser.">
+<meta property="og:image" content="https://lighterdeck.xyz/og.png?v=4">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="LighterDeck: open-source trading terminal for Lighter perpetuals">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="LighterDeck — Open-Source Trading Terminal for Lighter Perpetuals">
+<meta name="twitter:description" content="Multi-chart trading terminal for Lighter perpetuals: orders on chart, trailing stops, pair trading, event calendar, and paper trading.">
+<meta name="twitter:image" content="https://lighterdeck.xyz/og.png?v=4">
+<link rel="icon" href="/favicon.svg?v=1" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script>
+  try { document.documentElement.dataset.theme = JSON.parse(localStorage.getItem("ld.theme")) || "ghiaccio"; }
+  catch (e) { document.documentElement.dataset.theme = "ghiaccio"; }
+</script>
+<link rel="stylesheet" href="/style.css?v=678">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "name": "LighterDeck",
+      "url": "https://lighterdeck.xyz/",
+      "applicationCategory": "FinanceApplication",
+      "operatingSystem": "Web",
+      "isAccessibleForFree": true,
+      "license": "https://opensource.org/licenses/MIT",
+      "description": "Open-source trading terminal for Lighter perpetual futures with multi-chart workspace, drag-on-chart orders, trailing stops, pair trading, event calendar, and paper trading.",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
+      "sameAs": [
+        "https://github.com/telcoray/LighterDeck",
+        "https://discord.gg/KPNJxFQX9t"
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Is LighterDeck free to use?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. LighterDeck is open source under the MIT license and free on Lighter Standard accounts, including charts, paper trading, calendar, and browser-signed trading."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Do my Lighter API keys leave my browser?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. Your trading API key stays in your browser and signs orders locally using Lighter's official lighter-go WebAssembly signer. Signed orders go straight to Lighter's API."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I try LighterDeck without a Lighter account?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. Open the terminal directly to use Paper Trading with simulated funds on Lighter's live prices, including limit and market fills, SL/TP, trailing stops, and hourly funding."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How do automations work when my browser is closed?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Server-side automations (trailing stops, breakeven, scaled exits, Chase Limit, Iceberg, TWAP, and event trades) run in an order engine written in Go next to Lighter. Only if you enable them, you provide a separate dedicated automation key stored encrypted with AES-256-GCM."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I self-host LighterDeck?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. The full backend, frontend, and Go order engine are open source on GitHub and can be run locally or on your own server behind an SSH tunnel."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+<style>
+  html, body { height: auto; overflow: auto; }
+  body { display: block; font-family: var(--ui); line-height: 1.6; color: var(--text); background: var(--bg); }
+  .ld-wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+
+  /* top nav */
+  .ld-nav { position: sticky; top: 0; z-index: 20; backdrop-filter: blur(10px); background: color-mix(in srgb, var(--bg) 86%, transparent); border-bottom: 1px solid var(--line); }
+  .ld-nav-in { max-width: 1040px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; gap: 18px; }
+  .ld-brand { display: inline-flex; align-items: center; gap: 8px; color: var(--text); text-decoration: none; font-weight: 600; font-size: 15px; }
+  .ld-links { display: flex; align-items: center; gap: 16px; margin-left: 8px; }
+  .ld-links a { color: var(--text-2); text-decoration: none; font-size: 13px; }
+  .ld-links a:hover { color: var(--text); }
+  .ld-grow { flex: 1; }
+
+  /* buttons */
+  .ld-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 8px 15px; border-radius: var(--r); font-size: 13px; font-weight: 600; text-decoration: none; border: 1px solid var(--line-2); color: var(--text); background: var(--surface); transition: border-color .15s, background .15s, transform .1s; cursor: pointer; }
+  .ld-btn:hover { border-color: var(--line-3); background: var(--surface-2, var(--surface)); }
+  .ld-btn.primary { background: var(--green); color: #06130f; border-color: transparent; }
+  .ld-btn.primary:hover { filter: brightness(1.06); }
+  .ld-btn.lg { padding: 11px 20px; font-size: 14px; }
+
+  /* hero */
+  .ld-hero { padding: 64px 0 44px; text-align: center; }
+  .ld-badge { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--surface); color: var(--text-2); font-size: 12px; font-family: var(--mono); margin-bottom: 18px; }
+  .ld-badge i { width: 7px; height: 7px; border-radius: 50%; background: var(--green); display: inline-block; }
+  .ld-hero h1 { font-size: clamp(30px, 5vw, 48px); line-height: 1.12; letter-spacing: -0.025em; margin: 0 auto 16px; max-width: 780px; font-weight: 700; }
+  .ld-hero p.lede { font-size: clamp(15px, 2vw, 17px); color: var(--text-2); max-width: 660px; margin: 0 auto 28px; }
+  .ld-cta-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 26px; }
+  .ld-trust { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 22px; color: var(--muted); font-size: 12.5px; }
+  .ld-trust span { display: inline-flex; align-items: center; gap: 6px; }
+  .ld-trust b { color: var(--text-2); font-weight: 500; }
+
+  /* sections */
+  .ld-sec { padding: 44px 0; border-top: 1px solid var(--line); }
+  .ld-sec-head { max-width: 640px; margin-bottom: 26px; }
+  .ld-sec-head .k { font-family: var(--mono); font-size: 11.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--green); margin-bottom: 6px; display: block; }
+  .ld-sec-head h2 { font-size: clamp(21px, 3vw, 28px); line-height: 1.2; margin: 0 0 8px; letter-spacing: -0.015em; }
+  .ld-sec-head p { margin: 0; color: var(--text-2); font-size: 14.5px; }
+
+  /* feature grid */
+  .ld-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .ld-card { padding: 18px 18px 20px; border: 1px solid var(--line-2); border-radius: var(--r); background: var(--surface); display: flex; flex-direction: column; gap: 8px; }
+  .ld-card h3 { margin: 0; font-size: 15px; font-weight: 600; color: var(--text); }
+  .ld-card p { margin: 0; font-size: 13.5px; color: var(--text-2); }
+  .ld-card .tag { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: auto; padding-top: 6px; }
+
+  /* steps */
+  .ld-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .ld-step { padding: 18px; border: 1px solid var(--line); border-radius: var(--r); background: color-mix(in srgb, var(--surface) 65%, transparent); }
+  .ld-step .num { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 999px; border: 1px solid var(--line-2); font-family: var(--mono); font-size: 12px; color: var(--green); margin-bottom: 10px; }
+  .ld-step h3 { margin: 0 0 6px; font-size: 15px; }
+  .ld-step p { margin: 0; font-size: 13.5px; color: var(--text-2); }
+
+  /* market pills */
+  .ld-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+  .ld-pill { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 1px solid var(--line-2); border-radius: var(--r); background: var(--surface); color: var(--text); text-decoration: none; font-family: var(--mono); font-size: 12.5px; }
+  .ld-pill:hover { border-color: var(--green); color: var(--green); }
+  .ld-pill small { color: var(--muted); font-family: var(--ui); font-size: 11.5px; }
+
+  /* security banner */
+  .ld-box { padding: 22px 24px; border: 1px solid var(--line-2); border-radius: var(--r); background: var(--surface); display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 20px; align-items: center; }
+  .ld-box h2 { margin: 0 0 8px; font-size: 20px; }
+  .ld-box p { margin: 0 0 12px; font-size: 14px; color: var(--text-2); }
+  .ld-box ul { margin: 0; padding-left: 18px; color: var(--text-2); font-size: 13.5px; }
+  .ld-box li { margin: 5px 0; }
+  .ld-box a { color: var(--green); }
+
+  /* faq */
+  .ld-faq { display: grid; gap: 10px; max-width: 820px; }
+  .ld-faq details { border: 1px solid var(--line-2); border-radius: var(--r); background: var(--surface); padding: 13px 16px; }
+  .ld-faq summary { cursor: pointer; font-weight: 600; font-size: 14.5px; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .ld-faq summary::-webkit-details-marker { display: none; }
+  .ld-faq summary::after { content: "+"; font-family: var(--mono); color: var(--muted); font-size: 16px; }
+  .ld-faq details[open] summary::after { content: "−"; color: var(--green); }
+  .ld-faq details p { margin: 10px 0 0; font-size: 13.5px; color: var(--text-2); }
+  .ld-faq a { color: var(--green); }
+
+  /* bottom cta */
+  .ld-final { padding: 48px 24px; margin: 20px 0 40px; text-align: center; border: 1px solid var(--line-2); border-radius: var(--r); background: var(--surface); }
+  .ld-final h2 { margin: 0 0 10px; font-size: 24px; }
+  .ld-final p { margin: 0 auto 22px; max-width: 560px; color: var(--text-2); font-size: 14.5px; }
+
+  /* footer */
+  .ld-foot { border-top: 1px solid var(--line); padding: 24px 0 42px; color: var(--muted); font-size: 12.5px; }
+  .ld-foot-in { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+  .ld-foot-links { display: flex; flex-wrap: wrap; gap: 16px; }
+  .ld-foot-links a { color: var(--text-2); text-decoration: none; }
+  .ld-foot-links a:hover { color: var(--text); }
+
+  @media (max-width: 860px) {
+    .ld-grid, .ld-steps, .ld-box { grid-template-columns: minmax(0, 1fr); }
+    .ld-links { display: none; }
+    .ld-hero { padding: 42px 0 32px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="ld-nav">
+  <div class="ld-nav-in">
+    <a class="ld-brand" href="/"><img src="/logo.svg?v=1" alt="" width="22" height="22">LighterDeck</a>
+    <nav class="ld-links" aria-label="Primary">
+      <a href="#features">Features</a>
+      <a href="#how-it-works">How it works</a>
+      <a href="#security">Security</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://github.com/telcoray/LighterDeck" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+    <div class="ld-grow"></div>
+    <a class="ld-btn primary" href="/">Open Terminal →</a>
+  </div>
+</header>
+
+<main class="ld-wrap">
+  <section class="ld-hero">
+    <span class="ld-badge"><i></i>Open-source · Lighter Core &amp; Robinhood · Go order engine</span>
+    <h1>A trading terminal built for Lighter perpetuals.</h1>
+    <p class="lede">Trade with up to four charts, drag-on-chart orders, native SL/TP, server-side trailing stops, pair trading, a market-aware macro calendar, and instant paper trading — with your API key kept in your browser.</p>
+    <div class="ld-cta-row">
+      <a class="ld-btn primary lg" href="/">Open Terminal →</a>
+      <a class="ld-btn lg" href="/markets">Explore Markets</a>
+      <a class="ld-btn lg" href="https://github.com/telcoray/LighterDeck" target="_blank" rel="noopener">Source on GitHub</a>
+    </div>
+    <div class="ld-trust">
+      <span><b>Non-custodial</b> · keys stay in your browser</span>
+      <span><b>Free</b> · open source (MIT), zero fee on Standard accounts</span>
+      <span><b>No signup</b> · live paper trading out of the box</span>
+    </div>
+  </section>
+
+  <section class="ld-sec" id="features">
+    <div class="ld-sec-head">
+      <span class="k">Features</span>
+      <h2>Everything around the order ticket, in one fast workspace</h2>
+      <p>Designed for active perpetual traders who want execution speed, clear chart feedback, and automation without giving up custody.</p>
+    </div>
+    <div class="ld-grid">
+      <article class="ld-card">
+        <h3>Multi-chart &amp; drag-on-chart orders</h3>
+        <p>Run 1, 2, or 4 synchronized charts across 14 timeframes. Place limit orders, stop-loss, take-profit, and price alerts right on the candles, and drag lines to modify them. Advanced mode adds indicators (SMA, EMA, Bollinger, VWAP, RSI, MACD, ATR, Funding), drawing tools, and big-trade bubbles.</p>
+        <span class="tag">TradingView Lightweight Charts · 1m to 1M</span>
+      </article>
+      <article class="ld-card">
+        <h3>Advanced orders &amp; Go automations</h3>
+        <p>Send native OTO/OTOCO stop-loss and take-profit with your entry, or use trailing stops, breakeven, scaled exits (2–5 TPs), TWAP (passive, mid, aggressive), Scale, Chase Limit, Iceberg, Basket, and conditional orders — executed by a low-latency Go order engine running next to Lighter.</p>
+        <span class="tag">Go engine · order-book reactive</span>
+      </article>
+      <article class="ld-card">
+        <h3>Pair trading &amp; spread charts</h3>
+        <p>Chart any ratio like <code>ETH/BTC</code> or <code>LIT/HYPE</code> with z-score bands, hedge ratio (β), return correlation (ρ), and half-life. Execute both legs in one click (50/50 or β-weighted), monitor combined PnL, and set stop-loss or take-profit directly on the spread ratio.</p>
+        <span class="tag">Ratio charts · z-score · one-click legs</span>
+      </article>
+      <article class="ld-card">
+        <h3>Event calendar per market</h3>
+        <p>Follow the catalysts that actually move each market: macro releases, Fed meetings, EIA/API crude &amp; gas storage, stock earnings and dividends, Deribit BTC/ETH option expiries, and exchange sessions — plotted directly on the chart with optional release or breakout trades.</p>
+        <span class="tag">Macro · Energy · Earnings · Expiries</span>
+      </article>
+      <article class="ld-card">
+        <h3>Paper trading on live prices</h3>
+        <p>Test strategies with simulated capital on Lighter's live feed without creating an account. Market and limit fills, SL/TP, scaled exits, trailing stops, hourly funding, and liquidations run locally in your browser — and time away is replayed from historical candles.</p>
+        <span class="tag">Zero setup · instant sandbox</span>
+      </article>
+      <article class="ld-card">
+        <h3>Read-only MCP for AI agents</h3>
+        <p>Connect Claude, ChatGPT, or any MCP client to <code>/mcp</code> to inspect live markets, tickers, funding history, order books, candles, calendar events, and order ticket previews — strictly read-only, with no API key or account data required.</p>
+        <span class="tag">https://lighterdeck.xyz/mcp</span>
+      </article>
+    </div>
+  </section>
+
+  <section class="ld-sec" id="how-it-works">
+    <div class="ld-sec-head">
+      <span class="k">Getting started</span>
+      <h2>From zero to trading in under a minute</h2>
+      <p>Start in Paper mode with one click, then connect a Lighter API key only when you are ready to send real orders.</p>
+    </div>
+    <div class="ld-steps">
+      <div class="ld-step">
+        <span class="num">1</span>
+        <h3>Open the terminal</h3>
+        <p>Go straight to <a href="/" style="color:var(--green)">lighterdeck.xyz</a>. Charts, order book, funding history, calendar, and paper trading work immediately with no account required.</p>
+      </div>
+      <div class="ld-step">
+        <span class="num">2</span>
+        <h3>Connect a Lighter API key</h3>
+        <p>Create or paste a Lighter API key in the top bar. Orders are signed locally in your browser via Lighter's official WebAssembly signer and sent directly to Lighter.</p>
+      </div>
+      <div class="ld-step">
+        <span class="num">3</span>
+        <h3>Enable automations (optional)</h3>
+        <p>Want trailing stops, scaled TPs, or event trades to run while your tab is closed? Turn on Automations with a separate, encrypted automation key — or self-host your own deck.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="ld-sec">
+    <div class="ld-sec-head">
+      <span class="k">Jump straight in</span>
+      <h2>Popular markets &amp; views</h2>
+      <p>Every market and view has its own direct link so you can bookmark or share a setup.</p>
+    </div>
+    <div class="ld-pills">
+      <a class="ld-pill" href="/trade/BTC">BTC <small>Crypto</small></a>
+      <a class="ld-pill" href="/trade/ETH">ETH <small>Crypto</small></a>
+      <a class="ld-pill" href="/trade/SOL">SOL <small>Crypto</small></a>
+      <a class="ld-pill" href="/trade/LIT">LIT <small>Lighter</small></a>
+      <a class="ld-pill" href="/trade/XAU">XAU <small>Gold</small></a>
+      <a class="ld-pill" href="/trade/WTI">WTI <small>Oil</small></a>
+      <a class="ld-pill" href="/trade/SPY">SPY <small>S&amp;P 500</small></a>
+      <a class="ld-pill" href="/trade/NVDA">NVDA <small>Equity</small></a>
+      <a class="ld-pill" href="/markets">All Markets →</a>
+      <a class="ld-pill" href="/calendar">Event Calendar →</a>
+      <a class="ld-pill" href="/automations">Automations →</a>
+    </div>
+  </section>
+
+  <section class="ld-sec" id="security">
+    <div class="ld-box">
+      <div>
+        <h2>Security &amp; non-custodial architecture</h2>
+        <p>LighterDeck never touches your funds and never asks for your wallet seed phrase or private key. The entire codebase is open source on GitHub so you can audit how every order is signed.</p>
+        <a class="ld-btn" href="/security">Read the full Security page →</a>
+      </div>
+      <ul>
+        <li><b>Browser-only signing:</b> your trading API key stays in your browser and signs with Lighter's official <code>lighter-go</code> WASM signer.</li>
+        <li><b>Strict Content-Security-Policy:</b> blocks third-party scripts and only permits connections to LighterDeck and Lighter.</li>
+        <li><b>Separate automation key:</b> only if you opt into background automations, encrypted at rest with AES-256-GCM and deleted when disabled.</li>
+        <li><b>Self-hostable:</b> run your own private instance locally or on a VPS behind an SSH tunnel.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="ld-sec" id="faq">
+    <div class="ld-sec-head">
+      <span class="k">FAQ</span>
+      <h2>Common questions</h2>
+    </div>
+    <div class="ld-faq">
+      <details open>
+        <summary>Is LighterDeck free to use?</summary>
+        <p>Yes. LighterDeck is open source (MIT license) and free on Lighter Standard accounts — including charts, indicators, pair trading, calendar, paper trading, and browser-signed orders.</p>
+      </details>
+      <details>
+        <summary>Do my Lighter API keys leave my browser?</summary>
+        <p>No. When you connect a trading key on lighterdeck.xyz, it stays in your browser and signs orders locally using Lighter's official <code>lighter-go</code> WebAssembly signer. Signed transactions go directly from your browser to Lighter. See <a href="/security">Security</a> for full details.</p>
+      </details>
+      <details>
+        <summary>Can I try LighterDeck without a Lighter account?</summary>
+        <p>Yes. Open the <a href="/">terminal</a> and use Paper Trading immediately with simulated money on Lighter's live prices. Limit fills, SL/TP, trailing stops, and hourly funding all work in your browser.</p>
+      </details>
+      <details>
+        <summary>How do automations work when my browser is closed?</summary>
+        <p>Trailing stops, breakeven, scaled take-profits, Chase Limit, Iceberg, TWAP, and event trades run in a dedicated Go order engine next to Lighter. Only if you enable them do you register a second, dedicated automation key, which is stored encrypted (AES-256-GCM) and deleted if you turn automations off.</p>
+      </details>
+      <details>
+        <summary>Which Lighter networks are supported?</summary>
+        <p>LighterDeck supports Lighter Core (<a href="https://lighterdeck.xyz/">lighterdeck.xyz</a>) and Lighter on Robinhood Chain (<a href="https://rh.lighterdeck.xyz/">rh.lighterdeck.xyz</a>), plus self-hosted and testnet setups.</p>
+      </details>
+      <details>
+        <summary>Can I run LighterDeck on my own computer or server?</summary>
+        <p>Yes. The full Python backend, vanilla JS frontend, and Go order engine are available on <a href="https://github.com/telcoray/LighterDeck" target="_blank" rel="noopener">GitHub</a> with setup instructions for local use and private VPS deployments.</p>
+      </details>
+    </div>
+  </section>
+
+  <section class="ld-final">
+    <h2>Ready to trade on Lighter?</h2>
+    <p>Jump straight into the live multi-chart terminal — try Paper Trading first or connect your Lighter API key when ready.</p>
+    <div class="ld-cta-row" style="margin-bottom:0">
+      <a class="ld-btn primary lg" href="/">Open Terminal →</a>
+      <a class="ld-btn lg" href="https://discord.gg/KPNJxFQX9t" target="_blank" rel="noopener">Join Discord</a>
+    </div>
+  </section>
+</main>
+
+<footer class="ld-foot">
+  <div class="ld-wrap ld-foot-in">
+    <span>LighterDeck · Open-source trading terminal for Lighter perpetuals</span>
+    <div class="ld-foot-links">
+      <a href="/">Terminal</a>
+      <a href="/markets">Markets</a>
+      <a href="/calendar">Calendar</a>
+      <a href="/automations">Automations</a>
+      <a href="/security">Security</a>
+      <a href="/terms">Terms</a>
+      <a href="https://github.com/telcoray/LighterDeck" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://discord.gg/KPNJxFQX9t" target="_blank" rel="noopener">Discord</a>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
