@@ -478,7 +478,7 @@ func TestBothECDSAAndSchnorrKeysSign(t *testing.T) {
 	if _, err := tr.StopOrder(ctx, 1, 0.01, 99500, "sl"); err != nil {
 		t.Fatalf("ECDSA signing failed: %v", err)
 	}
-	// Legacy Schnorr keys must continue to work during transition and on Robinhood Chain.
+	// Legacy Schnorr keys must continue to work until Lighter retires them (January 15, 2027).
 	skey, _, err := lgclient.GenerateSchnorrAPIKey()
 	if err != nil {
 		t.Fatal(err)

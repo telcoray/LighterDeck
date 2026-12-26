@@ -4,7 +4,7 @@ go 1.26.0
 
 require (
 	github.com/coder/websocket v1.8.17
-	github.com/elliottech/lighter-go v1.0.16
+	github.com/elliottech/lighter-go v1.0.17
 )
 
 require (

@@ -15,7 +15,7 @@ leaves the browser.
 
 ## Build
 
-- source: lighter-go `v1.0.16`
+- source: lighter-go `v1.0.16` (the last release with `./wasm/`; `v1.0.17` signs the same way, and its change to the key check isn't used here)
 - Go 1.27.4, then gzip -9 -n
 
 ```
