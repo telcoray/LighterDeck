@@ -2121,9 +2121,9 @@ let chartMode = (load("chartMode", indicators.length || binanceCfg.on || binance
 const phoneUI = () => matchMedia("(hover: none), (max-width: 768px)").matches;
 function chartsAdvanced() { return chartMode === "advanced" && !phoneUI(); }
 
-function setChartMode(mode) {
+function setChartMode(mode, save = true) {
   chartMode = mode === "advanced" ? "advanced" : "simple";
-  store("chartMode", chartMode);
+  if (save) store("chartMode", chartMode);
   drawTool = null;
   renderChartMode();
   panels.forEach((p) => { p.drawings.cancel(true); p.drawZ(); p.drawIndicators(); p.renderLegend(); p.bubbles.update(); p.drawLines(); p.drawPreview(); });
@@ -6796,6 +6796,7 @@ function applyPublic() {
   $("#pubGithub").href = info.github_url;
   $("#pubReferral").href = info.referral_url;
   $("#pubTour").onclick = (e) => { e.preventDefault(); startTour(); };
+  $("#pubTourAdv").onclick = (e) => { e.preventDefault(); startTour(ADV_TOUR_STEPS); };
   $("#pubBar").classList.toggle("hidden", !!load("pubbarClosed", false));
   $("#pubClose").onclick = () => { store("pubbarClosed", true); $("#pubBar").classList.add("hidden"); };
   if (!load("residence", false)) { $("#resVeil").classList.remove("hidden"); $("#resModal").classList.remove("hidden"); }
@@ -9307,15 +9308,47 @@ const TOUR_STEPS = () => [
   { sel: "#views", title: "Le altre pagine", text: "Mercati per confrontarli tutti, il Calendario completo, Automazioni per ciò che lavora da solo (stop che seguono il prezzo, event trade…) e Account per equity e PnL." },
   { sel: "#hkOpen", title: "Scorciatoie", text: "Premi ? per vedere le scorciatoie da tastiera. Buon trading!" },
 ];
-const tour = { steps: [], i: 0, el: null };
+// the advanced tour: what LighterDeck adds to Lighter. A step can open its own page (view) and menu (enter), and
+// puts back what it opened (leave); nothing it does is stored, and no step touches what is typed in the ticket
+const tourProt = (k) => {
+  let opened = false;
+  return { when: () => !activePair() && !!tourTarget({ sel: ".tk-prot-btns" }),
+    enter: () => { if (!protOpen[k]) { toggleTicketProtection(k); opened = true; } },
+    leave: () => { if (opened) { toggleTicketProtection(k); opened = false; } } };
+};
+const tourAuto = () => !document.body.classList.contains("no-auto");
+const ADV_TOUR_STEPS = () => [
+  { title: "Oltre il ticket", text: "Cosa aggiunge LighterDeck ai mercati di Lighter: pair trading, automazioni, calendario e altre chicche. Il tour apre menu e pagine da solo e alla fine rimette tutto com'era: non invia nessun ordine." },
+  { sel: "#mktSpread", title: "Un mercato contro un altro", text: "÷ Spread apre il grafico di un rapporto, come ETH/BTC, con bande z-score, correlazione e half-life. Il ticket compra un mercato e vende l'altro con un clic, e puoi mettere SL e TP sul rapporto." },
+  { sel: "#indMenu", title: "Trade grandi, liquidazioni e Binance", text: "In Avanzato, oltre a indicatori e disegni, i trade grandi e le liquidazioni diventano cerchi sulle candele. Più in basso nel menu c'è il prezzo di Binance Futures, con lo spread da Lighter in punti base.",
+    when: () => !phoneUI(),
+    enter() { this.was = chartMode; setChartMode("advanced", false); renderIndMenu(); $("#indMenu").classList.remove("hidden"); fitInView($("#indMenu")); },
+    leave() { $("#indMenu").classList.add("hidden"); setChartMode(this.was, false); } },
+  { sel: "#fundPop", title: "Il funding, per esteso", text: "Il tasso su settimana, mese e anno, il conto alla rovescia al prossimo e lo storico fino a 3 mesi. Il pulsante Binance mette accanto il funding di Binance, per vedere dove costa meno.",
+    when: () => !activePair() && !!tourTarget({ sel: "#stFundBtn" }), enter: () => toggleFunding(true), leave: () => toggleFunding(false) },
+  { sel: "#advMenu", title: "Ordini che lavorano da soli", text: "Chase Limit insegue il miglior prezzo restando maker, Iceberg mostra solo una fetta alla volta, Scale distribuisce i limit su una fascia e Basket apre più mercati in un solo invio.",
+    when: () => !!tourTarget({ sel: "#advBtn" }),
+    enter: () => { $("#advMenu").classList.remove("hidden"); fitInView($("#advMenu")); }, leave: () => $("#advMenu").classList.add("hidden") },
+  { sel: "#tkSlSec", title: "Uno stop che segue il prezzo", text: "Sotto SL c'è il Trailing SL: lo stop avanza mentre la posizione guadagna e non torna mai indietro. La distanza può essere in % di PnL, % di prezzo, $ o ATR, e può passare prima a breakeven.", ...tourProt("sl") },
+  { sel: "#tkTpSec", title: "Uscire a pezzi", text: "Uscite scalari divide il take-profit in 2–5 livelli, ognuno con la sua quota della posizione. Dopo il TP1 lo stop può passare a breakeven.", ...tourProt("tp") },
+  { view: "markets", sel: "#mktTable", title: "Tutti i mercati a confronto", text: "Clicca una colonna per ordinare. Per il funding vedi quante delle ultime 6 ore sono state calde e quanto incassa al giorno, su $1.000, il lato che lo riceve." },
+  { view: "cal", sel: "#view-cal .cp-main", title: tourAuto() ? "Il calendario che si può tradare" : "Calendario", text: tourAuto()
+    ? "Dati macro, scorte di energia, trimestrali e scadenze delle opzioni, filtrati per mercato. Con ⚡ prepari un trade sull'evento: entra all'uscita del dato o sulla rottura del range, con stop e target."
+    : "Dati macro, scorte di energia, trimestrali e scadenze delle opzioni, filtrati per mercato. Puoi aggiungere anche eventi tuoi, come uno sblocco di token." },
+  { view: "auto", sel: "#axHero", title: "Il motore accanto a Lighter", text: "Le automazioni girano su un server vicino a Lighter, anche a pagina chiusa. Qui vedi la latenza misurata adesso, la tua e la nostra. Le accendi tu, con una chiave separata.", when: tourAuto },
+  { view: "auto", sel: ".ax-mcp", title: "Chiedi al tuo agente AI", text: "Collega Claude, ChatGPT o un altro client MCP a questo indirizzo: legge mercati, funding, book e calendario e calcola l'anteprima di un ordine. Non serve una chiave e non può inviare ordini." },
+  { sel: "#hkOpen", title: "Tutto da tastiera", text: "B e S per il lato, M e L per il tipo, Invio per inviare, F chiude, R inverte, A mette un alert sotto il mouse, 1–9 aprono i preferiti. Premi ? per l'elenco completo.", when: () => !!tourTarget({ sel: "#hkOpen" }) },
+];
+const tour = { steps: [], i: 0, el: null, view: null, on: null }; // view: the page to go back to; on: the step whose menu is open
 const tourTarget = (s) => {
   const el = s.sel && $(s.sel);
   if (!el) return null;
   const r = el.getBoundingClientRect();
   return r.width > 4 && r.height > 4 && getComputedStyle(el).visibility !== "hidden" ? el : null;
 };
-function startTour() {
-  if (curView !== "trade") switchView("trade");
+function startTour(steps = TOUR_STEPS) {
+  tour.view = curView;
+  if (curView !== "trade") switchView("trade", { fromUrl: steps !== TOUR_STEPS });
   hidePeek();
   if (!tour.el) {
     tour.el = document.createElement("div");
@@ -9326,6 +9359,7 @@ function startTour() {
       <button type="button" class="tool" data-tour="back"></button><button type="button" class="primary" data-tour="next"></button></div></div>`;
     document.body.append(tour.el);
     tour.el.onclick = (e) => {
+      e.stopPropagation(); // a click on the page closes the menus, the one just opened by a step too
       const b = e.target.closest("[data-tour]");
       if (b) tourGo(b.dataset.tour);
     };
@@ -9343,19 +9377,34 @@ function startTour() {
   }
   // once the page has settled into the Trade view
   requestAnimationFrame(() => {
-    tour.steps = TOUR_STEPS().filter((s) => !s.sel || tourTarget(s));
+    tour.adv = steps !== TOUR_STEPS;
+    tour.steps = steps().filter((s) => (s.when ? s.when() : !s.sel || s.view || tourTarget(s)));
     tour.i = 0;
     tour.el.classList.remove("hidden");
     tourShow();
   });
 }
 function tourGo(dir) {
-  if (dir === "end" || (dir === "next" && tour.i === tour.steps.length - 1)) { tour.el.classList.add("hidden"); return; }
+  if (dir === "end" || (dir === "next" && tour.i === tour.steps.length - 1)) {
+    tour.el.classList.add("hidden");
+    tourLeave();
+    if (tour.adv && curView !== tour.view) switchView(tour.view, { fromUrl: true });
+    return;
+  }
   tour.i = Math.max(0, Math.min(tour.steps.length - 1, tour.i + (dir === "next" ? 1 : -1)));
   tourShow();
 }
+function tourLeave() {
+  if (tour.on && tour.on.leave) tour.on.leave();
+  tour.on = null;
+}
 function tourShow() {
-  const s = tour.steps[tour.i], card = $(".tour-card", tour.el);
+  tourLeave();
+  const s = tour.steps[tour.i];
+  if (curView !== (s.view || "trade")) switchView(s.view || "trade", { fromUrl: true }); // the address stays: the tour comes back to it
+  tour.on = s;
+  if (s.enter) s.enter();
+  const card = $(".tour-card", tour.el);
   $(".tour-head b", card).textContent = t(s.title);
   $("p", card).textContent = t(s.text);
   $(".tour-foot .muted", card).textContent = `${tour.i + 1} / ${tour.steps.length}`;
@@ -9371,6 +9420,7 @@ function tourShow() {
     if (r.top < 0 || r.bottom > innerHeight) el.scrollIntoView({ block: (innerHeight - r.height) / 2 >= need ? "center" : "start" });
   }
   tourPlace();
+  setTimeout(() => { if (tour.on === s) tourPlace(); }, 400); // what loads late (funding history, latency) changes the part's size
   next.focus({ preventScroll: true });
 }
 function tourPlace() {
