@@ -42,7 +42,6 @@ p { margin: 0; text-wrap: pretty; }
 .g-card:hover .g-shot { border-color: var(--green); }
 .g-tag { display: block; margin-top: 18px; color: var(--green); font-size: 14px; font-weight: 500; }
 .g-card h2, .g-card h3 { margin-top: 4px; font-size: clamp(19px, 1.8vw, 23px); line-height: 1.25; letter-spacing: -.015em; }
-.g-card:hover h2, .g-card:hover h3 { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
 .g-card p { margin-top: 8px; font-size: 15px; }
 
 /* a guide */
