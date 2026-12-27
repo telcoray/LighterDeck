@@ -23,7 +23,7 @@
   catch (e) { document.documentElement.dataset.theme = "ghiaccio"; }
 </script>
 <link rel="stylesheet" href="/style.css?v=678">
-<link rel="stylesheet" href="/guides/guides.css?v=1">
+<link rel="stylesheet" href="/guides.css?v=1">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -73,30 +73,42 @@
 </head>
 <body>
 <header class="g-nav">
-  <div class="g-nav-in">
-    <a class="g-brand" href="/"><img src="/logo.svg?v=1" alt="" width="22" height="22">LighterDeck</a>
-    <nav class="g-links" aria-label="Primary">
+  <div class="g-w">
+    <a class="g-brand" href="/"><img src="/logo.svg?v=1" alt="" width="24" height="24">LighterDeck</a>
+    <nav aria-label="Primary">
       <a href="/about">About</a>
-      <a href="/guides" class="active">Guides</a>
+      <a href="/guides" aria-current="true">Guides</a>
       <a href="/markets">Markets</a>
       <a href="/security">Security</a>
+      <a href="https://github.com/telcoray/LighterDeck" target="_blank" rel="noopener">GitHub</a>
     </nav>
-    <div class="g-grow"></div>
-    <a class="g-btn primary" href="/markets">Open Markets Scanner →</a>
+    <a class="g-btn" href="/">Open terminal</a>
   </div>
 </header>
 
-<main class="g-wrap g-article">
-  <div class="g-crumb"><a href="/">LighterDeck</a> / <a href="/guides">Guides</a> / Funding Rates</div>
-  <h1>How Lighter Funding Rates Work (and How to Compare Them With Binance Futures)</h1>
-  <p class="g-meta">Updated Dec 27, 2026 · Hourly funding &amp; carry scanner</p>
-
-  <div class="g-tldr">
-    <b class="k">Short answer</b>
-    <p>Lighter perpetuals settle funding <b>every hour</b> (positive = longs pay shorts; negative = shorts pay longs). On <a href="/">LighterDeck</a>, press <code>U</code> or click the funding rate in the top bar to see hourly, weekly, monthly, and annualized averages, 24H/1W/1M/3M history, and a side-by-side <b>Binance Futures</b> comparison — or open <a href="/markets">Markets</a> to scan every perp by last-6h extreme funding and daily carry per $1,000.</p>
+<main>
+  <div class="g-head">
+    <div class="g-w">
+      <div class="g-crumb"><a href="/">LighterDeck</a> / <a href="/guides">Guides</a> / Funding Rates</div>
+      <h1>How Lighter Funding Rates Work (and How to Compare Them With Binance Futures)</h1>
+      <p class="g-meta">Updated Dec 27, 2026 · Hourly funding &amp; carry scanner</p>
+      <div class="g-tldr">
+        <h2>Short answer</h2>
+        <p>Lighter perpetuals settle funding <b>every hour</b> (positive = longs pay shorts; negative = shorts pay longs). On <a href="/">LighterDeck</a>, press <code>U</code> or click the funding rate in the top bar to see hourly, weekly, monthly, and annualized averages, 24H/1W/1M/3M history, and a side-by-side <b>Binance Futures</b> comparison — or open <a href="/markets">Markets</a> to scan every perp by last-6h extreme funding and daily carry per $1,000.</p>
+      </div>
+      <figure class="g-shot s-funding-rates"><img src="/shots/guides/funding-rates.webp?v=1" width="1200" height="700" alt="ETH funding on Lighter with Binance&#x27;s beside it: current rates, next payments and a week of history"></figure>
+    </div>
   </div>
 
-  <h2>How hourly funding affects your PnL</h2>
+  <div class="g-w g-cols">
+    <nav class="g-toc" aria-label="On this page">
+      <b>On this page</b>
+      <a href="#how-hourly-funding-affects-your-pnl">How hourly funding affects your PnL</a>
+      <a href="#three-ways-to-analyze-funding-in-lighterdeck">Three ways to analyze funding in LighterDeck</a>
+      <a href="#using-funding-for-carry-trades-or-pair-trades">Using funding for carry trades or pair trades</a>
+    </nav>
+    <article class="g-body">
+  <h2 id="how-hourly-funding-affects-your-pnl">How hourly funding affects your PnL</h2>
   <p>Perpetual futures have no expiry date; funding is the periodic payment between longs and shorts that keeps the perp price anchored to the underlying index. On Lighter, funding is exchanged <b>once per hour</b>:</p>
   <ul>
     <li><b>Positive rate (e.g. <code>+0.01% / h</code>):</b> longs pay shorts. Over 24 hours that is <code>0.24%</code> of notional, or roughly <b>$2.40 per day per $1,000 notional</b> (~87.6% APR if sustained).</li>
@@ -104,56 +116,66 @@
     <li>Because funding scales with <b>notional position size</b> (margin × leverage), holding a 10× leveraged position against a high funding rate can quickly eat into your margin even if price moves sideways.</li>
   </ul>
 
-  <h2>Three ways to analyze funding in LighterDeck</h2>
+  <h2 id="three-ways-to-analyze-funding-in-lighterdeck">Three ways to analyze funding in LighterDeck</h2>
   <table class="g-table">
     <thead>
       <tr><th>Tool</th><th>Where to find it</th><th>What it shows</th></tr>
     </thead>
     <tbody>
-      <tr><td><b>Funding Details Panel</b></td><td>Click funding in the market bar (or press <code>U</code>)</td><td>Next funding countdown, hourly rate averaged over 1W / 1M / 1Y, what your open position receives or pays per hour, 24H / 1W / 1M / 3M history chart, and optional <b>Binance Futures</b> comparison.</td></tr>
-      <tr><td><b>Markets Carry Scanner</b></td><td><a href="/markets">Markets</a> tab</td><td>Every Lighter perpetual with live hourly funding, how many of the last 6 hours exceeded <code>0.01%</code>, and the estimated daily carry per $1,000 for the collecting side.</td></tr>
-      <tr><td><b>Chart Funding Pane</b></td><td><b>Indicators → Funding</b> (Advanced chart)</td><td>Plots hourly market funding as green/red bars directly under the candles, overlaid with your own cumulative funding payments line on that market.</td></tr>
+      <tr><td data-l="Tool"><b>Funding Details Panel</b></td><td data-l="Where to find it">Click funding in the market bar (or press <code>U</code>)</td><td data-l="What it shows">Next funding countdown, hourly rate averaged over 1W / 1M / 1Y, what your open position receives or pays per hour, 24H / 1W / 1M / 3M history chart, and optional <b>Binance Futures</b> comparison.</td></tr>
+      <tr><td data-l="Tool"><b>Markets Carry Scanner</b></td><td data-l="Where to find it"><a href="/markets">Markets</a> tab</td><td data-l="What it shows">Every Lighter perpetual with live hourly funding, how many of the last 6 hours exceeded <code>0.01%</code>, and the estimated daily carry per $1,000 for the collecting side.</td></tr>
+      <tr><td data-l="Tool"><b>Chart Funding Pane</b></td><td data-l="Where to find it"><b>Indicators → Funding</b> (Advanced chart)</td><td data-l="What it shows">Plots hourly market funding as green/red bars directly under the candles, overlaid with your own cumulative funding payments line on that market.</td></tr>
     </tbody>
   </table>
 
-  <h2>Using funding for carry trades or pair trades</h2>
+  <h2 id="using-funding-for-carry-trades-or-pair-trades">Using funding for carry trades or pair trades</h2>
   <p>When comparing Lighter against Binance Futures (or when building a market-neutral <a href="/guides/lighter-pair-trading">pair trade</a>), check <b>persistence</b> rather than a single spike. A single 1-hour spike rarely covers entry/exit fees, whereas a market that has stayed above <code>0.01%/h</code> for 5–6 consecutive hours (highlighted directly in the <a href="/markets">Markets</a> scanner and as an amber badge on the chart) signals sustained directional crowding.</p>
-
-  <div class="g-cta">
-    <div>
-      <h3>Scan live funding across all Lighter markets</h3>
-      <p>Sort by funding rate, 6h persistence, open interest, and 24h volume.</p>
-    </div>
-    <a class="g-btn primary" href="/markets">Open Markets →</a>
+    </article>
   </div>
 
+  <section class="g-cta">
+    <div class="g-w">
+      <div>
+        <h2>Scan live funding across all Lighter markets</h2>
+        <p>Sort by funding rate, 6h persistence, open interest, and 24h volume.</p>
+      </div>
+      <a class="g-btn" href="/markets">Open Markets →</a>
+    </div>
+  </section>
+
   <section class="g-related">
+    <div class="g-w">
     <h2>Related guides</h2>
     <div class="g-grid">
       <a class="g-card" href="/guides/lighter-pair-trading">
-        <span class="tag">Spreads</span>
+        <span class="g-shot s-pair-trading"><img src="/shots/guides/pair-trading.webp?v=1" width="1200" height="700" loading="lazy" alt=""></span>
+        <span class="g-tag">Spreads</span>
         <h3>Pair Trading on Lighter</h3>
         <p>Hedge directional risk while collecting or managing spread carry.</p>
       </a>
       <a class="g-card" href="/guides/lighter-twap-iceberg-chase">
-        <span class="tag">Execution</span>
+        <span class="g-shot s-twap-iceberg-chase"><img src="/shots/guides/twap-iceberg-chase.webp?v=1" width="1200" height="700" loading="lazy" alt=""></span>
+        <span class="g-tag">Execution</span>
         <h3>Chase Limit, Iceberg &amp; Passive TWAP</h3>
         <p>Enter carry positions as a maker to avoid giving up yield to slippage.</p>
       </a>
+    </div>
     </div>
   </section>
 </main>
 
 <footer class="g-foot">
-  <div class="g-foot-in">
-    <span>LighterDeck · Open-source trading terminal for Lighter perpetuals</span>
-    <div class="g-foot-links">
+  <div class="g-w">
+    <span>LighterDeck, open-source trading terminal for Lighter perpetuals</span>
+    <nav aria-label="Footer">
       <a href="/">Terminal</a>
       <a href="/about">About</a>
       <a href="/guides">Guides</a>
+      <a href="/markets">Markets</a>
+      <a href="/calendar">Calendar</a>
       <a href="/security">Security</a>
       <a href="/terms">Terms</a>
-    </div>
+    </nav>
   </div>
 </footer>
 </body>

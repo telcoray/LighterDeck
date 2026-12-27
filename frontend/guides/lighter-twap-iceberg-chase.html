@@ -23,7 +23,7 @@
   catch (e) { document.documentElement.dataset.theme = "ghiaccio"; }
 </script>
 <link rel="stylesheet" href="/style.css?v=678">
-<link rel="stylesheet" href="/guides/guides.css?v=1">
+<link rel="stylesheet" href="/guides.css?v=1">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -73,89 +73,111 @@
 </head>
 <body>
 <header class="g-nav">
-  <div class="g-nav-in">
-    <a class="g-brand" href="/"><img src="/logo.svg?v=1" alt="" width="22" height="22">LighterDeck</a>
-    <nav class="g-links" aria-label="Primary">
+  <div class="g-w">
+    <a class="g-brand" href="/"><img src="/logo.svg?v=1" alt="" width="24" height="24">LighterDeck</a>
+    <nav aria-label="Primary">
       <a href="/about">About</a>
-      <a href="/guides" class="active">Guides</a>
+      <a href="/guides" aria-current="true">Guides</a>
       <a href="/markets">Markets</a>
       <a href="/security">Security</a>
+      <a href="https://github.com/telcoray/LighterDeck" target="_blank" rel="noopener">GitHub</a>
     </nav>
-    <div class="g-grow"></div>
-    <a class="g-btn primary" href="/">Open Terminal →</a>
+    <a class="g-btn" href="/">Open terminal</a>
   </div>
 </header>
 
-<main class="g-wrap g-article">
-  <div class="g-crumb"><a href="/">LighterDeck</a> / <a href="/guides">Guides</a> / Execution Orders</div>
-  <h1>How to Execute Large Orders on Lighter Without Slippage: Chase Limit, Iceberg, and Passive TWAP</h1>
-  <p class="g-meta">Updated Dec 27, 2026 · Powered by LighterDeck's Go order engine</p>
-
-  <div class="g-tldr">
-    <b class="k">Short answer</b>
-    <p>Sending a large market order on a thin perpetual order book walks the book and burns edge in slippage. On <a href="/">LighterDeck</a> (under <b>Advanced</b> in the order ticket), you can use <b>Chase Limit</b> to follow the top of the book as a maker, <b>Iceberg</b> to hide your total size, <b>Scale</b> to ladder across a price range, or <b>Passive / Mid / Aggressive TWAP</b> to slice execution over time — all worked by a low-latency Go order engine running next to Lighter.</p>
+<main>
+  <div class="g-head">
+    <div class="g-w">
+      <div class="g-crumb"><a href="/">LighterDeck</a> / <a href="/guides">Guides</a> / Execution Orders</div>
+      <h1>How to Execute Large Orders on Lighter Without Slippage: Chase Limit, Iceberg, and Passive TWAP</h1>
+      <p class="g-meta">Updated Dec 27, 2026 · Powered by LighterDeck's Go order engine</p>
+      <div class="g-tldr">
+        <h2>Short answer</h2>
+        <p>Sending a large market order on a thin perpetual order book walks the book and burns edge in slippage. On <a href="/">LighterDeck</a> (under <b>Advanced</b> in the order ticket), you can use <b>Chase Limit</b> to follow the top of the book as a maker, <b>Iceberg</b> to hide your total size, <b>Scale</b> to ladder across a price range, or <b>Passive / Mid / Aggressive TWAP</b> to slice execution over time — all worked by a low-latency Go order engine running next to Lighter.</p>
+      </div>
+      <figure class="g-shot s-twap-iceberg-chase"><img src="/shots/guides/twap-iceberg-chase.webp?v=1" width="1200" height="700" alt="The ticket&#x27;s Advanced menu: Conditional, TWAP, Scale, Chase Limit, Iceberg, Basket and RFQ"></figure>
+    </div>
   </div>
 
-  <h2>Which order type should you use?</h2>
+  <div class="g-w g-cols">
+    <nav class="g-toc" aria-label="On this page">
+      <b>On this page</b>
+      <a href="#which-order-type-should-you-use">Which order type should you use?</a>
+      <a href="#how-the-go-order-engine-keeps-latency-low">How the Go order engine keeps latency low</a>
+      <a href="#safety-guardrails-built-into-chase-iceberg">Safety guardrails built into Chase &amp; Iceberg</a>
+    </nav>
+    <article class="g-body">
+  <h2 id="which-order-type-should-you-use">Which order type should you use?</h2>
   <table class="g-table">
     <thead>
       <tr><th>Order type</th><th>Best for</th><th>How it works</th></tr>
     </thead>
     <tbody>
-      <tr><td><b>Chase Limit</b></td><td>Fast fills without crossing the spread</td><td>Posts a limit order at the best bid/ask (or in pieces) and automatically re-quotes as the book moves, stopping if price crosses your limit or drifts &gt;3% from index.</td></tr>
-      <tr><td><b>Iceberg</b></td><td>Hiding size on a visible order book</td><td>Displays only a small slice of your total order; as each slice fills, the Go engine immediately tops it back up and follows the book.</td></tr>
-      <tr><td><b>TWAP (Passive / Mid / Aggressive)</b></td><td>Spreading size smoothly over minutes or hours</td><td>Splits your order into randomized time slices — either Lighter's native TWAP or limit orders worked by the Go engine at passive, mid, or aggressive prices.</td></tr>
-      <tr><td><b>Scale</b></td><td>Laddering into a zone</td><td>Places multiple limit orders across a price range (flat, ascending, or descending weights) in one send.</td></tr>
-      <tr><td><b>Basket</b></td><td>Entering a theme across several markets</td><td>Sends market orders across multiple Lighter perpetuals simultaneously in a single action.</td></tr>
-      <tr><td><b>RFQ</b></td><td>Requesting liquidity before trading</td><td>Signals market makers to add liquidity to the book before you execute.</td></tr>
+      <tr><td data-l="Order type"><b>Chase Limit</b></td><td data-l="Best for">Fast fills without crossing the spread</td><td data-l="How it works">Posts a limit order at the best bid/ask (or in pieces) and automatically re-quotes as the book moves, stopping if price crosses your limit or drifts &gt;3% from index.</td></tr>
+      <tr><td data-l="Order type"><b>Iceberg</b></td><td data-l="Best for">Hiding size on a visible order book</td><td data-l="How it works">Displays only a small slice of your total order; as each slice fills, the Go engine immediately tops it back up and follows the book.</td></tr>
+      <tr><td data-l="Order type"><b>TWAP (Passive / Mid / Aggressive)</b></td><td data-l="Best for">Spreading size smoothly over minutes or hours</td><td data-l="How it works">Splits your order into randomized time slices — either Lighter's native TWAP or limit orders worked by the Go engine at passive, mid, or aggressive prices.</td></tr>
+      <tr><td data-l="Order type"><b>Scale</b></td><td data-l="Best for">Laddering into a zone</td><td data-l="How it works">Places multiple limit orders across a price range (flat, ascending, or descending weights) in one send.</td></tr>
+      <tr><td data-l="Order type"><b>Basket</b></td><td data-l="Best for">Entering a theme across several markets</td><td data-l="How it works">Sends market orders across multiple Lighter perpetuals simultaneously in a single action.</td></tr>
+      <tr><td data-l="Order type"><b>RFQ</b></td><td data-l="Best for">Requesting liquidity before trading</td><td data-l="How it works">Signals market makers to add liquidity to the book before you execute.</td></tr>
     </tbody>
   </table>
 
-  <h2>How the Go order engine keeps latency low</h2>
+  <h2 id="how-the-go-order-engine-keeps-latency-low">How the Go order engine keeps latency low</h2>
   <p>Order-book-reactive algorithms like Chase Limit and Iceberg only work well if they react before the book moves away. LighterDeck's execution engine is written in <b>Go</b>, subscribes directly to Lighter's live order-book stream, and runs next to Lighter's infrastructure (on the public deployment, round-trip latency to Lighter is ~5–6 ms WebSocket / ~18 ms REST — visible live on the <a href="/automations">Automations</a> page).</p>
 
-  <h2>Safety guardrails built into Chase &amp; Iceberg</h2>
+  <h2 id="safety-guardrails-built-into-chase-iceberg">Safety guardrails built into Chase &amp; Iceberg</h2>
   <ul>
     <li><b>Index-price collar:</b> Chase Limit and Iceberg automatically stay within <b>3% of the index price</b> so a momentary book vacuum or wick cannot pull your order into a bad fill.</li>
     <li><b>Optional price limit:</b> set a maximum buy price or minimum sell price where the engine pauses chasing until price returns.</li>
     <li><b>Kill switch:</b> a single master switch in the top bar (and on <a href="/automations">Automations</a>) pauses all automated execution immediately while leaving your existing exchange stop-losses untouched.</li>
   </ul>
-
-  <div class="g-cta">
-    <div>
-      <h3>Inspect live engine latency &amp; order types</h3>
-      <p>Open the terminal to preview Scale, TWAP, Chase, and Iceberg directly on the chart.</p>
-    </div>
-    <a class="g-btn primary" href="/automations">View Automations →</a>
+    </article>
   </div>
 
+  <section class="g-cta">
+    <div class="g-w">
+      <div>
+        <h2>Inspect live engine latency &amp; order types</h2>
+        <p>Open the terminal to preview Scale, TWAP, Chase, and Iceberg directly on the chart.</p>
+      </div>
+      <a class="g-btn" href="/automations">View Automations →</a>
+    </div>
+  </section>
+
   <section class="g-related">
+    <div class="g-w">
     <h2>Related guides</h2>
     <div class="g-grid">
       <a class="g-card" href="/guides/lighter-trailing-stop">
-        <span class="tag">Automations</span>
+        <span class="g-shot s-trailing-stop"><img src="/shots/guides/trailing-stop.webp?v=1" width="1200" height="700" loading="lazy" alt=""></span>
+        <span class="g-tag">Automations</span>
         <h3>Trailing Stops &amp; Scaled Take-Profits</h3>
         <p>Protect your entry automatically with breakeven and multi-level exits.</p>
       </a>
       <a class="g-card" href="/guides/lighter-pair-trading">
-        <span class="tag">Spreads</span>
+        <span class="g-shot s-pair-trading"><img src="/shots/guides/pair-trading.webp?v=1" width="1200" height="700" loading="lazy" alt=""></span>
+        <span class="g-tag">Spreads</span>
         <h3>Pair Trading on Lighter</h3>
         <p>Execute both legs of a ratio spread in one click.</p>
       </a>
+    </div>
     </div>
   </section>
 </main>
 
 <footer class="g-foot">
-  <div class="g-foot-in">
-    <span>LighterDeck · Open-source trading terminal for Lighter perpetuals</span>
-    <div class="g-foot-links">
+  <div class="g-w">
+    <span>LighterDeck, open-source trading terminal for Lighter perpetuals</span>
+    <nav aria-label="Footer">
       <a href="/">Terminal</a>
       <a href="/about">About</a>
       <a href="/guides">Guides</a>
+      <a href="/markets">Markets</a>
+      <a href="/calendar">Calendar</a>
       <a href="/security">Security</a>
       <a href="/terms">Terms</a>
-    </div>
+    </nav>
   </div>
 </footer>
 </body>

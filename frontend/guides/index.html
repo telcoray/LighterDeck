@@ -23,7 +23,7 @@
   catch (e) { document.documentElement.dataset.theme = "ghiaccio"; }
 </script>
 <link rel="stylesheet" href="/style.css?v=678">
-<link rel="stylesheet" href="/guides/guides.css?v=1">
+<link rel="stylesheet" href="/guides.css?v=1">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -37,71 +37,85 @@
 </head>
 <body>
 <header class="g-nav">
-  <div class="g-nav-in">
-    <a class="g-brand" href="/"><img src="/logo.svg?v=1" alt="" width="22" height="22">LighterDeck</a>
-    <nav class="g-links" aria-label="Primary">
+  <div class="g-w">
+    <a class="g-brand" href="/"><img src="/logo.svg?v=1" alt="" width="24" height="24">LighterDeck</a>
+    <nav aria-label="Primary">
       <a href="/about">About</a>
-      <a href="/guides" class="active">Guides</a>
+      <a href="/guides" aria-current="page">Guides</a>
       <a href="/markets">Markets</a>
       <a href="/security">Security</a>
       <a href="https://github.com/telcoray/LighterDeck" target="_blank" rel="noopener">GitHub</a>
     </nav>
-    <div class="g-grow"></div>
-    <a class="g-btn primary" href="/">Open Terminal →</a>
+    <a class="g-btn" href="/">Open terminal</a>
   </div>
 </header>
 
-<main class="g-wrap wide g-article">
-  <div class="g-crumb"><a href="/">LighterDeck</a> / Guides</div>
-  <h1>Lighter Perpetuals Trading Guides</h1>
-  <p class="g-meta">Practical answers for traders using Lighter Core and Lighter Robinhood</p>
-  <p>Short, technical guides covering the workflows traders ask about most on Lighter — from setting trailing stops that run while your tab is closed to practicing in paper trading, executing large orders without slippage, and keeping API keys safe.</p>
-
+<main>
+  <section class="g-top">
+    <div class="g-w">
+      <h1>Lighter Perpetuals Trading Guides</h1>
+      <div>
+        <p>Short, technical guides covering the workflows traders ask about most on Lighter — from setting trailing stops that run while your tab is closed to practicing in paper trading, executing large orders without slippage, and keeping API keys safe.</p>
+        <p class="g-meta">Practical answers for traders using Lighter Core and Lighter Robinhood</p>
+      </div>
+    </div>
+  </section>
+  <section class="g-list">
+    <div class="g-w">
   <div class="g-grid">
     <a class="g-card" href="/guides/lighter-trailing-stop">
-      <span class="tag">Automations</span>
+      <span class="g-shot s-trailing-stop"><img src="/shots/guides/trailing-stop.webp?v=1" width="1200" height="700" loading="lazy" alt=""></span>
+      <span class="g-tag">Automations</span>
       <h2>How to Set a Trailing Stop, Breakeven, and Scaled Take-Profits on Lighter</h2>
       <p>How managed stops and 2–5 level scaled exits work on Lighter perpetuals — including how they keep running when you close your browser.</p>
     </a>
     <a class="g-card" href="/guides/lighter-paper-trading">
-      <span class="tag">Getting Started</span>
+      <span class="g-shot s-paper-trading"><img src="/shots/guides/paper-trading.webp?v=1" width="1200" height="700" loading="lazy" alt=""></span>
+      <span class="g-tag">Getting Started</span>
       <h2>Lighter Paper Trading: Practice Perpetuals on Live Prices Without an Account</h2>
       <p>Test entries, limit fills, SL/TP, trailing stops, and hourly funding on Lighter's real price feed with simulated capital.</p>
     </a>
     <a class="g-card" href="/guides/lighter-pair-trading">
-      <span class="tag">Spreads</span>
-      <h2>Pair Trading on Lighter: Spread Charts, Z-Score, Hedge Ratio (β), and One-Click Legs</h2>
+      <span class="g-shot s-pair-trading"><img src="/shots/guides/pair-trading.webp?v=1" width="1200" height="700" loading="lazy" alt=""></span>
+      <span class="g-tag">Spreads</span>
+      <h2>Pair Trading on Lighter: Spread Charts, <span class="g-nb">Z-Score</span>, Hedge Ratio (β), and One-Click Legs</h2>
       <p>Chart any market ratio like ETH/BTC or LIT/HYPE, measure correlation and half-life, and execute both legs in one click.</p>
     </a>
     <a class="g-card" href="/guides/lighter-api-key-security">
-      <span class="tag">Security</span>
+      <span class="g-shot s-api-key-security"><img src="/shots/guides/api-key-security.webp?v=1" width="1200" height="700" loading="lazy" alt=""></span>
+      <span class="g-tag">Security</span>
       <h2>Are Lighter API Keys Safe? Browser Signing, Nonces, and Permissions Explained</h2>
       <p>How LighterDeck keeps trading keys in your browser with Lighter's official lighter-go WebAssembly signer, random nonces, and strict CSP.</p>
     </a>
     <a class="g-card" href="/guides/lighter-twap-iceberg-chase">
-      <span class="tag">Execution</span>
+      <span class="g-shot s-twap-iceberg-chase"><img src="/shots/guides/twap-iceberg-chase.webp?v=1" width="1200" height="700" loading="lazy" alt=""></span>
+      <span class="g-tag">Execution</span>
       <h2>How to Execute Large Orders on Lighter Without Slippage: Chase Limit, Iceberg, and Passive TWAP</h2>
       <p>When to use Chase Limit, Iceberg, Scale, or Passive TWAP instead of a market order on thin order books.</p>
     </a>
     <a class="g-card" href="/guides/lighter-funding-rates">
-      <span class="tag">Funding</span>
+      <span class="g-shot s-funding-rates"><img src="/shots/guides/funding-rates.webp?v=1" width="1200" height="700" loading="lazy" alt=""></span>
+      <span class="g-tag">Funding</span>
       <h2>How Lighter Funding Rates Work (and How to Compare Them With Binance Futures)</h2>
       <p>Understand hourly funding on Lighter, estimate daily carry per $1,000, and compare historical funding directly against Binance.</p>
     </a>
   </div>
+    </div>
+  </section>
 </main>
 
 <footer class="g-foot">
-  <div class="g-foot-in">
-    <span>LighterDeck · Open-source trading terminal for Lighter perpetuals</span>
-    <div class="g-foot-links">
+  <div class="g-w">
+    <span>LighterDeck, open-source trading terminal for Lighter perpetuals</span>
+    <nav aria-label="Footer">
       <a href="/">Terminal</a>
       <a href="/about">About</a>
+      <a href="/guides">Guides</a>
       <a href="/markets">Markets</a>
       <a href="/calendar">Calendar</a>
       <a href="/security">Security</a>
       <a href="/terms">Terms</a>
-    </div>
+    </nav>
   </div>
 </footer>
 </body>

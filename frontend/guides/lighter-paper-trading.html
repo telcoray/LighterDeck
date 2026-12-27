@@ -23,7 +23,7 @@
   catch (e) { document.documentElement.dataset.theme = "ghiaccio"; }
 </script>
 <link rel="stylesheet" href="/style.css?v=678">
-<link rel="stylesheet" href="/guides/guides.css?v=1">
+<link rel="stylesheet" href="/guides.css?v=1">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -73,45 +73,57 @@
 </head>
 <body>
 <header class="g-nav">
-  <div class="g-nav-in">
-    <a class="g-brand" href="/"><img src="/logo.svg?v=1" alt="" width="22" height="22">LighterDeck</a>
-    <nav class="g-links" aria-label="Primary">
+  <div class="g-w">
+    <a class="g-brand" href="/"><img src="/logo.svg?v=1" alt="" width="24" height="24">LighterDeck</a>
+    <nav aria-label="Primary">
       <a href="/about">About</a>
-      <a href="/guides" class="active">Guides</a>
+      <a href="/guides" aria-current="true">Guides</a>
       <a href="/markets">Markets</a>
       <a href="/security">Security</a>
+      <a href="https://github.com/telcoray/LighterDeck" target="_blank" rel="noopener">GitHub</a>
     </nav>
-    <div class="g-grow"></div>
-    <a class="g-btn primary" href="/">Start Paper Trading →</a>
+    <a class="g-btn" href="/">Open terminal</a>
   </div>
 </header>
 
-<main class="g-wrap g-article">
-  <div class="g-crumb"><a href="/">LighterDeck</a> / <a href="/guides">Guides</a> / Paper Trading</div>
-  <h1>Lighter Paper Trading: Practice Perpetuals on Live Prices Without an Account</h1>
-  <p class="g-meta">Updated Dec 27, 2026 · Works on desktop &amp; mobile</p>
-
-  <div class="g-tldr">
-    <b class="k">Short answer</b>
-    <p>To paper trade Lighter perpetuals without connecting a wallet or depositing funds, open <a href="/">lighterdeck.xyz</a>. Paper mode is active out of the box with simulated capital on Lighter's <b>real live prices</b> — including market and limit fills, SL/TP, trailing stops, scaled exits, hourly funding, liquidations, and an Account PnL calendar.</p>
+<main>
+  <div class="g-head">
+    <div class="g-w">
+      <div class="g-crumb"><a href="/">LighterDeck</a> / <a href="/guides">Guides</a> / Paper Trading</div>
+      <h1>Lighter Paper Trading: Practice Perpetuals on Live Prices Without an Account</h1>
+      <p class="g-meta">Updated Dec 27, 2026 · Works on desktop &amp; mobile</p>
+      <div class="g-tldr">
+        <h2>Short answer</h2>
+        <p>To paper trade Lighter perpetuals without connecting a wallet or depositing funds, open <a href="/">lighterdeck.xyz</a>. Paper mode is active out of the box with simulated capital on Lighter's <b>real live prices</b> — including market and limit fills, SL/TP, trailing stops, scaled exits, hourly funding, liquidations, and an Account PnL calendar.</p>
+      </div>
+      <figure class="g-shot s-paper-trading"><img src="/shots/guides/paper-trading.webp?v=1" width="1200" height="700" alt="A paper long on ETH: its entry, stop-loss and take-profit on the candles, and its row in the positions table"></figure>
+    </div>
   </div>
 
-  <h2>Paper trading vs. Lighter testnet</h2>
+  <div class="g-w g-cols">
+    <nav class="g-toc" aria-label="On this page">
+      <b>On this page</b>
+      <a href="#paper-trading-vs-lighter-testnet">Paper trading vs. Lighter testnet</a>
+      <a href="#what-is-simulated-and-what-happens-when-you-close-the-tab">What is simulated (and what happens when you close the tab)</a>
+      <a href="#how-to-get-the-most-out-of-paper-mode">How to get the most out of paper mode</a>
+    </nav>
+    <article class="g-body">
+  <h2 id="paper-trading-vs-lighter-testnet">Paper trading vs. Lighter testnet</h2>
   <p>Lighter offers a testnet, which is useful for API developers, but testnet order books often drift far from real market prices and require wallet/faucet setup. LighterDeck's paper trading runs on Lighter's <b>real mainnet price stream</b>, so your charts, spreads, and catalysts match reality.</p>
   <table class="g-table">
     <thead>
       <tr><th>Feature</th><th>LighterDeck Paper Trading</th><th>Lighter Testnet</th></tr>
     </thead>
     <tbody>
-      <tr><td><b>Setup</b></td><td>None — open <a href="/">lighterdeck.xyz</a> and trade immediately</td><td>Wallet connection + testnet funds</td></tr>
-      <tr><td><b>Prices &amp; candles</b></td><td>Real Lighter mainnet prices (crypto, FX, equities, commodities)</td><td>Testnet prices (often thin / off-market)</td></tr>
-      <tr><td><b>Orders &amp; protection</b></td><td>Market, Limit, SL/TP, Scaled Exits, Trailing Stop, Pair Trades</td><td>Exchange order types</td></tr>
-      <tr><td><b>Offline replay</b></td><td>Replays missed time from 1m candles on your next visit</td><td>Always-on exchange matching</td></tr>
-      <tr><td><b>Analytics</b></td><td>Full <a href="/account">Account</a> equity curve, drawdown, and daily PnL calendar</td><td>Basic history</td></tr>
+      <tr><td data-l="Feature"><b>Setup</b></td><td data-l="LighterDeck Paper Trading">None — open <a href="/">lighterdeck.xyz</a> and trade immediately</td><td data-l="Lighter Testnet">Wallet connection + testnet funds</td></tr>
+      <tr><td data-l="Feature"><b>Prices &amp; candles</b></td><td data-l="LighterDeck Paper Trading">Real Lighter mainnet prices (crypto, FX, equities, commodities)</td><td data-l="Lighter Testnet">Testnet prices (often thin / off-market)</td></tr>
+      <tr><td data-l="Feature"><b>Orders &amp; protection</b></td><td data-l="LighterDeck Paper Trading">Market, Limit, SL/TP, Scaled Exits, Trailing Stop, Pair Trades</td><td data-l="Lighter Testnet">Exchange order types</td></tr>
+      <tr><td data-l="Feature"><b>Offline replay</b></td><td data-l="LighterDeck Paper Trading">Replays missed time from 1m candles on your next visit</td><td data-l="Lighter Testnet">Always-on exchange matching</td></tr>
+      <tr><td data-l="Feature"><b>Analytics</b></td><td data-l="LighterDeck Paper Trading">Full <a href="/account">Account</a> equity curve, drawdown, and daily PnL calendar</td><td data-l="Lighter Testnet">Basic history</td></tr>
     </tbody>
   </table>
 
-  <h2>What is simulated (and what happens when you close the tab)</h2>
+  <h2 id="what-is-simulated-and-what-happens-when-you-close-the-tab">What is simulated (and what happens when you close the tab)</h2>
   <ul>
     <li><b>Live execution while open:</b> market orders fill at the current price; limit orders, SL/TP, and trailing stops trigger as soon as Lighter's live price crosses them.</li>
     <li><b>Time away is replayed:</b> your paper balance, positions, and orders stay stored locally in your browser. When you come back later, LighterDeck fetches the candles covering the time you were away and replays fills, stops, and targets in chronological order.</li>
@@ -119,49 +131,59 @@
     <li><b>Reset anytime:</b> you can reset your simulated balance or switch to <b>Live</b> mode in one click from the top bar whenever you're ready to connect a Lighter API key.</li>
   </ul>
 
-  <h2>How to get the most out of paper mode</h2>
+  <h2 id="how-to-get-the-most-out-of-paper-mode">How to get the most out of paper mode</h2>
   <ol>
     <li>Open <a href="/">lighterdeck.xyz</a> (it starts in <b>Paper</b> mode automatically).</li>
     <li>Pick any perpetual market — crypto (<a href="/trade/BTC">BTC</a>, <a href="/trade/ETH">ETH</a>, <a href="/trade/SOL">SOL</a>), commodities (<a href="/trade/XAU">XAU</a>, <a href="/trade/WTI">WTI</a>), or equities (<a href="/trade/SPY">SPY</a>, <a href="/trade/NVDA">NVDA</a>).</li>
     <li>Practice sizing by <b>$ risk to your stop-loss</b> instead of guessing notional size, and drag your SL/TP lines directly on the chart.</li>
     <li>Track your win rate, max drawdown, and daily realized PnL in the <a href="/account">Account</a> tab.</li>
   </ol>
-
-  <div class="g-cta">
-    <div>
-      <h3>Practice on Lighter's live markets right now</h3>
-      <p>No signup, no wallet, no risk — switch to Live only when you want.</p>
-    </div>
-    <a class="g-btn primary" href="/">Open Terminal →</a>
+    </article>
   </div>
 
+  <section class="g-cta">
+    <div class="g-w">
+      <div>
+        <h2>Practice on Lighter's live markets right now</h2>
+        <p>No signup, no wallet, no risk — switch to Live only when you want.</p>
+      </div>
+      <a class="g-btn" href="/">Open Terminal →</a>
+    </div>
+  </section>
+
   <section class="g-related">
+    <div class="g-w">
     <h2>Related guides</h2>
     <div class="g-grid">
       <a class="g-card" href="/guides/lighter-trailing-stop">
-        <span class="tag">Automations</span>
+        <span class="g-shot s-trailing-stop"><img src="/shots/guides/trailing-stop.webp?v=1" width="1200" height="700" loading="lazy" alt=""></span>
+        <span class="g-tag">Automations</span>
         <h3>Trailing Stops, Breakeven &amp; Scaled Take-Profits</h3>
         <p>Learn how to automate position protection on Lighter.</p>
       </a>
       <a class="g-card" href="/guides/lighter-api-key-security">
-        <span class="tag">Security</span>
+        <span class="g-shot s-api-key-security"><img src="/shots/guides/api-key-security.webp?v=1" width="1200" height="700" loading="lazy" alt=""></span>
+        <span class="g-tag">Security</span>
         <h3>Are Lighter API Keys Safe?</h3>
         <p>What to know before moving from Paper to Live trading.</p>
       </a>
+    </div>
     </div>
   </section>
 </main>
 
 <footer class="g-foot">
-  <div class="g-foot-in">
-    <span>LighterDeck · Open-source trading terminal for Lighter perpetuals</span>
-    <div class="g-foot-links">
+  <div class="g-w">
+    <span>LighterDeck, open-source trading terminal for Lighter perpetuals</span>
+    <nav aria-label="Footer">
       <a href="/">Terminal</a>
       <a href="/about">About</a>
       <a href="/guides">Guides</a>
+      <a href="/markets">Markets</a>
+      <a href="/calendar">Calendar</a>
       <a href="/security">Security</a>
       <a href="/terms">Terms</a>
-    </div>
+    </nav>
   </div>
 </footer>
 </body>

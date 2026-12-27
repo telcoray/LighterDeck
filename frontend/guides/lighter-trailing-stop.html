@@ -23,7 +23,7 @@
   catch (e) { document.documentElement.dataset.theme = "ghiaccio"; }
 </script>
 <link rel="stylesheet" href="/style.css?v=678">
-<link rel="stylesheet" href="/guides/guides.css?v=1">
+<link rel="stylesheet" href="/guides.css?v=1">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -73,30 +73,43 @@
 </head>
 <body>
 <header class="g-nav">
-  <div class="g-nav-in">
-    <a class="g-brand" href="/"><img src="/logo.svg?v=1" alt="" width="22" height="22">LighterDeck</a>
-    <nav class="g-links" aria-label="Primary">
+  <div class="g-w">
+    <a class="g-brand" href="/"><img src="/logo.svg?v=1" alt="" width="24" height="24">LighterDeck</a>
+    <nav aria-label="Primary">
       <a href="/about">About</a>
-      <a href="/guides" class="active">Guides</a>
+      <a href="/guides" aria-current="true">Guides</a>
       <a href="/markets">Markets</a>
       <a href="/security">Security</a>
+      <a href="https://github.com/telcoray/LighterDeck" target="_blank" rel="noopener">GitHub</a>
     </nav>
-    <div class="g-grow"></div>
-    <a class="g-btn primary" href="/">Open Terminal →</a>
+    <a class="g-btn" href="/">Open terminal</a>
   </div>
 </header>
 
-<main class="g-wrap g-article">
-  <div class="g-crumb"><a href="/">LighterDeck</a> / <a href="/guides">Guides</a> / Trailing Stop</div>
-  <h1>How to Set a Trailing Stop, Breakeven, and Scaled Take-Profits on Lighter</h1>
-  <p class="g-meta">Updated Dec 27, 2026 · Lighter Core &amp; Lighter Robinhood</p>
-
-  <div class="g-tldr">
-    <b class="k">Short answer</b>
-    <p>Lighter natively supports static stop-loss and take-profit orders (OTO/OTOCO), but not dynamic trailing stops or auto-breakeven. <a href="/">LighterDeck</a> adds <b>managed trailing stops</b>, <b>automatic breakeven</b>, and <b>2–5 level scaled take-profits</b> using a low-latency Go order engine that modifies your real stop order on Lighter — so your protection keeps moving even when you close your browser, and your last stop always stays live on Lighter itself.</p>
+<main>
+  <div class="g-head">
+    <div class="g-w">
+      <div class="g-crumb"><a href="/">LighterDeck</a> / <a href="/guides">Guides</a> / Trailing Stop</div>
+      <h1>How to Set a Trailing Stop, Breakeven, and Scaled Take-Profits on Lighter</h1>
+      <p class="g-meta">Updated Dec 27, 2026 · Lighter Core &amp; Lighter Robinhood</p>
+      <div class="g-tldr">
+        <h2>Short answer</h2>
+        <p>Lighter natively supports static stop-loss and take-profit orders (OTO/OTOCO), but not dynamic trailing stops or auto-breakeven. <a href="/">LighterDeck</a> adds <b>managed trailing stops</b>, <b>automatic breakeven</b>, and <b>2–5 level scaled take-profits</b> using a low-latency Go order engine that modifies your real stop order on Lighter — so your protection keeps moving even when you close your browser, and your last stop always stays live on Lighter itself.</p>
+      </div>
+      <figure class="g-shot s-trailing-stop"><img src="/shots/guides/trailing-stop.webp?v=1" width="1200" height="700" alt="ETH chart with the stop, the trailing stop and two take-profit levels, beside the ticket&#x27;s Scaled exits"></figure>
+    </div>
   </div>
 
-  <h2>How static SL/TP differs from a managed trailing stop</h2>
+  <div class="g-w g-cols">
+    <nav class="g-toc" aria-label="On this page">
+      <b>On this page</b>
+      <a href="#how-static-sl-tp-differs-from-a-managed-trailing-stop">How static SL/TP differs from a managed trailing stop</a>
+      <a href="#step-by-step-setting-a-trailing-stop-on-lighter">Step-by-step: setting a trailing stop on Lighter</a>
+      <a href="#what-happens-if-the-server-restarts-or-goes-offline">What happens if the server restarts or goes offline?</a>
+      <a href="#scaled-take-profits-2-to-5-levels">Scaled take-profits (2 to 5 levels)</a>
+    </nav>
+    <article class="g-body">
+  <h2 id="how-static-sl-tp-differs-from-a-managed-trailing-stop">How static SL/TP differs from a managed trailing stop</h2>
   <p>When you place a normal order on LighterDeck, your stop-loss and take-profit are sent together with the entry as native Lighter OTO/OTOCO orders. You can enter them as an exact price, as a <code>%</code> of initial margin (leverage included), or as a dollar risk/gain, and choose either <b>Market</b> or <b>Stop-Limit</b> execution.</p>
   <p>A <b>managed trailing stop</b> builds on top of that native stop order:</p>
   <table class="g-table">
@@ -104,14 +117,14 @@
       <tr><th>Protection type</th><th>Where it runs</th><th>Behavior</th></tr>
     </thead>
     <tbody>
-      <tr><td><b>Native SL / TP</b></td><td>Lighter exchange</td><td>Fixed trigger price (market or stop-limit); editable directly by dragging the line on the chart.</td></tr>
-      <tr><td><b>Breakeven</b></td><td>Go order engine → Lighter</td><td>Once unrealized PnL reaches your trigger (in PnL % with leverage), moves your native stop-loss to entry (+ optional offset).</td></tr>
-      <tr><td><b>Trailing Stop</b></td><td>Go order engine → Lighter</td><td>Follows price in your favor at a fixed PnL % or ATR distance and updates your live stop-loss on Lighter as new highs/lows are made.</td></tr>
-      <tr><td><b>Scaled Exits (2–5 TPs)</b></td><td>Go order engine → Lighter</td><td>Closes your position in 2 to 5 pieces across target levels, optionally moving your stop to breakeven as soon as TP1 fills.</td></tr>
+      <tr><td data-l="Protection type"><b>Native SL / TP</b></td><td data-l="Where it runs">Lighter exchange</td><td data-l="Behavior">Fixed trigger price (market or stop-limit); editable directly by dragging the line on the chart.</td></tr>
+      <tr><td data-l="Protection type"><b>Breakeven</b></td><td data-l="Where it runs">Go order engine → Lighter</td><td data-l="Behavior">Once unrealized PnL reaches your trigger (in PnL % with leverage), moves your native stop-loss to entry (+ optional offset).</td></tr>
+      <tr><td data-l="Protection type"><b>Trailing Stop</b></td><td data-l="Where it runs">Go order engine → Lighter</td><td data-l="Behavior">Follows price in your favor at a fixed PnL % or ATR distance and updates your live stop-loss on Lighter as new highs/lows are made.</td></tr>
+      <tr><td data-l="Protection type"><b>Scaled Exits (2–5 TPs)</b></td><td data-l="Where it runs">Go order engine → Lighter</td><td data-l="Behavior">Closes your position in 2 to 5 pieces across target levels, optionally moving your stop to breakeven as soon as TP1 fills.</td></tr>
     </tbody>
   </table>
 
-  <h2>Step-by-step: setting a trailing stop on Lighter</h2>
+  <h2 id="step-by-step-setting-a-trailing-stop-on-lighter">Step-by-step: setting a trailing stop on Lighter</h2>
   <ol>
     <li>Open <a href="/">LighterDeck</a> and select your market (for example <a href="/trade/BTC">/trade/BTC</a> or <a href="/trade/ETH">/trade/ETH</a>).</li>
     <li>In the order ticket — or on an already open position in the Positions table — open the <b>Trailing SL</b> control.</li>
@@ -120,51 +133,61 @@
     <li>For <b>Live Trading</b> with your browser closed, enable <a href="/automations">Automations</a> once (it uses a separate, encrypted automation key stored with AES-256-GCM, or you can <a href="https://github.com/telcoray/LighterDeck" target="_blank" rel="noopener">self-host</a> your own instance).</li>
   </ol>
 
-  <h2>What happens if the server restarts or goes offline?</h2>
+  <h2 id="what-happens-if-the-server-restarts-or-goes-offline">What happens if the server restarts or goes offline?</h2>
   <p>LighterDeck does <b>not</b> hold a "virtual" stop only in memory. Every time the trailing stop moves, the Go engine modifies the actual native stop-loss order resting on Lighter. If the automation server ever pauses or restarts, your most recent stop-loss order is still sitting on Lighter and will still trigger on the exchange.</p>
 
   <div class="g-note">
     <b>Tip:</b> You can also drag any open SL, TP, or limit order line directly on the chart — or right-click a price on the candles to place a new SL/TP or price alert without touching the ticket.
   </div>
 
-  <h2>Scaled take-profits (2 to 5 levels)</h2>
+  <h2 id="scaled-take-profits-2-to-5-levels">Scaled take-profits (2 to 5 levels)</h2>
   <p>Instead of exiting 100% at a single price, scaled exits split your position across 2 to 5 targets (for example 25% / 25% / 25% / 25%, or front-loaded). Turning on <b>breakeven after TP1</b> automatically pulls your stop to entry once the first target fills, turning the remaining position into a free runner while the trailing stop protects the rest.</p>
-
-  <div class="g-cta">
-    <div>
-      <h3>Try trailing stops and scaled exits risk-free</h3>
-      <p>Test them in Paper Trading on Lighter's live price feed — no account needed.</p>
-    </div>
-    <a class="g-btn primary" href="/">Open Terminal →</a>
+    </article>
   </div>
 
+  <section class="g-cta">
+    <div class="g-w">
+      <div>
+        <h2>Try trailing stops and scaled exits risk-free</h2>
+        <p>Test them in Paper Trading on Lighter's live price feed — no account needed.</p>
+      </div>
+      <a class="g-btn" href="/">Open Terminal →</a>
+    </div>
+  </section>
+
   <section class="g-related">
+    <div class="g-w">
     <h2>Related guides</h2>
     <div class="g-grid">
       <a class="g-card" href="/guides/lighter-twap-iceberg-chase">
-        <span class="tag">Execution</span>
+        <span class="g-shot s-twap-iceberg-chase"><img src="/shots/guides/twap-iceberg-chase.webp?v=1" width="1200" height="700" loading="lazy" alt=""></span>
+        <span class="g-tag">Execution</span>
         <h3>Chase Limit, Iceberg, and Passive TWAP on Lighter</h3>
         <p>Enter and exit large positions with minimal slippage using the same Go order engine.</p>
       </a>
       <a class="g-card" href="/guides/lighter-api-key-security">
-        <span class="tag">Security</span>
+        <span class="g-shot s-api-key-security"><img src="/shots/guides/api-key-security.webp?v=1" width="1200" height="700" loading="lazy" alt=""></span>
+        <span class="g-tag">Security</span>
         <h3>Are Lighter API Keys Safe?</h3>
         <p>How the browser trading key and the separate encrypted automation key are isolated.</p>
       </a>
+    </div>
     </div>
   </section>
 </main>
 
 <footer class="g-foot">
-  <div class="g-foot-in">
-    <span>LighterDeck · Open-source trading terminal for Lighter perpetuals</span>
-    <div class="g-foot-links">
+  <div class="g-w">
+    <span>LighterDeck, open-source trading terminal for Lighter perpetuals</span>
+    <nav aria-label="Footer">
       <a href="/">Terminal</a>
       <a href="/about">About</a>
       <a href="/guides">Guides</a>
+      <a href="/markets">Markets</a>
+      <a href="/calendar">Calendar</a>
       <a href="/security">Security</a>
       <a href="/terms">Terms</a>
-    </div>
+    </nav>
   </div>
 </footer>
 </body>
