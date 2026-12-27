@@ -94,6 +94,14 @@
             "@type": "Answer",
             "text": "Yes. The full backend, frontend, and Go order engine are open source on GitHub and can be run locally or on your own server behind an SSH tunnel."
           }
+        },
+        {
+          "@type": "Question",
+          "name": "Where can I get help, report a bug, or suggest a feature?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Ask on Discord (https://discord.gg/KPNJxFQX9t), where new releases are posted too. If you prefer to follow a bug or a request in the open, use GitHub Issues. Never share your API key or seed phrase with anyone, on Discord or elsewhere."
+          }
         }
       ]
     }
@@ -125,6 +133,10 @@
   .ab-btn.ab-go { background: var(--green); border-color: var(--green); color: var(--green-ink); }
   .ab-btn.ab-go:hover { background: color-mix(in srgb, var(--green) 88%, white); }
   .ab-nav .ab-btn { min-height: 38px; padding: 0 16px; font-size: 14px; }
+  .ab-dc::before { content: ""; flex: none; width: 20px; height: 20px; margin-right: 10px; background: currentColor; -webkit-mask: url(/discord.svg?v=1) center / contain no-repeat; mask: url(/discord.svg?v=1) center / contain no-repeat; }
+  .ab-dc-nav { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; margin: 0 -14px; border-radius: var(--r); color: var(--text-2); }
+  .ab-dc-nav::before { margin: 0; }
+  .ab-dc-nav:hover { color: var(--text); background: var(--raised); }
   .ab-btns { display: flex; flex-wrap: wrap; gap: 12px; }
   .ab-more { color: var(--green); font-weight: 500; text-underline-offset: 4px; text-decoration-thickness: 1px; }
 
@@ -247,6 +259,7 @@
       <a href="/guides">Guides</a>
       <a href="https://github.com/telcoray/LighterDeck" target="_blank" rel="noopener">GitHub</a>
     </nav>
+    <a class="ab-dc ab-dc-nav" href="https://discord.gg/KPNJxFQX9t" target="_blank" rel="noopener" title="Discord" aria-label="LighterDeck on Discord"></a>
     <a class="ab-btn ab-go" href="/">Open terminal</a>
   </div>
 </header>
@@ -416,6 +429,10 @@
         <summary>Can I run LighterDeck on my own computer or server?</summary>
         <p>Yes. The full Python backend, vanilla JS frontend, and Go order engine are available on <a href="https://github.com/telcoray/LighterDeck" target="_blank" rel="noopener">GitHub</a> with setup instructions for local use and private VPS deployments.</p>
       </details>
+      <details>
+        <summary>Where can I get help, report a bug, or suggest a feature?</summary>
+        <p>Ask on <a href="https://discord.gg/KPNJxFQX9t" target="_blank" rel="noopener">Discord</a>, where new releases are posted too. If you prefer to follow a bug or a request in the open, use <a href="https://github.com/telcoray/LighterDeck/issues" target="_blank" rel="noopener">GitHub Issues</a>. Never share your API key or seed phrase with anyone, on Discord or elsewhere.</p>
+      </details>
       </div>
     </div>
   </section>
@@ -424,11 +441,11 @@
     <div class="ab-w">
       <div>
         <h2>Ready to trade on Lighter?</h2>
-        <p>Try paper trading first, and connect your Lighter API key when you are ready.</p>
+        <p>Try paper trading first, and connect your Lighter API key when you are ready. Questions and new releases are on Discord.</p>
       </div>
       <div class="ab-btns">
         <a class="ab-btn ab-go" href="/">Open terminal</a>
-        <a class="ab-btn" href="https://discord.gg/KPNJxFQX9t" target="_blank" rel="noopener">Join Discord</a>
+        <a class="ab-btn ab-dc" href="https://discord.gg/KPNJxFQX9t" target="_blank" rel="noopener">Join the Discord</a>
       </div>
     </div>
   </section>
