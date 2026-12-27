@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pair Trading on Lighter: Spread Charts, Z-Score, Hedge Ratio (β), and One-Click Legs · LighterDeck</title>
+<meta name="description" content="How to pair trade perpetuals on Lighter: chart market ratios like ETH/BTC or LIT/HYPE, read z-score bands, hedge ratio (beta), correlation, and half-life, and execute both legs in one click.">
+<meta name="theme-color" content="#07090c">
+<link rel="canonical" href="https://lighterdeck.xyz/guides/lighter-pair-trading">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="LighterDeck">
+<meta property="og:url" content="https://lighterdeck.xyz/guides/lighter-pair-trading">
+<meta property="og:title" content="Pair Trading on Lighter: Spread Charts, Z-Score, Hedge Ratio (β), and One-Click Legs">
+<meta property="og:description" content="Chart ratio spreads on Lighter perpetuals with z-score bands, beta weighting, correlation, half-life, and one-click dual-leg execution.">
+<meta property="og:image" content="https://lighterdeck.xyz/og.png?v=4">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg?v=1" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script>
+  try { document.documentElement.dataset.theme = JSON.parse(localStorage.getItem("ld.theme")) || "ghiaccio"; }
+  catch (e) { document.documentElement.dataset.theme = "ghiaccio"; }
+</script>
+<link rel="stylesheet" href="/style.css?v=678">
+<link rel="stylesheet" href="/guides/guides.css?v=1">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Article",
+      "headline": "Pair Trading on Lighter: Spread Charts, Z-Score, Hedge Ratio (β), and One-Click Legs",
+      "description": "How to chart ratio spreads, evaluate z-score, hedge ratio, correlation, and half-life, and execute both legs in one click on Lighter perpetuals.",
+      "url": "https://lighterdeck.xyz/guides/lighter-pair-trading",
+      "datePublished": "2026-12-27",
+      "dateModified": "2026-12-27",
+      "author": { "@type": "Organization", "name": "LighterDeck", "url": "https://lighterdeck.xyz/" },
+      "publisher": { "@type": "Organization", "name": "LighterDeck", "url": "https://lighterdeck.xyz/" }
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "How do you open a pair trade on Lighter?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "In LighterDeck, search any two markets separated by a slash (such as ETH/BTC or LIT/HYPE) or open the Spread tab in the market picker. The order ticket automatically switches to pair mode, allowing you to buy one leg and sell the other in one click (either 50/50 dollar-neutral or weighted by the hedge ratio beta)."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What do z-score, beta (β), correlation (ρ), and half-life mean on a spread chart?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Z-score measures how many standard deviations the current ratio is from its rolling mean. Beta (β) is the hedge ratio (how much asset A moves for a 1% move in asset B). Correlation (ρ) measures whether their returns actually move together (below 0.3 the hedge ratio is weak). Half-life estimates how many bars the spread takes to revert halfway back to its mean."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I set a stop-loss or take-profit on the spread ratio itself?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. Open pairs appear as a single combined row showing entry ratio, live ratio, combined PnL, and funding. You can right-click directly on the spread chart to set a ratio SL or TP, or close both legs in one click."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<header class="g-nav">
+  <div class="g-nav-in">
+    <a class="g-brand" href="/"><img src="/logo.svg?v=1" alt="" width="22" height="22">LighterDeck</a>
+    <nav class="g-links" aria-label="Primary">
+      <a href="/about">About</a>
+      <a href="/guides" class="active">Guides</a>
+      <a href="/markets">Markets</a>
+      <a href="/security">Security</a>
+    </nav>
+    <div class="g-grow"></div>
+    <a class="g-btn primary" href="/">Open Terminal →</a>
+  </div>
+</header>
+
+<main class="g-wrap g-article">
+  <div class="g-crumb"><a href="/">LighterDeck</a> / <a href="/guides">Guides</a> / Pair Trading</div>
+  <h1>Pair Trading on Lighter: Spread Charts, Z-Score, Hedge Ratio (β), and One-Click Legs</h1>
+  <p class="g-meta">Updated Dec 27, 2026 · Works on any two Lighter perpetuals</p>
+
+  <div class="g-tldr">
+    <b class="k">Short answer</b>
+    <p>To pair trade on Lighter, type any ratio like <code>ETH/BTC</code> or <code>LIT/HYPE</code> into the market search on <a href="/">LighterDeck</a> (or open the <b>Spread</b> tab). You get a live ratio candlestick chart with <b>±2σ z-score bands</b>, <b>hedge ratio (β)</b>, <b>correlation (ρ)</b>, and <b>half-life</b> — and you can execute or close both legs in one click, with stop-loss and take-profit set directly on the ratio.</p>
+  </div>
+
+  <h2>Why trade pairs instead of a single directional perp?</h2>
+  <p>A directional long on ETH or an altcoin exposes you to overall market beta: even if your thesis on relative strength is right, a sudden BTC dump can stop you out. Pair trading (going long asset A and short asset B simultaneously) isolates the <b>relative performance</b> of the two assets while hedging broad market direction.</p>
+
+  <h2>Reading the spread stats on LighterDeck</h2>
+  <p>When you open any spread chart on LighterDeck (with <b>Advanced</b> enabled on the chart), the legend calculates four quantitative metrics over the chart's rolling window:</p>
+  <table class="g-table">
+    <thead>
+      <tr><th>Metric</th><th>What it tells you</th><th>Practical rule of thumb</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><b>z-score (z)</b></td><td>Distance of the current ratio from its rolling mean, in standard deviations.</td><td>Values beyond <code>+2.0</code> or <code>−2.0</code> highlight stretched spreads (the Spread tab ranks classic pairs by <code>|z|</code>).</td></tr>
+      <tr><td><b>Hedge ratio (β)</b></td><td>How much asset A moves for a 1% move in asset B.</td><td>Use <b>β-weighted</b> legs ($1 of A vs $β of B) when one asset is significantly more volatile than the other.</td></tr>
+      <tr><td><b>Correlation (ρ)</b></td><td>Correlation of returns, from <code>−1</code> to <code>+1</code>.</td><td>Below <code>0.30</code>, the two markets are not moving together reliably and β carries little meaning.</td></tr>
+      <tr><td><b>Half-life</b></td><td>Estimated time for the ratio to mean-revert halfway back to its average.</td><td><code>∞</code> means the spread is trending rather than mean-reverting — avoid blind mean-reversion entries.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>50/50 vs. β-weighted legs</h2>
+  <ul>
+    <li><b>50/50 (dollar-neutral):</b> buys $X of leg A and sells $X of leg B. Simple and works well when both assets have similar volatility (for example, two large-cap L1s or two similar equities).</li>
+    <li><b>β-weighted:</b> offered automatically when correlation <code>ρ ≥ 0.3</code>. Sizes leg B by <code>β</code> relative to leg A so a higher-volatility asset doesn't dominate the pair's PnL.</li>
+  </ul>
+
+  <h2>How execution and risk management work</h2>
+  <ol>
+    <li>Open the market picker (press <code>/</code>) and either type <code>A/B</code> (e.g. <code>ETH/BTC</code>, <code>SOL/ETH</code>, <code>LIT/HYPE</code>) or open the <b>Spread</b> tab to see ranked pairs.</li>
+    <li>Choose <b>Long</b> (buy A, sell B) or <b>Short</b> (sell A, buy B), pick <b>50/50</b> or <b>β</b> weights, and send. LighterDeck validates both legs first; if leg 2 were ever rejected after leg 1 filled, it immediately offers a one-click close on leg 1.</li>
+    <li>Your open pair appears as a single combined row with entry ratio, live ratio, combined PnL, combined funding, and nearer liquidation.</li>
+    <li>Right-click any price level on the spread chart to attach a <b>ratio SL or TP</b> (when Automations are enabled), or close both legs together in one click.</li>
+  </ol>
+
+  <div class="g-cta">
+    <div>
+      <h3>Inspect live spreads on Lighter</h3>
+      <p>Try charting ETH/BTC or LIT/HYPE in Paper Trading first.</p>
+    </div>
+    <a class="g-btn primary" href="/trade/LIT-HYPE">Open LIT/HYPE Spread →</a>
+  </div>
+
+  <section class="g-related">
+    <h2>Related guides</h2>
+    <div class="g-grid">
+      <a class="g-card" href="/guides/lighter-funding-rates">
+        <span class="tag">Funding</span>
+        <h3>How Lighter Funding Rates Work</h3>
+        <p>Check net funding carry before holding a pair trade across funding intervals.</p>
+      </a>
+      <a class="g-card" href="/guides/lighter-paper-trading">
+        <span class="tag">Getting Started</span>
+        <h3>Lighter Paper Trading</h3>
+        <p>Test pair strategies on live spreads without risking real margin.</p>
+      </a>
+    </div>
+  </section>
+</main>
+
+<footer class="g-foot">
+  <div class="g-foot-in">
+    <span>LighterDeck · Open-source trading terminal for Lighter perpetuals</span>
+    <div class="g-foot-links">
+      <a href="/">Terminal</a>
+      <a href="/about">About</a>
+      <a href="/guides">Guides</a>
+      <a href="/security">Security</a>
+      <a href="/terms">Terms</a>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

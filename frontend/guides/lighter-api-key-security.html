@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Are Lighter API Keys Safe? Browser Signing, Nonces, and Permissions Explained · LighterDeck</title>
+<meta name="description" content="How Lighter API keys work, what they can and cannot do, why nonce reuse caused the November 2026 key-leak incident, and how LighterDeck keeps keys in your browser with Lighter's official WASM signer.">
+<meta name="theme-color" content="#07090c">
+<link rel="canonical" href="https://lighterdeck.xyz/guides/lighter-api-key-security">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="LighterDeck">
+<meta property="og:url" content="https://lighterdeck.xyz/guides/lighter-api-key-security">
+<meta property="og:title" content="Are Lighter API Keys Safe? Browser Signing, Nonces, and Permissions Explained">
+<meta property="og:description" content="What a Lighter API key can and cannot do, how browser-side WASM signing works, and best practices to protect your account.">
+<meta property="og:image" content="https://lighterdeck.xyz/og.png?v=4">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg?v=1" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script>
+  try { document.documentElement.dataset.theme = JSON.parse(localStorage.getItem("ld.theme")) || "ghiaccio"; }
+  catch (e) { document.documentElement.dataset.theme = "ghiaccio"; }
+</script>
+<link rel="stylesheet" href="/style.css?v=678">
+<link rel="stylesheet" href="/guides/guides.css?v=1">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Article",
+      "headline": "Are Lighter API Keys Safe? Browser Signing, Nonces, and Permissions Explained",
+      "description": "Technical explanation of Lighter API key permissions, browser-side signing with lighter-go WebAssembly, cryptographic nonce safety, and best practices.",
+      "url": "https://lighterdeck.xyz/guides/lighter-api-key-security",
+      "datePublished": "2026-12-27",
+      "dateModified": "2026-12-27",
+      "author": { "@type": "Organization", "name": "LighterDeck", "url": "https://lighterdeck.xyz/" },
+      "publisher": { "@type": "Organization", "name": "LighterDeck", "url": "https://lighterdeck.xyz/" }
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Can a Lighter API key withdraw my funds?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. A Lighter API key cannot withdraw funds to someone else's wallet (withdrawals only go to the account owner's wallet) and cannot move funds into a public pool without your wallet's signature. However, anyone holding a leaked API key can still place trades or open highly leveraged positions on your account, so keys must always be kept private."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does LighterDeck ever see my trading API key or wallet seed phrase?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. On lighterdeck.xyz, your trading API key stays inside your browser and signs transactions locally using Lighter's official lighter-go signer compiled to WebAssembly. Signed orders are sent straight from your browser to Lighter's API. LighterDeck never asks for your wallet private key or recovery phrase."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Why did nonce reuse matter in the November 2026 Lighter incident?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "In Schnorr/ECDSA-style signatures, reusing the same cryptographic nonce across two signatures allows an attacker to algebraically recover the private key. LighterDeck uses only Lighter's official lighter-go signer, which draws a fresh cryptographically secure random nonce for every signature."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<header class="g-nav">
+  <div class="g-nav-in">
+    <a class="g-brand" href="/"><img src="/logo.svg?v=1" alt="" width="22" height="22">LighterDeck</a>
+    <nav class="g-links" aria-label="Primary">
+      <a href="/about">About</a>
+      <a href="/guides" class="active">Guides</a>
+      <a href="/markets">Markets</a>
+      <a href="/security">Security</a>
+    </nav>
+    <div class="g-grow"></div>
+    <a class="g-btn primary" href="/">Open Terminal →</a>
+  </div>
+</header>
+
+<main class="g-wrap g-article">
+  <div class="g-crumb"><a href="/">LighterDeck</a> / <a href="/guides">Guides</a> / API Key Security</div>
+  <h1>Are Lighter API Keys Safe? Browser Signing, Nonces, and Permissions Explained</h1>
+  <p class="g-meta">Updated Dec 27, 2026 · Non-custodial architecture</p>
+
+  <div class="g-tldr">
+    <b class="k">Short answer</b>
+    <p>A Lighter API key <b>cannot withdraw funds</b> to another wallet, but it <b>can trade</b> on your account — so it must never be shared with untrusted servers or unofficial signers. On <a href="/">LighterDeck</a>, your trading key stays in your browser, signs orders locally using Lighter's official <code>lighter-go</code> WebAssembly signer with cryptographically random nonces, and is protected by a strict Content-Security-Policy and open-source code.</p>
+  </div>
+
+  <h2>What a Lighter API key can and cannot do</h2>
+  <table class="g-table">
+    <thead>
+      <tr><th>Can do (if leaked)</th><th>Cannot do</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Place, modify, and cancel trades on your account — including bad-price fills on thin markets or high-leverage positions that could get liquidated.</td>
+        <td>Withdraw funds to an attacker's wallet (withdrawals only go to the account owner's wallet) or move funds into a public pool without your wallet's signature.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>How browser-side signing works on LighterDeck</h2>
+  <ul>
+    <li><b>Key stays local:</b> when you connect or generate a key on lighterdeck.xyz, it stays in your browser. Leaving <i>"Remember the key in this browser"</i> unchecked keeps it in tab memory only (erased as soon as you close the tab).</li>
+    <li><b>Official signer (WASM):</b> LighterDeck compiles Lighter's official <a href="https://github.com/elliottech/lighter-go" target="_blank" rel="noopener">lighter-go</a> package (<code>./wasm/</code>) unchanged to WebAssembly. You can inspect the exact build instructions and SHA-256 hash in <code>frontend/signer/README.md</code> on <a href="https://github.com/telcoray/LighterDeck" target="_blank" rel="noopener">GitHub</a>.</li>
+    <li><b>Direct to Lighter:</b> signed orders go straight from your browser to Lighter's API — LighterDeck's server never receives your trading key.</li>
+    <li><b>Strict Content-Security-Policy:</b> the page blocks third-party scripts and only allows network connections to LighterDeck and Lighter.</li>
+  </ul>
+
+  <div class="g-note">
+    <b>About the November 16, 2026 nonce-reuse incident:</b> a trader's API keys were recovered mathematically from their public signatures because their custom, unofficial signing code reused cryptographic nonces. Never use unofficial or hand-rolled signers. LighterDeck uses only Lighter's official <code>lighter-go</code> signer, which draws a fresh secure random nonce on every signature.
+  </div>
+
+  <h2>What about the separate key for background automations?</h2>
+  <p>If you only trade manually while the page is open, LighterDeck's server never holds any key at all. Only if you explicitly opt into server-side <a href="/automations">Automations</a> (trailing stops, breakeven, scaled exits, Chase/Iceberg, event trades that must keep running while your tab is closed) do you register a <b>second, dedicated key</b>:</p>
+  <ul>
+    <li>Encrypted at rest with <b>AES-256-GCM</b> (using a server-only master key).</li>
+    <li>Used solely to execute the rules you configure.</li>
+    <li>Deleted immediately if you turn automations off — or you can revoke it anytime from <a href="https://app.lighter.xyz/apikeys" target="_blank" rel="noopener">Lighter's API keys page</a>.</li>
+    <li>For full control, you can also self-host LighterDeck on your own machine or private VPS behind an SSH tunnel.</li>
+  </ul>
+
+  <h2>Practical security checklist for Lighter traders</h2>
+  <ol>
+    <li><b>Use one dedicated API key per app</b> (and per device) so you can revoke a single key without disrupting anything else.</li>
+    <li><b>Use a sub-account</b> holding only the active trading margin you want exposed.</li>
+    <li><b>Never share your wallet seed phrase or private key</b> — wallet registration only signs Lighter's <i>"Register Lighter Account"</i> message.</li>
+    <li><b>Bookmark the exact domain</b> (<code>lighterdeck.xyz</code>) and avoid untrusted browser extensions that can read page storage.</li>
+    <li><b>Rotate or revoke unused keys</b> periodically on Lighter's API keys page.</li>
+  </ol>
+
+  <div class="g-cta">
+    <div>
+      <h3>Read the full Security specification</h3>
+      <p>Full technical breakdown of CSP, WASM signer verification, and vulnerability disclosure.</p>
+    </div>
+    <a class="g-btn primary" href="/security">Open Security Page →</a>
+  </div>
+
+  <section class="g-related">
+    <h2>Related guides</h2>
+    <div class="g-grid">
+      <a class="g-card" href="/guides/lighter-paper-trading">
+        <span class="tag">Getting Started</span>
+        <h3>Lighter Paper Trading</h3>
+        <p>Try the entire terminal on live prices before connecting any API key.</p>
+      </a>
+      <a class="g-card" href="/guides/lighter-trailing-stop">
+        <span class="tag">Automations</span>
+        <h3>Trailing Stops &amp; Scaled Take-Profits</h3>
+        <p>See how server-side automations protect your open positions.</p>
+      </a>
+    </div>
+  </section>
+</main>
+
+<footer class="g-foot">
+  <div class="g-foot-in">
+    <span>LighterDeck · Open-source trading terminal for Lighter perpetuals</span>
+    <div class="g-foot-links">
+      <a href="/">Terminal</a>
+      <a href="/about">About</a>
+      <a href="/guides">Guides</a>
+      <a href="/security">Security</a>
+      <a href="/terms">Terms</a>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

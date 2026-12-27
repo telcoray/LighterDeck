@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lighter Trading Guides · LighterDeck</title>
+<meta name="description" content="Practical technical guides for trading perpetual futures on Lighter: trailing stops, scaled take-profits, paper trading, pair trading, API key security, funding rates, and low-slippage execution.">
+<meta name="theme-color" content="#07090c">
+<link rel="canonical" href="https://lighterdeck.xyz/guides">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="LighterDeck">
+<meta property="og:url" content="https://lighterdeck.xyz/guides">
+<meta property="og:title" content="Lighter Trading Guides · LighterDeck">
+<meta property="og:description" content="Practical technical guides for Lighter perpetuals: trailing stops, paper trading, pair trading, API key security, funding rates, Chase Limit, Iceberg, and TWAP.">
+<meta property="og:image" content="https://lighterdeck.xyz/og.png?v=4">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg?v=1" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script>
+  try { document.documentElement.dataset.theme = JSON.parse(localStorage.getItem("ld.theme")) || "ghiaccio"; }
+  catch (e) { document.documentElement.dataset.theme = "ghiaccio"; }
+</script>
+<link rel="stylesheet" href="/style.css?v=678">
+<link rel="stylesheet" href="/guides/guides.css?v=1">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  "name": "Lighter Trading Guides",
+  "url": "https://lighterdeck.xyz/guides",
+  "description": "Practical technical guides for trading perpetual futures on Lighter with LighterDeck.",
+  "isPartOf": { "@type": "WebSite", "name": "LighterDeck", "url": "https://lighterdeck.xyz/" }
+}
+</script>
+</head>
+<body>
+<header class="g-nav">
+  <div class="g-nav-in">
+    <a class="g-brand" href="/"><img src="/logo.svg?v=1" alt="" width="22" height="22">LighterDeck</a>
+    <nav class="g-links" aria-label="Primary">
+      <a href="/about">About</a>
+      <a href="/guides" class="active">Guides</a>
+      <a href="/markets">Markets</a>
+      <a href="/security">Security</a>
+      <a href="https://github.com/telcoray/LighterDeck" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+    <div class="g-grow"></div>
+    <a class="g-btn primary" href="/">Open Terminal →</a>
+  </div>
+</header>
+
+<main class="g-wrap wide g-article">
+  <div class="g-crumb"><a href="/">LighterDeck</a> / Guides</div>
+  <h1>Lighter Perpetuals Trading Guides</h1>
+  <p class="g-meta">Practical answers for traders using Lighter Core and Lighter Robinhood</p>
+  <p>Short, technical guides covering the workflows traders ask about most on Lighter — from setting trailing stops that run while your tab is closed to practicing in paper trading, executing large orders without slippage, and keeping API keys safe.</p>
+
+  <div class="g-grid">
+    <a class="g-card" href="/guides/lighter-trailing-stop">
+      <span class="tag">Automations</span>
+      <h2>How to Set a Trailing Stop, Breakeven, and Scaled Take-Profits on Lighter</h2>
+      <p>How managed stops and 2–5 level scaled exits work on Lighter perpetuals — including how they keep running when you close your browser.</p>
+    </a>
+    <a class="g-card" href="/guides/lighter-paper-trading">
+      <span class="tag">Getting Started</span>
+      <h2>Lighter Paper Trading: Practice Perpetuals on Live Prices Without an Account</h2>
+      <p>Test entries, limit fills, SL/TP, trailing stops, and hourly funding on Lighter's real price feed with simulated capital.</p>
+    </a>
+    <a class="g-card" href="/guides/lighter-pair-trading">
+      <span class="tag">Spreads</span>
+      <h2>Pair Trading on Lighter: Spread Charts, Z-Score, Hedge Ratio (β), and One-Click Legs</h2>
+      <p>Chart any market ratio like ETH/BTC or LIT/HYPE, measure correlation and half-life, and execute both legs in one click.</p>
+    </a>
+    <a class="g-card" href="/guides/lighter-api-key-security">
+      <span class="tag">Security</span>
+      <h2>Are Lighter API Keys Safe? Browser Signing, Nonces, and Permissions Explained</h2>
+      <p>How LighterDeck keeps trading keys in your browser with Lighter's official lighter-go WebAssembly signer, random nonces, and strict CSP.</p>
+    </a>
+    <a class="g-card" href="/guides/lighter-twap-iceberg-chase">
+      <span class="tag">Execution</span>
+      <h2>How to Execute Large Orders on Lighter Without Slippage: Chase Limit, Iceberg, and Passive TWAP</h2>
+      <p>When to use Chase Limit, Iceberg, Scale, or Passive TWAP instead of a market order on thin order books.</p>
+    </a>
+    <a class="g-card" href="/guides/lighter-funding-rates">
+      <span class="tag">Funding</span>
+      <h2>How Lighter Funding Rates Work (and How to Compare Them With Binance Futures)</h2>
+      <p>Understand hourly funding on Lighter, estimate daily carry per $1,000, and compare historical funding directly against Binance.</p>
+    </a>
+  </div>
+</main>
+
+<footer class="g-foot">
+  <div class="g-foot-in">
+    <span>LighterDeck · Open-source trading terminal for Lighter perpetuals</span>
+    <div class="g-foot-links">
+      <a href="/">Terminal</a>
+      <a href="/about">About</a>
+      <a href="/markets">Markets</a>
+      <a href="/calendar">Calendar</a>
+      <a href="/security">Security</a>
+      <a href="/terms">Terms</a>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

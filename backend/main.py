@@ -155,7 +155,7 @@ def check_token(token):
 def _inline_script_hashes():
     """sha256 of every inline <script> in the pages, for the CSP: only these and the site's own files run."""
     found = set()
-    for page in FRONTEND.glob("*.html"):
+    for page in FRONTEND.rglob("*.html"):
         for body in re.findall(r"<script>(.*?)</script>", page.read_text(encoding="utf-8"), re.S):
             found.add("'sha256-" + base64.b64encode(hashlib.sha256(body.encode("utf-8")).digest()).decode() + "'")
     return " ".join(sorted(found))
@@ -229,7 +229,7 @@ async def auth(request: Request, call_next):
         edge = (
             "public, max-age=604800, stale-while-revalidate=86400" if path.startswith("/logos/") else
             "public, max-age=600, stale-while-revalidate=1800" if path.startswith("/og/") else
-            "public, max-age=300, stale-while-revalidate=600" if path in ("/robots.txt", "/sitemap.xml", "/api/calendar") else
+            "public, max-age=300, stale-while-revalidate=600" if path in ("/robots.txt", "/sitemap.xml", "/api/calendar", "/guides") or path.startswith("/guides/") else
             "public, max-age=120, stale-while-revalidate=300" if path == "/api/funding" else
             "public, max-age=60, stale-while-revalidate=300" if path in ("/", "/about", "/security", "/terms") or path.startswith("/trade/") else
             "public, max-age=30, stale-while-revalidate=60" if path == "/api/info" else
@@ -2122,9 +2122,31 @@ async def index():
     return FileResponse(FRONTEND / "index.html")
 
 
+GUIDES = (
+    "lighter-trailing-stop",
+    "lighter-paper-trading",
+    "lighter-pair-trading",
+    "lighter-api-key-security",
+    "lighter-twap-iceberg-chase",
+    "lighter-funding-rates",
+)
+
+
 @app.get("/about", include_in_schema=False)
 async def about():
     return FileResponse(FRONTEND / "about.html")
+
+
+@app.get("/guides", include_in_schema=False)
+async def guides_index():
+    return FileResponse(FRONTEND / "guides" / "index.html")
+
+
+@app.get("/guides/{slug}", include_in_schema=False)
+async def guide_page(slug: str):
+    if slug not in GUIDES:
+        raise HTTPException(404, "unknown guide")
+    return FileResponse(FRONTEND / "guides" / f"{slug}.html")
 
 
 @app.get("/robots.txt", include_in_schema=False)
@@ -2140,6 +2162,8 @@ async def sitemap_xml():
     static_urls = [
         (f"{base}/", "1.0"),
         (f"{base}/about", "0.9"),
+        (f"{base}/guides", "0.85"),
+        *((f"{base}/guides/{slug}", "0.85") for slug in GUIDES),
         (f"{base}/markets", "0.8"),
         (f"{base}/calendar", "0.7"),
         (f"{base}/automations", "0.7"),
