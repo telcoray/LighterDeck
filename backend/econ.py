@@ -351,19 +351,42 @@ def _easter(year):
     return datetime(year, month, day + 1).date()
 
 
+def _federal_holidays(year):
+    """US federal holidays as observed: a Saturday's on Friday, a Sunday's on Monday."""
+    def nth(month, weekday, n):
+        first = date(year, month, 1)
+        return first + timedelta(days=(weekday - first.weekday()) % 7 + 7 * (n - 1))
+    out = {nth(1, 0, 3), nth(2, 0, 3), nth(9, 0, 1), nth(10, 0, 2), nth(11, 3, 4)}  # MLK, Presidents, Labor, Columbus, Thanksgiving
+    out.add(date(year, 5, 31) - timedelta(days=date(year, 5, 31).weekday()))  # Memorial Day
+    for d in (date(year, 1, 1), date(year, 6, 19), date(year, 7, 4), date(year, 11, 11), date(year, 12, 25)):
+        out.add(d + timedelta(days={5: -1, 6: 1}.get(d.weekday(), 0)))
+    return out
+
+
+ENERGY_SOURCES = ("EIA", "API", "Baker Hughes")
+
+
 def energy_events(start, end, wpsr_html=None, ngs_html=None):
     """EIA crude (Wednesday 10:30) and gas storage (Thursday 10:30) with EIA's holiday exceptions,
-    the API bulletin at 16:30 the day before the EIA crude report, Baker Hughes on Friday 13:00."""
+    the API bulletin on Tuesday 16:30 (Wednesday after a Monday or Tuesday holiday), Baker Hughes on Friday 13:00."""
     out = []
-    # crude: exceptions keyed by the standard Wednesday (data week ending Friday + 5 days)
-    crude_moves = {}
+    # crude: exceptions keyed by the standard Wednesday (data week ending Friday + 5 days). EIA's page has the last
+    # word; without it (it refuses some requests) its usual rule: a holiday by Wednesday moves it to Thursday noon
+    crude_moves, api_late = {}, set()
+    for wed in _weekdays(start, end, 2):
+        holidays = _federal_holidays(wed.year)
+        early = {wed - timedelta(days=1), wed - timedelta(days=2)} & holidays
+        if early:
+            api_late.add(wed)
+        if early or wed in holidays:
+            crude_moves[wed] = (wed + timedelta(days=1), (12, 0))
     for cells in _schedule_rows(wpsr_html or ""):
         if len(cells) >= 4 and _day(cells[0]) and _day(cells[1]) and _clock(cells[3]):
             crude_moves[_day(cells[0]) + timedelta(days=5)] = (_day(cells[1]), _clock(cells[3]))
     for wed in _weekdays(start, end, 2):
         day, hm = crude_moves.get(wed, (wed, (10, 30)))
         out.append(_make("Crude Oil Inventories", "USD", _at(day, hm), "Low", "EIA"))
-        out.append(_make("API Weekly Statistical Bulletin", "USD", _at(day - timedelta(days=1), (16, 30)), "Low", "API"))
+        out.append(_make("API Weekly Statistical Bulletin", "USD", _at(wed if wed in api_late else wed - timedelta(days=1), (16, 30)), "Low", "API"))
     # gas: an alternate date replaces the standard Thursday of its own week (the earlier of two
     # alternates in the same week, e.g. after Christmas and before New Year, takes the week before)
     gas_moves = {}
@@ -590,6 +613,15 @@ class Calendar:
             log.warning("calendar fetch %s failed: %s", url, e)
             return None
 
+    async def _schedule(self, s, url, name):
+        """An EIA schedule page, or the last good copy of it when EIA refuses or sends something else."""
+        kept = config.DATA_DIR / name
+        html = await self._fetch(s, url)
+        if html and any(_day(cells[0]) for cells in _schedule_rows(html)):
+            kept.write_text(html, encoding="utf-8")
+            return html
+        return kept.read_text(encoding="utf-8") if kept.exists() else None
+
     async def refresh(self):
         async with aiohttp.ClientSession(headers={"User-Agent": "LighterDeck/1.0 (personal calendar)"}) as s:
             for url in FF_FEEDS:
@@ -614,7 +646,8 @@ class Calendar:
                     found += parse_fomc(fomc)
                 today = datetime.now(EASTERN).date()
                 found += energy_events(today - timedelta(days=35), today + timedelta(days=OFFICIAL_HORIZON_DAYS),
-                                       await self._fetch(s, EIA_WPSR_SCHEDULE), await self._fetch(s, EIA_NGS_SCHEDULE))
+                                       await self._schedule(s, EIA_WPSR_SCHEDULE, "eia_crude.html"),
+                                       await self._schedule(s, EIA_NGS_SCHEDULE, "eia_gas.html"))
                 found += option_expiries(today - timedelta(days=35), today + timedelta(days=OFFICIAL_HORIZON_DAYS))
                 nbs_list = await self._fetch(s, NBS_LIST)
                 for year in sorted({today.year, (today + timedelta(days=OFFICIAL_HORIZON_DAYS)).year}):
@@ -648,6 +681,9 @@ class Calendar:
                 reported = {e["title"] for e in found if e["source"] == "Nasdaq"}
                 for k in [k for k, e in self.events.items()
                           if e.get("source") == "Nasdaq" and e["title"] in reported and k not in fresh]:
+                    del self.events[k]
+                # the energy reports are worked out whole every time: one that moved for a holiday leaves no old copy
+                for k in [k for k, e in self.events.items() if e.get("source") in ENERGY_SOURCES and k not in fresh]:
                     del self.events[k]
                 for e in found:
                     if time.time() - 35 * 86400 <= e["ts"] <= horizon:
