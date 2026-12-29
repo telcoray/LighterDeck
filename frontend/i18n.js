@@ -500,6 +500,7 @@ const EN = {
   "oltre la liquidazione": "beyond liquidation",
   "Inserisci una size valida.": "Enter a valid size.",
   "Inserisci il prezzo limite.": "Enter the limit price.",
+  "Clicca sulla scala dei prezzi del grafico per usare quel prezzo": "Click the chart's price scale to use that price",
   "Confermi l'ordine?": "Confirm the order?",
   "Eseguito: {side} {size} {sym}. Controlla posizioni e ordini per i fill.":
     "Executed: {side} {size} {sym}. Check positions and orders for fills.",

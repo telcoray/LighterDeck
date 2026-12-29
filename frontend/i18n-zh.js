@@ -113,6 +113,7 @@ DICTS.zh = {
   "beyond liquidation": "超过强平价",
   "Enter a valid size.": "请输入有效数量。",
   "Enter the limit price.": "请输入限价。",
+  "Click the chart's price scale to use that price": "点击图表的价格轴即可使用该价格",
   "Confirm the order?": "确认下单？",
   "Executed: {side} {size} {sym}. Check positions and orders for fills.": "已执行：{side} {size} {sym}。请在持仓和委托中查看成交。",
   "Read-only: no API key": "只读：无 API 密钥",

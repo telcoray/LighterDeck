@@ -363,6 +363,7 @@ function renderEye() {
 }
 function toggleEye() {
   posHidden = !posHidden;
+  renderOrdCount();
   store("posHidden", posHidden);
   renderAccount();
   panels.forEach((p) => p.drawMarkers());
@@ -952,6 +953,7 @@ class Panel {
     const mark = prices[p.market_id] ? prices[p.market_id].mark : p.entry;
     if (k === "tp" ? (long ? price <= mark : price >= mark) : (long ? price >= mark : price <= mark))
       return toast(t("{kind} a {price}: si attiverebbe subito, il prezzo è già oltre.", { kind: k.toUpperCase(), price: fp(price, m) }), true);
+    if (k === "sl" && slPastLiq(p, price)) return toast(`SL: ${pastLiqText(p.liq, m)}`, true);
     const lim = sltpExecPref[k] === "limit";
     try {
       await api("/position_sltp", { method: "POST", body: JSON.stringify({ market_id: p.market_id, kind: k, price, order_index: null, limit_price: lim ? price : null, replace: false }) });
@@ -1882,6 +1884,11 @@ class Panel {
         updateTicketSummary();
         return;
       }
+      const pos = d.order && orderKind(d.order) === "SL" && account && account.positions.find((p) => p.market_id === d.order.market_id);
+      if (pos && d.order.is_ask === pos.size > 0 && slPastLiq(pos, d.to)) {
+        this.drawLines();
+        return toast(`SL: ${pastLiqText(pos.liq, this.market)}`, true);
+      }
       this.askMove(d, y);
   }
 
@@ -1974,7 +1981,26 @@ class Panel {
       this.yZoom = Math.min(20, Math.max(0.05, this.yZoom * (e.deltaY > 0 ? 1.1 : 1 / 1.1)));
       refit();
     }, { capture: true, passive: false });
-    box.addEventListener("dblclick", (e) => { if (onScale(e)) { this.yZoom = 1; refit(); } }, true);
+    box.addEventListener("dblclick", (e) => { if (onScale(e)) { clearTimeout(pick); this.yZoom = 1; refit(); } }, true);
+    // a click on the scale, with a limit price in the ticket: that price. A drag stretches the scale and a double
+    // click refits it, so the click waits a moment to be sure it is one
+    let down = null, pick = 0;
+    box.addEventListener("pointerdown", (e) => {
+      clearTimeout(pick);
+      down = e.button === 0 && onScale(e) && !this.hold ? { x: e.clientX, y: e.clientY } : null;
+    }, true);
+    box.addEventListener("pointerup", (e) => {
+      const d = down, m = this.market;
+      down = null;
+      if (!d || !m || this.pair || !info.trading || !hasLimitField() || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 3) return;
+      const raw = this.series.coordinateToPrice(e.clientY - box.getBoundingClientRect().top);
+      if (!(raw > 0)) return;
+      pick = setTimeout(() => {
+        if (activeMarket() !== m || !hasLimitField()) return;
+        $("#tkPrice").value = raw.toFixed(decimals(m));
+        updateTicketSummary();
+      }, 280);
+    }, true);
   }
 
   openPairMenu(e, raw, y, x) {
@@ -2496,6 +2522,7 @@ function setActive(i) {
   const cfg = panelCfg[i];
   renderTfs();
   renderMarketBar();
+  resetTicketFor(cfg.symbol);
   renderTicket();
   renderTicker();
   renderTitle();
@@ -2528,7 +2555,7 @@ function setSymbol(sym) {
   savePanels();
   activePanel() && activePanel().load();
   setActive(activeIdx);
-  if (chartEls.orders && info.trading) fetchOpenOrders().catch(() => {});
+  if (info.trading) fetchOpenOrders().catch(() => {});
 }
 
 // ================= market bar / ticker =================
@@ -3723,6 +3750,29 @@ function renderRuns() {
   }
 }
 
+// Another market in the ticket: the prices and the size typed for the old one mean nothing here (ETH kept AUDUSD's
+// 0.65 limit). They are cleared, and a limit starts from this market's mid; the kind, side and options stay.
+let ticketSym = null;
+function resetTicketFor(sym) {
+  const before = ticketSym;
+  ticketSym = sym;
+  if (before === null || before === sym) return;
+  if (pendingConfirm?.key === "order") cancelConfirm();
+  hideTicketMsg();
+  for (const id of ["#tkPrice", "#tkTrig", "#tkTwapPx", "#tkChaseCap", "#tkScaleFrom", "#tkScaleTo"]) $(id).value = "";
+  if (ticket.kind !== "basket") $("#tkSize").value = ""; // a basket has its own markets, whatever the chart shows
+  for (const id of ["Sl", "Tp"]) {
+    for (const x of ["", "Limit", "Move"]) $(`#tk${id}${x}`).value = "";
+    $(`#tk${id}Move`).setCustomValidity("");
+    exitAnchor[id].on = "price";
+  }
+  const levels = readTpLevels();
+  if (levels) renderTpLevels(levels.map((l) => ({ price: null, pct: l.pct })));
+  const trail = $("#tkTrail").checked && readTrail($("#tkTrailBox"));
+  if (trail && trail.mode === "price") { $("#tkTrail").checked = false; renderTicketTrail(); } // a distance in the old market's price
+  if (hasLimitField() && !activePair()) fillMid();
+}
+
 function renderTicket() {
   renderRuns();
   const pr = activePair();
@@ -4716,6 +4766,11 @@ function refreshEstBook(m, qty, entry) {
   }).catch(() => {}).finally(() => { estBook.busy = false; });
 }
 
+// A stop past the liquidation never fires: the position is liquidated first. It is refused wherever one is set.
+let ticketSlLiq = null; // the ticket's estimated liquidation, when its SL is past it
+const slPastLiq = (p, price) => !!p && Formulas.slBeyondLiquidation(Math.sign(p.size), price, p.liq);
+const pastLiqText = (liq, m) => t("Oltre la liquidazione ({price}): la posizione verrebbe liquidata prima.", { price: fp(liq, m) });
+
 // margin, fees, liquidation and SL/TP outcome (formulas.js, ported from lighter-ts)
 function renderTicketEstimates(m, p, qty, entry) {
   const side = ticket.side === "buy" ? 1 : -1;
@@ -4806,6 +4861,7 @@ function renderTicketEstimates(m, p, qty, entry) {
   const totQty = (qty || 0) + held;
   const avgEntry = totQty ? ((qty || 0) * entry + (held ? held * pos.entry : 0)) / totQty : entry;
   const levels = isBasicKind() ? readTpLevels() : null;
+  ticketSlLiq = null;
   for (const id of ["Sl", "Tp"]) for (const x of [`#tk${id}PnlDt`, `#tk${id}Pnl`]) $(x).classList.add("hidden"); // shown again below when set
   for (const [id, isSL] of !isBasicKind() ? [] : levels ? [["Sl", true]] : [["Sl", true], ["Tp", false]]) {
     const trigger = +$("#tk" + id).value;
@@ -4823,6 +4879,7 @@ function renderTicketEstimates(m, p, qty, entry) {
     // a level on the wrong side shows nothing here: the check comes when the trade button is pressed
     if (check.usd < 0) { out.textContent = ""; out.className = "sltp-out"; continue; }
     const beyondLiq = isSL && Formulas.slBeyondLiquidation(side, trigger, liq);
+    if (beyondLiq && qty && !reduce) ticketSlLiq = liq;
     const pnl = isSL ? -res.usd : res.usd, roe = isSL ? -res.pct : res.pct; // signed result when it fires
     const sign = (v) => (v >= 0 ? "+" : "−");
     // the estimated result goes on the chart line only; the field keeps just the liquidation warning
@@ -4927,6 +4984,7 @@ async function executeTicket(byMouse = false) {
   const body = ticketBody();
   if (ticket.kind === "limit" && !body.price) return ticketMsg(t("Inserisci il prezzo limite."), "err");
   if (body.trail === null) return ticketMsg(t("Inserisci la distanza del trailing."), "err");
+  if (ticketSlLiq) return ticketMsg(`SL: ${pastLiqText(ticketSlLiq, m)}`, "err");
   const label = `${ticket.side === "buy" ? "LONG" : "SHORT"} ${m.symbol} · ${$("#tkNotional").textContent} · ${ticket.kind}`
     + (body.tp_levels ? ` · ${body.tp_levels.length} TP` : "") + (body.trail ? ` · trailing ${trailLabel(trailToStop(body.trail), m)}` : "");
   const bodyKey = JSON.stringify(body);
@@ -5080,6 +5138,7 @@ async function chartClosePosition(pos) {
 }
 
 async function chartPositionStop(pos, k, price, cur) {
+  if (k === "sl" && slPastLiq(pos, price)) return toast(`SL: ${pastLiqText(pos.liq, byId[pos.market_id])}`, true);
   try {
     await api("/position_sltp", { method: "POST", body: JSON.stringify({ market_id: pos.market_id, kind: k, price, order_index: cur ? cur.order_index : null }) });
     toast(t("{kind} a {price}", { kind: k.toUpperCase(), price: fp(price, byId[pos.market_id]) }));
@@ -5587,18 +5646,19 @@ function sltpShow(pct) {
   const mark = prices[p.market_id] ? prices[p.market_id].mark : p.entry, long = p.size > 0;
   // a TP on the wrong side of the price, or a SL the price has already passed, would trigger at once
   const now = price > 0 && (k === "tp" ? (long ? price <= mark : price >= mark) : (long ? price >= mark : price <= mark));
-  const pastLiq = k === "sl" && price > 0 && p.liq && (long ? price <= p.liq : price >= p.liq);
+  const pastLiq = k === "sl" && slPastLiq(p, price);
   const limit = sltpPop.exec === "limit" ? +$("#sltpLimit").value : 0;
   const usd = price > 0 ? ((limit > 0 ? limit : price) - p.entry) * p.size : 0;
   const out = $("#sltpUsd");
   out.textContent = price > 0 ? `${usd >= 0 ? "+" : "−"}${fusd(Math.abs(usd))}` : fusd(0); // no price yet: $0.00, muted
   out.className = "sltp-usd " + (!(price > 0) ? "zero" : usd >= 0 ? "up" : "down");
-  // one that would trigger at once can't be saved: Save is off and the slider dims, no warning needed
-  sltpPop.now = now;
-  $("#sltpPopSave").disabled = now;
-  $(".sltp-pop .pct-track").classList.toggle("blocked", now);
+  // one that would trigger at once can't be saved: Save is off and the slider dims, no warning needed;
+  // nor can a SL past the liquidation, which says why
+  sltpPop.now = now || pastLiq;
+  $("#sltpPopSave").disabled = sltpPop.now;
+  $(".sltp-pop .pct-track").classList.toggle("blocked", sltpPop.now);
   $("#sltpInfo").innerHTML = !(price > 0) ? ""
-    : (pastLiq ? `<div class="warn">${t("Oltre la liquidazione ({price}): la posizione verrebbe liquidata prima.", { price: fp(p.liq, m) })}</div>` : "");
+    : (pastLiq ? `<div class="warn">${pastLiqText(p.liq, m)}</div>` : "");
   // the result line and its warnings make it taller: still inside the window
   const pop = $("#sltpPop"), over = pop.getBoundingClientRect().bottom - (innerHeight - 12);
   if (over > 0 && !pop.classList.contains("hidden")) pop.style.top = Math.max(12, parseFloat(pop.style.top) - over) + "px";
@@ -5609,7 +5669,7 @@ async function saveSltp(remove) {
   const k = sltpPop.k, cur = positionStops(p)[k], price = remove ? 0 : +$("#sltpPrice").value;
   const lim = sltpPop.exec === "limit", limit = lim ? +$("#sltpLimit").value || price : null;
   const curLim = cur && /limit/i.test(cur.type);
-  if (!remove && sltpPop.now) return; // it would trigger at once (Enter too)
+  if (!remove && sltpPop.now) return; // it would trigger at once, or never (Enter too)
   if (!price && !cur) return closeSltpPop();
   if (cur && price && price === cur.trigger_price && lim === curLim && (!lim || limit === cur.price)) return closeSltpPop(); // nothing changed
   const mid = p.market_id;
@@ -5946,13 +6006,19 @@ async function closePair(id, f) {
   });
 }
 
+// the number on the Open orders tab: the rows it lists, 0 too, like the positions'
+function renderOrdCount() {
+  $("#ordCount").textContent = Object.values(openOrders).flat().filter((o) => !(posHidden && o.reduce_only)).length;
+}
+
 // open orders on the markets in use (positions + charts); fresh skips the server's few-second cache
 async function fetchOpenOrders(fresh = false) {
-  if (!info.trading) { openOrders = {}; panels.forEach((p) => p.drawLines()); return []; }
+  if (!info.trading) { openOrders = {}; renderOrdCount(); panels.forEach((p) => p.drawLines()); return []; }
   const ids = new Set([...(account ? account.positions.map((p) => p.market_id) : []), ...panelCfg.map((c) => bySymbol[c.symbol] && bySymbol[c.symbol].id)].filter((x) => x !== undefined));
   const list = await api(`/open_orders?market_ids=${[...ids].join(",")}${fresh ? "&fresh=1" : ""}`);
   openOrders = {};
   for (const o of list) (openOrders[o.market_id] ||= []).push(o);
+  renderOrdCount();
   renderTicketMode();
   panels.forEach((p) => { p.drawLines(); p.loadFills(fresh); });
   await loadPairs();
@@ -9195,6 +9261,7 @@ function setPaper(on) {
   eventRules = [];
   loadEventRules();
   openOrders = {};
+  renderOrdCount();
   logSeq = 0;
   for (const box of [$("#btab-log"), $("#activityLog")]) box.innerHTML = `<div class="empty">${t("Nessuna attività.")}</div>`;
   if (Paper.on) addLogs(Paper.logs(0));
@@ -10048,7 +10115,7 @@ async function init() {
   api("/tick").then((m) => { if (!lastTick) onTick(m); }).catch(() => {});
   connect();
   await calendarLoaded;
-  if (chartEls.orders) fetchOpenOrders().catch(() => {});
+  fetchOpenOrders().catch(() => {});
 
   setInterval(clock, 250);
   setInterval(renderSessions, 30 * 1000);
@@ -10056,13 +10123,13 @@ async function init() {
   wireBook();
   wireBtabY();
   setInterval(renderBook, 200); // the stream updates ~20x/s; redraw at most 5x/s
-  // the Orders tab refreshes every 5 s; with the tab closed the chart lines refresh every 10 s, or every 60 s
+  // the Orders tab refreshes every 5 s; with the tab closed its count and the chart lines refresh every 10 s, or every 60 s
   // with the key in the browser: there every read comes from the visitor's IP, and the orders sent from this page
   // and every fill already refresh them at once, so the poll is only for orders placed elsewhere (Lighter's own site)
   let orderPolls = 0;
   setInterval(() => {
     if (!$("#btab-orders").classList.contains("hidden")) loadOrders();
-    else if (chartEls.orders && info.trading && ++orderPolls % (Live.on ? 12 : 2) === 0) fetchOpenOrders().catch(() => {});
+    else if (info.trading && ++orderPolls % (Live.on ? 12 : 2) === 0) fetchOpenOrders().catch(() => {});
   }, 5000);
   setInterval(loadCalendar, 10 * 60 * 1000);
   setInterval(() => { if (!$("#btab-alerts").classList.contains("hidden")) renderAlerts(); }, 30000); // "5m ago" moves on
@@ -10078,7 +10145,7 @@ async function init() {
     if (!force && Date.now() - wakeAt < 1000) return;
     wakeAt = Date.now();
     panels.forEach((p) => p.load());
-    if (chartEls.orders && info.trading) fetchOpenOrders(true).catch(() => {});
+    if (info.trading) fetchOpenOrders(true).catch(() => {});
     loadCalendar().catch(() => {});
   };
   onWake = () => wake(true);

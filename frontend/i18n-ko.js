@@ -113,6 +113,7 @@ DICTS.ko = {
   "beyond liquidation": "청산가 너머",
   "Enter a valid size.": "올바른 수량을 입력하세요.",
   "Enter the limit price.": "지정가를 입력하세요.",
+  "Click the chart's price scale to use that price": "차트의 가격 축을 클릭하면 그 가격이 입력됩니다",
   "Confirm the order?": "주문을 확인할까요?",
   "Executed: {side} {size} {sym}. Check positions and orders for fills.": "실행됨: {side} {size} {sym}. 체결은 포지션과 주문에서 확인하세요.",
   "Read-only: no API key": "읽기 전용: API 키 없음",
