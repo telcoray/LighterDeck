@@ -3795,6 +3795,9 @@ function renderTicket() {
   setAccPos(pos ? `<span class="${pos.size > 0 ? "up" : "down"}">${pos.size > 0 ? "Long" : "Short"} ${fsize(pos.size, m)} ${esc(m.symbol)}</span>` : "");
   const unit = $("#tkUnit").value;
   $('#tkUnit option[value="base"]').textContent = m.symbol; // the menu is the size's unit
+  // in the market's own unit its logo sits beside the name: which market the ticket trades, at a glance
+  const unitIco = $("#tkUnitIco"), icoSym = unit === "base" ? m.symbol : "";
+  if (unitIco.dataset.sym !== icoSym) { unitIco.dataset.sym = icoSym; unitIco.innerHTML = icoSym ? ico(icoSym, "xs") : ""; }
   $("#tkSizeUnit").textContent = { usd: "USD", base: m.symbol, equity_pct: "%", risk_usd: "USD" }[unit];
   syncSizeSlider(m, +$("#tkSize").value ? null : 0, null);
   const showsLimit = hasLimitField(), showsMarket = ticket.kind === "market" || ticket.kind === "rfq" || (ticket.kind === "conditional" && ticketAdv.exec === "market");
@@ -8051,7 +8054,10 @@ function wire() {
     if (ticket.kind === "limit" && !$("#tkPrice").value) fillMid();
     renderTicket();
   }));
+  $("#tkUnit").value = load("sizeUnit", "base"); // the market's own unit until another is picked
+  if (!$("#tkUnit").value) $("#tkUnit").value = "base";
   $("#tkUnit").onchange = () => {
+    store("sizeUnit", $("#tkUnit").value);
     renderTicket();
     $("#tkSize").value = ""; // the old number means something else in the new unit
     updateTicketSummary();

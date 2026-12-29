@@ -10,7 +10,7 @@
 // stays on the device. Paper or no key: nothing is shared.
 const Sync = (() => {
   const KEYS = new Set(["alerts", "autoAlerts", "calFavs", "chartEls", "chartMode", "drawings", "evTrade", "favPairs",
-    "favPairsInStrip", "favs", "indicators", "myEvents", "pairWeight", "recents", "slipBps", "sltpExec", "theme", "tpBe",
+    "favPairsInStrip", "favs", "indicators", "myEvents", "pairWeight", "recents", "sizeUnit", "slipBps", "sltpExec", "theme", "tpBe",
     "trailPrefs", "twapStyle", "bubbleCfg", "binanceCfg", "crosshair", "lang", "tradeUnit", "tradeKind", "tradeView", "tradeMin", "bookGroup", "bookUnit", "cp",
     "acc.days", "acc.mode"].map((k) => "ld." + k));
   const PREFIXES = ["ld.live.pairs."]; // the pair trades opened with the key in the browser

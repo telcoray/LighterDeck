@@ -1652,6 +1652,10 @@ option { background: var(--surface); color: var(--text); }
 .ticket .size-row #tkUnit { flex: none; align-self: stretch; width: auto; height: auto; max-width: 112px; margin: 0; padding: 0 8px 0 10px;
   border: 0; border-left: 1px solid var(--line-2); border-radius: 0 6px 6px 0; background: transparent; color: var(--text-2); font-family: var(--ui); font-size: 11.5px; }
 .ticket .size-row #tkUnit:hover { color: var(--text); }
+/* the market's logo, over the menu's left edge (a select can't hold a picture); a click on it opens the menu */
+.tk-unit-ico { flex: none; align-self: center; z-index: 1; margin: 0 -25px 0 11px; width: 14px; height: 14px; pointer-events: none; }
+.tk-unit-ico:empty { display: none; }
+.ticket .size-row .tk-unit-ico:not(:empty) + #tkUnit { padding-left: 31px; max-width: 136px; text-overflow: ellipsis; }
 .ticket .two { gap: 8px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .ticket .two .field { margin: 0; }
 
