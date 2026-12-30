@@ -168,8 +168,13 @@ let panels = [];
 let panelCfg = load("panels", [
   { symbol: "BTC", tf: "1h" }, { symbol: "ETH", tf: "1h" }, { symbol: "SPY", tf: "1h" }, { symbol: "LIT", tf: "1h" },
 ]);
-// a phone shows one chart until it picks another layout; a computer starts with four
-let layout = load("layout", matchMedia("(hover: none), (max-width: 768px)").matches ? "1" : "4");
+// first visit picks a layout that fits the screen: 1 on phones/tablets/narrow windows, 2 side-by-side on laptops, 4 on large desktop monitors
+function defaultLayout() {
+  if (matchMedia("(hover: none)").matches || window.innerWidth < 1280 || window.innerHeight < 700) return "1";
+  if (window.innerWidth >= 1680 && window.innerHeight >= 900) return "4";
+  return "2v";
+}
+let layout = load("layout", defaultLayout());
 let activeIdx = Math.min(load("active", 0), 3);
 // first visit; LIT/HYPE shows at once that pairs are there too
 let favs = load("favs", ["BTC", "ETH", "LIT", "SPY", "XAU", "WTI", "NVDA", "LIT/HYPE"]);
