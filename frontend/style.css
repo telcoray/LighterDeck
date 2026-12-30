@@ -406,8 +406,8 @@ html.booting .marketbar .stat > span, html.booting .marketbar .stat-val, html.bo
 .charts.l2h { grid-template: 1fr 1fr / 1fr; }
 .charts.l4 { grid-template: 1fr 1fr / 1fr 1fr; }
 .panel { position: relative; background: var(--bg); min-width: 0; min-height: 0; overflow: hidden; }
-.panel::after { content: ""; position: absolute; inset: 0; pointer-events: none; border: 1px solid transparent; z-index: 3; transition: border-color .15s; }
-.charts:not(.l1) .panel.active::after { border-color: rgba(43,217,164,.45); }
+.panel::after { content: ""; position: absolute; inset: 0; pointer-events: none; border: 2px solid transparent; z-index: 3; transition: border-color .15s; }
+.charts:not(.l1) .panel.active::after { border-color: rgba(43,217,164,.55); }
 .panel .chart { position: absolute; inset: 0; }
 .legend { position: absolute; top: 8px; left: 12px; right: 84px; z-index: 2; display: flex; align-items: center; gap: 10px; font-size: 12px; pointer-events: none; white-space: nowrap; overflow: hidden; }
 .legend .ohlc { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
