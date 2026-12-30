@@ -372,6 +372,12 @@ function toggleEye() {
     if ($(id).classList.contains("hidden")) $(id).innerHTML = ""; else fill();
   }
 }
+// the page's last script errors, for a bug report (message, file and line; kept in memory only)
+const pageErrors = [];
+function keepError(what) { pageErrors.push(String(what).slice(0, 200)); if (pageErrors.length > 3) pageErrors.shift(); }
+window.addEventListener("error", (e) => { if (e.message) keepError(`${e.message} (${(e.filename || "").split("/").pop().split("?")[0]}:${e.lineno})`); });
+window.addEventListener("unhandledrejection", (e) => keepError((e.reason && e.reason.message) || e.reason));
+
 // market logo (cached by the backend) with the initial underneath as fallback; one that fails to load goes
 // (a listener, not an onerror attribute: the page's CSP runs no inline handlers)
 document.addEventListener("error", (e) => { if (e.target.matches && e.target.matches("img[data-logo]")) e.target.remove(); }, true);
@@ -9646,6 +9652,7 @@ function stepTf(dir) {
 
 function wireHotkeys() {
   $("#hkOpen").onclick = () => toggleHotkeys(true);
+  wireBugReport();
   $("#hkClose").onclick = $("#hkVeil").onmousedown = () => toggleHotkeys(false);
   // Enter in the ticket's fields sends the order, like the button (which asks to confirm)
   for (const id of ["#tkSize", "#tkPctIn", "#tkPrice", "#tkSl", "#tkTp"]) {
@@ -9653,6 +9660,7 @@ function wireHotkeys() {
   }
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !$("#hkModal").classList.contains("hidden")) return toggleHotkeys(false);
+    if (e.key === "Escape" && !$("#bugModal").classList.contains("hidden")) return toggleBugReport(false);
     const typing = e.target.closest && e.target.closest("input, textarea, select, [contenteditable]");
     const dialog = $$(".modal, .picker, #trailPop, #sltpPop").some((x) => !x.classList.contains("hidden"));
     // Ctrl (Cmd on a Mac) with the arrows: through the timeframes shown in the toolbar, up or right to a larger one.
@@ -11013,6 +11021,50 @@ function wirePnlModal() {
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !$("#pnlModal").classList.contains("hidden")) closePnlCard();
   });
+}
+
+// ================= report a bug =================
+// Written here, posted by the user: a GitHub issue filled in, or the text copied for Discord. Nothing goes through
+// LighterDeck's server, and the details name no account, key, position or size.
+function bugDetails() {
+  const script = [...document.scripts].map((s) => s.src).find((s) => /\/app\.js\?v=/.test(s)) || "", m = activeMarket();
+  return [
+    `Page: ${location.host}${location.pathname}`,
+    `Version: ${script.split("v=")[1] || "?"} · ${$("#sbNet").textContent} · ${Paper.on ? "Paper" : info.trading ? (Live.on ? "Live, key in the browser" : "Live, key on the server") : "read only"}`,
+    `Market: ${m ? m.symbol : "-"} · charts: ${chartMode} · language: ${LANG}`,
+    `Window: ${innerWidth}x${innerHeight} · ${navigator.userAgent}`,
+    `Time: ${new Date().toISOString().slice(0, 16)}Z`,
+    ...pageErrors.map((x) => `Error: ${x}`),
+  ].join("\n");
+}
+function toggleBugReport(show) {
+  if (show) { $("#bugInfo").textContent = bugDetails(); $("#bugErr").classList.add("hidden"); }
+  $("#bugVeil").classList.toggle("hidden", !show);
+  $("#bugModal").classList.toggle("hidden", !show);
+  if (show) $("#bugText").focus();
+}
+function wireBugReport() {
+  const DISCORD = $(".sb-discord").href, ISSUES = "https://github.com/telcoray/LighterDeck/issues/new";
+  const fail = (msg) => { $("#bugErr").textContent = msg; $("#bugErr").classList.remove("hidden"); };
+  // the copy starts before the new tab takes the focus, or the browser refuses it
+  const copyAndOpen = (text, url, done) => {
+    const copied = navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject();
+    copied.then(() => { window.open(url, "_blank", "noopener"); toast(done); toggleBugReport(false); }, () => fail(t("Copia non riuscita: copia il testo a mano")));
+  };
+  const send = (where) => {
+    const said = $("#bugText").value.trim(), info = $("#bugInfo").textContent;
+    if (!said) { fail(t("Scrivi prima cosa è successo.")); $("#bugText").focus(); return; }
+    const text = `${said}\n\n\`\`\`\n${info}\n\`\`\``;
+    if (where === "discord") return copyAndOpen(text, DISCORD, t("Segnalazione copiata: incollala su Discord"));
+    const title = said.split("\n")[0].slice(0, 80), url = `${ISSUES}?${new URLSearchParams({ title, body: text })}`;
+    if (url.length > 7000) return copyAndOpen(text, `${ISSUES}?${new URLSearchParams({ title })}`, t("Segnalazione copiata: incollala su GitHub")); // too long for a link
+    window.open(url, "_blank", "noopener");
+    toggleBugReport(false);
+  };
+  $("#bugOpen").onclick = () => toggleBugReport(true);
+  $("#bugClose").onclick = $("#bugVeil").onmousedown = () => toggleBugReport(false);
+  $("#bugGithub").onclick = () => send("github");
+  $("#bugDiscord").onclick = () => send("discord");
 }
 
 wirePnlModal();

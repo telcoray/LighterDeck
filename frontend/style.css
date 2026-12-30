@@ -177,6 +177,12 @@ body.paper [data-view="activity"] { display: none !important; }
 #keySubmit.ready:hover { filter: brightness(1.06); }
 .sb-keys { font: inherit; text-transform: inherit; color: var(--muted); background: none; border: 0; padding: 0; cursor: pointer; letter-spacing: .08em; }
 .sb-keys:hover { color: var(--text); }
+.sb-bug { font: inherit; text-transform: inherit; color: var(--muted); background: none; border: 0; padding: 0; cursor: pointer; letter-spacing: .08em; white-space: nowrap; }
+.sb-bug:hover { color: var(--text); }
+.sb-bug svg { display: none; width: 14px; height: 14px; }
+.bug-text { display: block; width: 100%; margin: 4px 0 10px; padding: 10px; resize: vertical; font: inherit; font-size: 12.5px; line-height: 1.5; color: var(--text); background: var(--bg); border: 1px solid var(--line-2); border-radius: 8px; }
+.bug-info { margin: 6px 0 10px; padding: 8px 10px; max-height: 130px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 10.5px/1.5 var(--mono); color: var(--text-2); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+#bugModal .key-actions { margin-top: 12px; flex-wrap: wrap; }
 .hk-list { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; margin: 0; font-size: 12px; align-items: center; }
 .hk-list dt { white-space: nowrap; }
 .hk-list dd { margin: 0; color: var(--text-2); }
@@ -1917,7 +1923,12 @@ option { background: var(--surface); color: var(--text); }
 }
 /* a narrow phone: the status bar keeps its links and Discord in view; the phone shows the time already */
 @media (max-width: 480px) {
-  .statusbar { gap: 10px; }
+  .statusbar { gap: 7px; }
+  .statusbar > * { flex: none; }
+  .statusbar .grow { display: none; }
+  #sbNet { flex: 0 1 auto; margin-right: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .sb-bug span { display: none; }
+  .sb-bug svg { display: block; }
   #sbClock { display: none; }
 }
 

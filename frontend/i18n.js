@@ -14,7 +14,7 @@ const LANGS = [
 ];
 // other languages translate the English text (i18n-zh.js, i18n-ko.js fill this in on demand); what they miss shows in English
 const DICTS = {};
-const LANG_FILES = { zh: "i18n-zh.js?v=649", ko: "i18n-ko.js?v=649" };
+const LANG_FILES = { zh: "i18n-zh.js?v=650", ko: "i18n-ko.js?v=650" };
 const langLoading = {};
 function loadLangDict(id) {
   const src = LANG_FILES[id];
@@ -553,6 +553,17 @@ const EN = {
   "Short all'orario": "Short at release time",
   "Range prima": "Range before",
   "Finestra": "Window",
+  "Segnala un bug": "Report a bug",
+  "Cosa è successo?": "What happened?",
+  "Cosa stavi facendo, cosa ti aspettavi e cosa è successo invece": "What you were doing, what you expected and what happened instead",
+  "Alla segnalazione si aggiungono questi dettagli:": "These details are added to the report:",
+  "Le segnalazioni sono pubbliche: non scrivere mai chiavi API o seed phrase. LighterDeck non invia nulla da solo: la pubblichi tu.": "Reports are public: never write API keys or a seed phrase. LighterDeck sends nothing by itself: you post it.",
+  "Copia e apri Discord": "Copy and open Discord",
+  "Continua su GitHub": "Continue on GitHub",
+  "Scrivi prima cosa è successo.": "First write what happened.",
+  "Segnalazione copiata: incollala su Discord": "Report copied: paste it on Discord",
+  "Segnalazione copiata: incollala su GitHub": "Report copied: paste it on GitHub",
+  "Copia non riuscita: copia il testo a mano": "Couldn't copy: copy the text by hand",
   "Spread massimo": "Max spread",
   "Se all'entrata lo spread è più largo di così, aspetta fino a 10 secondi che si restringa, poi rinuncia. Vuoto: nessun limite.": "If the spread is wider than this at the entry, it waits up to 10 seconds for it to narrow, then gives up. Empty: no limit.",
   "Paper: {d}: spread rimasto oltre {p}% per {s} secondi, non entrato": "Paper: {d}: spread stayed over {p}% for {s} seconds, not entered",
