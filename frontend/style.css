@@ -751,7 +751,7 @@ body.dragging-line, body.dragging-line * { cursor: ns-resize !important; user-se
 .qbtn button.q-busy { position: relative; pointer-events: none; color: transparent !important; border-color: var(--amber); background: color-mix(in srgb, var(--amber) 14%, transparent); }
 .qbtn button.q-busy span { visibility: hidden; }
 .qbtn button.q-busy::after { display: none !important; }
-.qbtn button.q-busy::before { content: ""; position: absolute; top: 50%; left: 50%; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border: 1.6px solid var(--amber); border-right-color: transparent; border-radius: 50%; animation: b-spin .65s linear infinite; }
+.qbtn button.q-busy::before { content: ""; position: absolute; top: 50%; left: 50%; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border: 1.6px solid var(--amber); border-right-color: transparent; border-radius: 50%; animation: b-spin .65s linear var(--spin-at, 0s) infinite; }
 .tk-link { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 10px; padding: 8px 6px 8px 10px; border: 1px solid color-mix(in srgb, var(--amber) 45%, transparent); border-radius: var(--r); background: color-mix(in srgb, var(--amber) 9%, transparent); color: var(--text); font-size: 11.5px; line-height: 1.45; }
 .tk-link.hidden { display: none; }
 .tk-link p { flex: 1; margin: 0; }
@@ -2186,6 +2186,8 @@ body.pos-hidden :is(#accMgBar, #accMgTick, #accMgLegend) { visibility: hidden; }
 .pos-tag .pt-x { width: 20px; height: 20px; display: grid; place-items: center; border: 1px solid var(--line-3); border-radius: 50%; background: var(--bg); color: var(--text-2); font-size: 13px; line-height: 1; }
 .pos-tag .pt-x:hover { color: var(--red); border-color: var(--red); }
 .pos-tag .pt-x.confirming { width: auto; padding: 0 8px; border-radius: 10px; color: var(--red); border-color: var(--red); font-family: var(--ui); font-size: 10.5px; }
+.pos-tag .pt-x.q-busy { position: relative; color: transparent; border-color: var(--amber); cursor: default; }
+.pos-tag .pt-x.q-busy::before { content: ""; position: absolute; inset: 3px; border: 1.6px solid var(--amber); border-right-color: transparent; border-radius: 50%; animation: b-spin .65s linear var(--spin-at, 0s) infinite; }
 .pos-tag .pt-side { height: 20px; display: inline-flex; align-items: center; padding: 0 9px; border-radius: 10px; font-family: var(--ui); font-weight: 600; color: var(--green-ink); }
 .pos-tag .pt-side.long { background: var(--green); } .pos-tag .pt-side.short { background: var(--red); color: #fff; }
 .pos-tag .pt-box { height: 22px; display: inline-flex; align-items: center; gap: 8px; padding: 0 9px; border: 1px solid var(--line-3); border-radius: 5px; background: var(--bg); color: var(--text); }

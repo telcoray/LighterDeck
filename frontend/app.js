@@ -919,8 +919,7 @@ class Panel {
       if (x) {
         const mid = this.tagPos && this.tagPos.market_id;
         if (!mid || !askConfirm(`close:${mid}`, t("Chiudi tutto"))) return;
-        api(`/close?market_id=${mid}&fraction=1`, { method: "POST" })
-          .then(() => toast(t("Chiusura {f}%: ordine accettato", { f: 100 }), "ok")).catch((err) => toast(err.message, true));
+        closePosition(mid, 100);
         return;
       }
       const b = e.target.closest(".pt-tab");
@@ -3598,6 +3597,7 @@ function confirmOnTouch(items) {
 const touchUI = () => matchMedia("(hover: none)").matches;
 
 function askConfirm(key, text) {
+  if (busyQbtns.has(key)) return false; // already on its way
   if (pendingConfirm && pendingConfirm.key === key) { cancelConfirm(); return true; }
   cancelConfirm();
   pendingConfirm = { key, text };
@@ -3607,25 +3607,42 @@ function askConfirm(key, text) {
   return false;
 }
 
-const busyQbtns = new Map();
+// A close or a reverse on its way: its button, in the table and on the chart's tag, shows a spinner from the
+// confirming click until the position changes (the server accepts the order before the fill reaches the page)
+const busyQbtns = new Map(); // data-ck -> the table button's width
+const BUSY_MS = 6000; // accepted but nothing changed: the button comes back
+const SPIN_MS = 650; // b-spin on these buttons
 function markBusyQbtns() {
-  for (const el of $$(".qbtn button.q-busy")) {
+  for (const el of $$(".q-busy")) {
     if (!busyQbtns.has(el.dataset.ck)) { el.classList.remove("q-busy"); el.style.width = ""; }
   }
   for (const [ck, w] of busyQbtns) {
-    for (const el of $$(`.qbtn button[data-ck="${ck}"]`)) {
-      if (w) el.style.width = w + "px";
+    for (const el of $$(`:is(.qbtn button, .pt-x)[data-ck="${ck}"]`)) {
+      if (el.classList.contains("q-busy")) continue;
+      if (w && el.closest(".qbtn")) el.style.width = w + "px";
+      el.style.setProperty("--spin-at", `-${Math.round(performance.now() % SPIN_MS)}ms`); // a redrawn button goes on turning from where it was
       el.classList.add("q-busy");
     }
   }
 }
-async function runPosBusy(ck, fn) {
+// fn sends the order and returns true once accepted; mids: the markets whose position it changes
+async function runPosBusy(ck, mids, fn) {
   if (busyQbtns.has(ck)) return;
-  const el = $(`.qbtn button[data-ck="${ck}"]`);
+  const sizes = () => mids.map((id) => { const p = account && account.positions.find((x) => x.market_id === id); return p ? p.size : 0; }).join();
+  const before = sizes(), el = $(`.qbtn button[data-ck="${ck}"]`);
   busyQbtns.set(ck, el ? el.offsetWidth : 0);
   markBusyQbtns();
-  try { return await fn(); }
-  finally { busyQbtns.delete(ck); markBusyQbtns(); }
+  try {
+    if (!(await fn())) return;
+    for (const end = Date.now() + BUSY_MS; mids.length && sizes() === before && Date.now() < end;) await new Promise((r) => setTimeout(r, 100));
+  } finally { busyQbtns.delete(ck); markBusyQbtns(); }
+}
+// closes f% of a position at market, already confirmed
+function closePosition(mid, f) {
+  return runPosBusy(f === 100 ? `close:${mid}` : `close:${mid}:${f}`, [mid], async () => {
+    try { await api(`/close?market_id=${mid}&fraction=${f / 100}`, { method: "POST" }); toast(t("Chiusura {f}%: ordine accettato", { f }), "ok"); return true; }
+    catch (err) { toast(err.message, true); }
+  });
 }
 
 function markConfirm() {
@@ -5145,12 +5162,7 @@ async function chartStopTrail(m) {
   } catch (err) { toast(err.message, true); }
 }
 
-async function chartClosePosition(pos) {
-  try {
-    await api(`/close?market_id=${pos.market_id}&fraction=1`, { method: "POST" });
-    toast(t("Chiusura {f}%: ordine accettato", { f: 100 }), "ok");
-  } catch (err) { toast(err.message, true); }
-}
+const chartClosePosition = (pos) => closePosition(pos.market_id, 100);
 
 async function chartPositionStop(pos, k, price, cur) {
   if (k === "sl" && slPastLiq(pos, price)) return toast(`SL: ${pastLiqText(pos.liq, byId[pos.market_id])}`, true);
@@ -6026,12 +6038,16 @@ async function loadPairs() {
 
 async function closePair(id, f) {
   const ck = f === 100 ? `pclose:${id}` : `pclose:${id}:${f}`;
-  return runPosBusy(ck, async () => {
+  const x = pairs.find((p) => String(p.id) === String(id));
+  return runPosBusy(ck, x ? [x.long_id, x.short_id] : [], async () => {
+    let ok = false;
     try {
       await api(`/pairs/${encodeURIComponent(id)}/close?fraction=${f / 100}`, { method: "POST" });
       toast(t("Chiusura {f}% della coppia: ordini accettati", { f }), "ok");
+      ok = true;
     } catch (err) { toast(err.message, true); }
     loadOrders(true);
+    return ok;
   });
 }
 
@@ -8229,10 +8245,7 @@ function wire() {
     const ck = f === 100 ? `close:${mid}` : `close:${mid}:${f}`;
     if (f === 100 && !askConfirm(ck, t("Chiudi tutto"))) return;
     if (f < 100 && !askConfirm(ck, t("Conferma {f}%", { f }))) return;
-    return runPosBusy(ck, async () => {
-      try { await api(`/close?market_id=${mid}&fraction=${f / 100}`, { method: "POST" }); toast(t("Chiusura {f}%: ordine accettato", { f }), "ok"); }
-      catch (err) { toast(err.message, true); }
-    });
+    return closePosition(mid, f);
   };
   $("#btab-alerts").onchange = (e) => {
     const c = e.target.closest("[data-auto]");
@@ -9650,11 +9663,7 @@ async function hotkeyClose(m, fraction) {
   if (!pos) return toast(t("Nessuna posizione su {sym}", { sym: m.symbol }), true);
   const key = fraction >= 1 ? `close:${m.id}` : `hk:half:${m.id}`;
   if (!hotkeyConfirm(key, t(fraction >= 1 ? "Premi di nuovo F: chiudi {sym}" : "Premi di nuovo H: chiudi metà {sym}", { sym: m.symbol }))) return;
-  const ck = fraction >= 1 ? `close:${m.id}` : `close:${m.id}:${Math.round(fraction * 100)}`;
-  return runPosBusy(ck, async () => {
-    try { await api(`/close?market_id=${m.id}&fraction=${fraction}`, { method: "POST" }); toast(t("Chiusura {f}%: ordine accettato", { f: Math.round(fraction * 100) }), "ok"); }
-    catch (err) { toast(err.message, true); }
-  });
+  return closePosition(m.id, Math.round(fraction * 100));
 }
 
 // one market order for twice the size: the other side, same size; a second click or press confirms
@@ -9665,8 +9674,8 @@ async function reversePosition(mid, viaKey = false) {
   const ok = viaKey ? hotkeyConfirm(`reverse:${mid}`, t("Premi di nuovo R: reverse {sym} a {side}", { sym: m.symbol, side: to }))
     : askConfirm(`reverse:${mid}`, t("Conferma → {side}", { side: to }));
   if (!ok) return;
-  return runPosBusy(`reverse:${mid}`, async () => {
-    try { await api(`/reverse?market_id=${mid}`, { method: "POST" }); toast(t("Reverse accettato: {sym} {side}", { sym: m.symbol, side: to }), "ok"); loadOrders(true); }
+  return runPosBusy(`reverse:${mid}`, [mid], async () => {
+    try { await api(`/reverse?market_id=${mid}`, { method: "POST" }); toast(t("Reverse accettato: {sym} {side}", { sym: m.symbol, side: to }), "ok"); loadOrders(true); return true; }
     catch (err) { toast(err.message, true); }
   });
 }
