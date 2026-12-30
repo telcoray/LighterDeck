@@ -250,6 +250,7 @@ as `X-Real-IP` (see `deploy/nginx-lighterdeck-public.conf`).
   quantities when one is reached.
 - **Event trade**: long/short N seconds after the event, or a breakout of the range of the
   preceding minutes. The entry goes out with native SL/TP; trailing and breakeven then tighten the stop.
+  With an optional widest spread, the entry waits up to 10 seconds for the spread to narrow, then gives up.
   Every automatic entry goes through the same checks as manual orders, including any risk limits you switched on.
 
 The free calendar (Forex Factory) has times, impact, forecast and previous values, but **not the actual figure**.

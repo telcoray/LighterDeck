@@ -183,6 +183,36 @@ async def main():
     await eng.react({1}, time.time())
     check("event: broke out while away, expired", r["status"] == "expired" and api.entries == [], r)
 
+    # ---- a widest spread on an event trade: the entry waits for it to narrow, 10 seconds at most
+    async def wide(**k):
+        eng, api, feed, book = fresh()
+        api.acct = eng.account = {"positions": []}
+        eng.calendar = type("C", (), {"get": lambda self, i: {"country": "USD", "title": "CPI", "ts": time.time() - 1}})()
+        r = eng.add_rule({"type": "event_trade", "event_id": "x", "market_id": 1, "mode": "long", "size_usd": 100, **k})
+        book.quotes[1] = (99.5, 100.5, time.time())  # 1%
+        await eng.react({1}, time.time())
+        return eng, api, feed, book, r
+    eng, api, feed, book, r = await wide()
+    check("spread: no limit set, enters at once", r["status"] == "done" and len(api.entries) == 1, r)
+    eng, api, feed, book, r = await wide(max_spread_pct=0.2)
+    await eng.react({1}, time.time())
+    said = [l for l in eng.logs if "waiting up to" in l["msg"]]
+    check("spread: too wide, waits and says so once", r["status"] == "waiting" and not api.entries and len(said) == 1, (r, said))
+    book.quotes[1] = (99.95, 100.05, time.time())
+    await eng.react({1}, time.time())
+    check("spread: narrow again, enters", r["status"] == "done" and len(api.entries) == 1, r)
+    eng, api, feed, book, r = await wide(max_spread_pct=0.2)
+    r["state"]["wide_at"] -= 11
+    await eng.react({1}, time.time())
+    check("spread: still wide after 10 s, gives up", r["status"] == "expired" and not api.entries, r)
+    eng, api, feed, book, r = await wide(max_spread_pct=0.2, mode="breakout", range_minutes=15, buffer_pct=0.05)
+    feed.stats[1]["mark"] = 102.0
+    await eng.react({1}, time.time())
+    waiting = r["status"] == "window" and "wide_at" in r["state"] and not api.entries
+    feed.stats[1]["mark"] = 100.0
+    await eng.react({1}, time.time())
+    check("spread: a break that comes back inside starts over", waiting and r["status"] == "window" and "wide_at" not in r["state"], r)
+
     # ---- chase: the book's best bid
     eng, api, feed, book = fresh()
     book.quotes[1] = (99.5, 99.7, time.time())

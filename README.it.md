@@ -252,6 +252,7 @@ Cloudflare, e passalo come `X-Real-IP` (vedi `deploy/nginx-lighterdeck-public.co
   chiude le quantità della coppia su entrambe le gambe quando ne raggiunge uno.
 - **Trade su evento**: long/short N secondi dopo l'evento, oppure breakout del range
   dei minuti precedenti. L'entrata parte con SL/TP nativi; trailing e breakeven poi stringono lo stop.
+  Con uno spread massimo (facoltativo), l'entrata aspetta fino a 10 secondi che lo spread si restringa, poi rinuncia.
   Ogni entrata automatica passa dagli stessi controlli degli ordini manuali, compresi i limiti di rischio che hai attivato.
 
 Il calendario gratuito (Forex Factory) ha orari, impatto, previsto e precedente, ma **non il dato effettivo**.

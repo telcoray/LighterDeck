@@ -14,7 +14,7 @@ const LANGS = [
 ];
 // other languages translate the English text (i18n-zh.js, i18n-ko.js fill this in on demand); what they miss shows in English
 const DICTS = {};
-const LANG_FILES = { zh: "i18n-zh.js?v=648", ko: "i18n-ko.js?v=648" };
+const LANG_FILES = { zh: "i18n-zh.js?v=649", ko: "i18n-ko.js?v=649" };
 const langLoading = {};
 function loadLangDict(id) {
   const src = LANG_FILES[id];
@@ -553,6 +553,10 @@ const EN = {
   "Short all'orario": "Short at release time",
   "Range prima": "Range before",
   "Finestra": "Window",
+  "Spread massimo": "Max spread",
+  "Se all'entrata lo spread è più largo di così, aspetta fino a 10 secondi che si restringa, poi rinuncia. Vuoto: nessun limite.": "If the spread is wider than this at the entry, it waits up to 10 seconds for it to narrow, then gives up. Empty: no limit.",
+  "Paper: {d}: spread rimasto oltre {p}% per {s} secondi, non entrato": "Paper: {d}: spread stayed over {p}% for {s} seconds, not entered",
+  "Paper: {d}: spread oltre {p}%, aspetta fino a {s} secondi": "Paper: {d}: spread over {p}%, waiting up to {s} seconds",
   "Ritardo": "Delay",
   "Aggiungi trade su evento": "Add event trade",
   "Regole": "Rules",

@@ -1860,7 +1860,7 @@ async def visitor_exit_plan(request: Request, r: ExitPlanReq):
     return {"exits": eng.exit_plans()}
 
 
-EVENT_RULE_FIELDS = ("size_usd", "stop_pct", "tp_pct", "delay_s", "range_minutes", "buffer_pct", "window_minutes",
+EVENT_RULE_FIELDS = ("size_usd", "stop_pct", "tp_pct", "delay_s", "range_minutes", "buffer_pct", "window_minutes", "max_spread_pct",
                      "trail_pct", "trail_activate_pct", "breakeven_at_pct")
 
 

@@ -440,3 +440,53 @@ func TestManagedStopPastLiquidation(t *testing.T) {
 	check(t, "placed, with one warning", len(r.api.placed) == 1 && r.api.placed[0][1] == 90 && n == 1, r.api.placed, n)
 	_ = id
 }
+
+// A widest spread on an event trade: the entry waits for it to narrow, 10 seconds at most.
+func TestEventEntryWaitsForTheSpread(t *testing.T) {
+	rigged := func(kv ...any) (*rig, string) {
+		r := newRig(t, true)
+		r.api.acct = &lighter.Account{Positions: []lighter.Position{}}
+		r.eng.SetAccount(r.api.acct)
+		rule, err := r.eng.AddRule(fields(append([]any{"type", "event_trade", "event_id", "x", "event_title", "USD CPI", "event_ts", *r.clock - 1,
+			"market_id", 1, "size_usd", 100}, kv...)...))
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.quote(99.5, 100.5) // 1%
+		r.eng.React(ctx, 1)
+		return r, rule.ID
+	}
+	r, id := rigged("mode", "long")
+	check(t, "no limit set: enters at once", r.eng.Rule(id).Status == "done" && len(r.api.entries) == 1, r.eng.Rule(id).Status)
+
+	r, id = rigged("mode", "long", "max_spread_pct", 0.2)
+	*r.clock += 5
+	r.eng.React(ctx, 1)
+	n := 0
+	for _, l := range r.eng.logs {
+		if strings.Contains(l.Msg, "waiting up to") {
+			n++
+		}
+	}
+	check(t, "too wide: waits and says so once", r.eng.Rule(id).Status == "waiting" && len(r.api.entries) == 0 && n == 1, r.eng.Rule(id).Status, n)
+	r.quote(99.95, 100.05)
+	r.eng.React(ctx, 1)
+	check(t, "narrow again: enters", r.eng.Rule(id).Status == "done" && len(r.api.entries) == 1, r.eng.Rule(id).Status)
+
+	r, id = rigged("mode", "short", "max_spread_pct", 0.2)
+	*r.clock += 11
+	r.quote(99.5, 100.5)
+	r.eng.React(ctx, 1)
+	check(t, "still wide after 10 s: gives up", r.eng.Rule(id).Status == "expired" && len(r.api.entries) == 0, r.eng.Rule(id).Status)
+
+	r, id = rigged("mode", "breakout", "max_spread_pct", 0.2, "range_minutes", 15)
+	mark := func(v float64) {
+		r.prices.Set(1, feed.Stats{Mark: v, Bid: 99.5, Ask: 100.5}, time.Now())
+		r.eng.React(ctx, 1)
+	}
+	mark(102)
+	waiting := r.eng.Rule(id).State.WideAt != 0 && len(r.api.entries) == 0
+	mark(100)
+	got := r.eng.Rule(id)
+	check(t, "a break that comes back inside starts over", waiting && got.Status == "window" && got.State.WideAt == 0, waiting, got.Status, got.State.WideAt)
+}

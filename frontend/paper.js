@@ -578,7 +578,7 @@ const Paper = (() => {
 
   // ---------- event trades, as the server's engine: long/short at the release, or a breakout of the range
   // of the minutes before it; the entry goes out with SL/TP and, if set, the trailing stop ----------
-  const RULE_FIELDS = ["mode", "size_usd", "stop_pct", "tp_pct", "delay_s", "range_minutes", "buffer_pct", "window_minutes", "trail_pct", "breakeven_at_pct"];
+  const RULE_FIELDS = ["mode", "size_usd", "stop_pct", "tp_pct", "delay_s", "range_minutes", "buffer_pct", "window_minutes", "max_spread_pct", "trail_pct", "breakeven_at_pct"];
   const describe = (r) => `${(byId[r.market_id] || {}).symbol} ${r.mode} on ${r.event_title} $${r.size_usd}`;
 
   function addRule(b) {
@@ -596,9 +596,28 @@ const Paper = (() => {
     return { ...r, description: describe(r) };
   }
 
+  // with a widest spread set, the entry waits up to this long for it to narrow, as in the server's engine
+  const SPREAD_WAIT_S = 10;
+  function waitSpread(r) {
+    if (!(r.max_spread_pct > 0) || replay) return false; // the time away is replayed on candles: no spread there
+    const t0 = now() / 1000, q = px(r.market_id);
+    if (r.wideAt && t0 - r.wideAt > SPREAD_WAIT_S) {
+      r.status = "expired";
+      note(t("Paper: {d}: spread rimasto oltre {p}% per {s} secondi, non entrato", { d: describe(r), p: r.max_spread_pct, s: SPREAD_WAIT_S }), "warning");
+      return true;
+    }
+    if (q && q.bid && q.ask && (q.ask - q.bid) / ((q.ask + q.bid) / 2) * 100 <= r.max_spread_pct) return false;
+    if (!r.wideAt) {
+      r.wideAt = t0;
+      note(t("Paper: {d}: spread oltre {p}%, aspetta fino a {s} secondi", { d: describe(r), p: r.max_spread_pct, s: SPREAD_WAIT_S }));
+    }
+    return true;
+  }
+
   function enterEvent(r, side) {
     const m = mkt(r.market_id);
     if (S.positions[m.id]) { r.status = "skipped"; note(t("Paper: {d}: posizione già aperta, saltato", { d: describe(r) }), "warning"); return; }
+    if (waitSpread(r)) return;
     const ref = markOf(m.id);
     try {
       placeOrder({ market_id: m.id, side: side > 0 ? "buy" : "sell", kind: "market", size: r.size_usd, unit: "usd",
@@ -676,7 +695,7 @@ const Paper = (() => {
       const watched = replay || t0 - (evSeen[r.id] || 0) <= EV_GAP_S;
       evSeen[r.id] = t0;
       const side = mark > r.high * (1 + buf) ? 1 : mark < r.low * (1 - buf) ? -1 : 0;
-      if (!side) continue;
+      if (!side) { delete r.wideAt; continue; }
       if (watched) enterEvent(r, side);
       else { r.status = "expired"; note(t("Paper: {d}: entrata mancata (pagina chiusa)", { d: describe(r) }), "warning"); } // it broke out meanwhile
       changed = true;

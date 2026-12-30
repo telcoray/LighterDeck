@@ -6764,7 +6764,7 @@ function evTradeTags(e) {
   return mine.map((r) => {
     const m = byId[r.market_id], mode = { breakout: "Breakout", long: "Long", short: "Short" }[r.mode] || r.mode;
     const live = ["waiting", "window"].includes(r.status);
-    return `<div class="ev-rule ${esc(r.status)}">⚡ ${esc(m ? m.symbol : "")} ${mode} ${fusd(r.size_usd, 0)}${r.stop_pct ? ` · SL ${r.stop_pct}%` : ""}${r.tp_pct ? ` · TP ${r.tp_pct}%` : ""} · ${t(EV_STATUS[r.status] || r.status)}${
+    return `<div class="ev-rule ${esc(r.status)}">⚡ ${esc(m ? m.symbol : "")} ${mode} ${fusd(r.size_usd, 0)}${r.stop_pct ? ` · SL ${r.stop_pct}%` : ""}${r.tp_pct ? ` · TP ${r.tp_pct}%` : ""}${r.max_spread_pct ? ` · spread ≤ ${r.max_spread_pct}%` : ""} · ${t(EV_STATUS[r.status] || r.status)}${
       live ? `<button data-evrule-del="${r.id}" title="${t("Annulla il trade su evento")}">✕</button>` : ""}</div>`;
   }).join("");
 }
@@ -6784,6 +6784,7 @@ function openEventTrade(btn) {
     <div class="three"><div class="field sm"><label>Size · USD</label><input name="size_usd" type="number" min="0" step="any" value="${last.size_usd}"></div>
       <div class="field sm"><label>SL %</label><input name="stop_pct" type="number" min="0" step="0.1" value="${last.stop_pct ?? ""}"></div>
       <div class="field sm"><label>TP %</label><input name="tp_pct" type="number" min="0" step="0.1" value="${last.tp_pct ?? ""}" placeholder="—"></div></div>
+    <div class="field sm" title="${t("Se all'entrata lo spread è più largo di così, aspetta fino a 10 secondi che si restringa, poi rinuncia. Vuoto: nessun limite.")}"><label>${t("Spread massimo")} %</label><input name="max_spread_pct" type="number" min="0" step="0.01" value="${last.max_spread_pct ?? ""}" placeholder="—"></div>
     <p class="hint warn ev-auto hidden">${t("Auto è OFF: il trade parte solo se Auto è ON all'orario dell'evento.")}</p>
     <div class="ev-pop-actions"><button type="button" class="ghost" data-evpop="cancel">${t("Annulla")}</button><button type="button" class="primary" data-evpop="ok">${t("Imposta trade")}</button></div>
     <p class="hint err ev-err hidden"></p>`;
@@ -6811,13 +6812,14 @@ async function submitEventTrade() {
     market_id: bySymbol[val("market")].id, mode: pop.dataset.mode, size_usd: +val("size_usd") };
   if (+val("stop_pct") > 0) body.stop_pct = +val("stop_pct");
   if (+val("tp_pct") > 0) body.tp_pct = +val("tp_pct");
+  if (+val("max_spread_pct") > 0) body.max_spread_pct = +val("max_spread_pct");
   if (body.mode === "breakout") Object.assign(body, { range_minutes: 15, buffer_pct: 0.05, window_minutes: 30 });
   else body.delay_s = 5;
   const err = pop.querySelector(".ev-err");
   if (!(body.size_usd > 0)) { err.textContent = t("Inserisci una size valida."); err.classList.remove("hidden"); return; }
   try {
     await api("/rules", { method: "POST", body: JSON.stringify(body) });
-    store("evTrade", { mode: body.mode, size_usd: body.size_usd, stop_pct: body.stop_pct ?? "", tp_pct: body.tp_pct ?? "" });
+    store("evTrade", { mode: body.mode, size_usd: body.size_usd, stop_pct: body.stop_pct ?? "", tp_pct: body.tp_pct ?? "", max_spread_pct: body.max_spread_pct ?? "" });
     pop.classList.add("hidden");
     toast(t("Trade su evento impostato: {sym} {mode}", { sym: val("market"), mode: body.mode }) + (autoOn() ? "" : " · " + t("parte quando attivi Auto")));
     eventRules = [];
@@ -7756,7 +7758,7 @@ function myAutomations() {
       const when = new Date(r.event_ts * 1000).toLocaleString(LOCALE, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
       const mode = { breakout: "Breakout", long: "Long", short: "Short" }[r.mode] || r.mode;
       rows.push({ key: "rule:" + r.id, m, name: t("Trade su evento"),
-        detail: `${mode} ${fusd(r.size_usd, 0)} · ${esc(r.event_title || "")} · ${when}${r.stop_pct ? ` · SL ${r.stop_pct}%` : ""}${r.tp_pct ? ` · TP ${r.tp_pct}%` : ""}`,
+        detail: `${mode} ${fusd(r.size_usd, 0)} · ${esc(r.event_title || "")} · ${when}${r.stop_pct ? ` · SL ${r.stop_pct}%` : ""}${r.tp_pct ? ` · TP ${r.tp_pct}%` : ""}${r.max_spread_pct ? ` · spread ≤ ${r.max_spread_pct}%` : ""}`,
         status: t(EV_STATUS[r.status] || r.status), enabled: r.enabled !== false, rule: live ? r.id : null, remove: { rule: r.id }, past: !live });
     } else if (WORK_NAME[r.type]) {
       const side = r.side > 0 ? "Buy" : "Sell", st = r.state || {};

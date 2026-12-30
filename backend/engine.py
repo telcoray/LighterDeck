@@ -41,6 +41,7 @@ STOP_FIELDS = ("initial_stop_pct", "breakeven_at_pct", "trail_pnl", "trail_pct",
 # A breakout is traded only while it happens: an engine off, paused or without prices for longer than this around the
 # release has missed it, and entering then would chase a move already made (as engine/internal/engine/event.go)
 BREAKOUT_GAP_S = 60
+SPREAD_WAIT_S = 10  # with a widest spread set, how long an event trade's entry waits for it to narrow
 
 
 class Engine:
@@ -766,12 +767,33 @@ class Engine:
         buf = r.get("buffer_pct", 0.05) / 100
         side = 1 if mark > st["high"] * (1 + buf) else -1 if mark < st["low"] * (1 - buf) else 0
         if not side:
+            st.pop("wide_at", None)  # back inside while waiting for the spread: the next break gets its own wait
             return False
         if not watched:  # already outside at the first look after a gap: it broke out meanwhile
             r["status"] = "expired"
             self.note(f"{self.describe(r)}: broke out while the engine wasn't watching, expired", "warning", r)
             return True
         return await self._enter(r, side, mark)
+
+    def _wait_spread(self, r):
+        """Holds an entry back while the spread is wider than the rule allows: None to go, else whether the rule changed."""
+        most, st, now = r.get("max_spread_pct") or 0, r["state"], time.time()
+        if most <= 0:
+            return None
+        if st.get("wide_at") and now - st["wide_at"] > SPREAD_WAIT_S:
+            r["status"] = "expired"
+            self.note(f"{self.describe(r)}: the spread stayed over {most:g}% for {SPREAD_WAIT_S} s, not entered", "warning", r)
+            return True
+        bid, ask = self._best(r["market_id"], 1), self._best(r["market_id"], -1)
+        pct = (ask - bid) / ((ask + bid) / 2) * 100 if bid and ask else None
+        if pct is not None and pct <= most:
+            return None
+        if st.get("wide_at"):
+            return False
+        st["wide_at"] = now
+        what = "no bid or ask" if pct is None else f"spread {pct:.2f}%, over {most:g}%"
+        self.note(f"{self.describe(r)}: {what}, waiting up to {SPREAD_WAIT_S} s", rule=r)
+        return True
 
     async def _enter(self, r, side, mark):
         mid = r["market_id"]
@@ -780,6 +802,9 @@ class Engine:
             r["status"] = "skipped"
             self.note(f"{self.describe(r)}: position already open, skipped", "warning", r)
             return True
+        held_back = self._wait_spread(r)
+        if held_back is not None:
+            return held_back
         try:
             ref = self.risk.quote(mid, side)
             size = round(r["size_usd"] / ref, m.size_decimals)

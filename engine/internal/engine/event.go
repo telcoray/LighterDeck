@@ -24,6 +24,41 @@ func orDefault(p *float64, d float64) float64 {
 // around the release has missed it: entering then would chase a move already made.
 const breakoutGapS = 60
 
+// With a widest spread set, an entry waits this long at most for the spread to come back under it, then gives up.
+const spreadWaitS = 10
+
+// waitSpread holds an entry back while the spread is wider than the rule allows. (wait, changed)
+func (e *Engine) waitSpread(r *Rule) (bool, bool) {
+	if r.MaxSpreadPct <= 0 {
+		return false, false
+	}
+	st, now := &r.State, e.now()
+	if st.WideAt != 0 && now-st.WideAt > spreadWaitS {
+		r.Status = "expired"
+		e.note(fmt.Sprintf("%s: the spread stayed over %s%% for %d s, not entered", e.describe(r), G(r.MaxSpreadPct), spreadWaitS), "warning", r)
+		return true, true
+	}
+	bid, ask := e.best(r.MarketID, 1), e.best(r.MarketID, -1)
+	known := bid > 0 && ask > 0
+	pct := 0.0
+	if known {
+		pct = (ask - bid) / ((ask + bid) / 2) * 100
+		if pct <= r.MaxSpreadPct {
+			return false, false
+		}
+	}
+	if st.WideAt != 0 {
+		return true, false
+	}
+	st.WideAt = now
+	what := "no bid or ask"
+	if known {
+		what = fmt.Sprintf("spread %.2f%%, over %s%%", pct, G(r.MaxSpreadPct))
+	}
+	e.note(fmt.Sprintf("%s: %s, waiting up to %d s", e.describe(r), what, spreadWaitS), "info", r)
+	return true, true
+}
+
 func (e *Engine) eventTrade(ctx context.Context, r *Rule) (bool, error) {
 	if r.Status != "waiting" && r.Status != "window" {
 		return false, nil
@@ -96,6 +131,7 @@ func (e *Engine) eventTrade(ctx context.Context, r *Rule) (bool, error) {
 		side = -1
 	}
 	if side == 0 {
+		st.WideAt = 0 // back inside while waiting for the spread: the next break gets its own wait
 		return false, nil
 	}
 	if !watched { // already outside at the first look after a gap: it broke out meanwhile
@@ -113,6 +149,9 @@ func (e *Engine) enter(ctx context.Context, r *Rule, side int, mark float64) (bo
 		r.Status = "skipped"
 		e.note(e.describe(r)+": position already open, skipped", "warning", r)
 		return true, nil
+	}
+	if wait, changed := e.waitSpread(r); wait {
+		return changed, nil
 	}
 	s := float64(side)
 	ref, err := e.risk.Quote(mid, side)

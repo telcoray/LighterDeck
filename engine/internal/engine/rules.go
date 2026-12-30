@@ -49,6 +49,8 @@ type State struct {
 
 	High *float64 `json:"high,omitempty"`
 	Low  *float64 `json:"low,omitempty"`
+
+	WideAt float64 `json:"wide_at,omitempty"` // event trade: since when its entry waits for the spread to narrow
 }
 
 // ruleFields are the fields of every rule type. Rules are kept in rules.json in the Python engine's format, so
@@ -106,6 +108,7 @@ type ruleFields struct {
 	RangeMinutes  *float64        `json:"range_minutes,omitempty"`
 	WindowMinutes *float64        `json:"window_minutes,omitempty"`
 	BufferPct     *float64        `json:"buffer_pct,omitempty"`
+	MaxSpreadPct  float64         `json:"max_spread_pct,omitempty"` // 0: any spread
 	SizeUSD       float64         `json:"size_usd,omitempty"`
 	StopPct       float64         `json:"stop_pct,omitempty"`
 	TpPct         float64         `json:"tp_pct,omitempty"`
