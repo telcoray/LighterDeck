@@ -251,6 +251,7 @@ async def main():
         x = next(x for x in st["engines"]["deck"]["rules"] if x["id"] == r["id"])
         check("a moved event's trade follows it", x["event_ts"] == later["ts"] and x["event_id"] == "cpi2" and x["status"] == "waiting" and x["enabled"], x)
         moved.events = {}
+        await wait_for(lambda: r["id"] in eng.rules, 2)  # an older answer may cover the mirror for a moment
         econ.follow_events(eng, moved)
         check("an event that is gone pauses its trade", eng.rules[r["id"]]["enabled"] is False, eng.rules[r["id"]])
         p = eng.update_rule(r["id"], {"enabled": False})

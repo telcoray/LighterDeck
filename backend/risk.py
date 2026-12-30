@@ -75,6 +75,16 @@ def sltp_trigger_error(side, entry, mark, stop_loss, take_profit):
     return None
 
 
+def past_liquidation(side, stop, liq):
+    """A stop beyond the liquidation price never fires in time (lighter-ts getSLTriggerPriceLiqWarningKey)."""
+    return bool(stop and liq) and (stop < liq if side > 0 else stop > liq)
+
+
+def past_liquidation_text(liq):
+    return tr(f"Lo stop-loss è oltre la liquidazione ({liq:.6g}): la posizione verrebbe liquidata prima",
+              f"The stop-loss is past the liquidation price ({liq:.6g}): the position would be liquidated first")
+
+
 @dataclass
 class Proposal:
     account: dict | None
@@ -88,6 +98,8 @@ class Proposal:
     mark: float | None = None  # given for market orders
     daily_pnl: float | None = None
     check_sides: bool = True   # SL/TP side check; off for the live ticket preview, on when the order is sent
+    mark_now: float | None = None   # the mark whatever the kind of order, for the liquidation estimate
+    others_mmr: float = 0.0         # maintenance margin of the other cross positions
     notional: float = field(init=False)
 
     @property
@@ -218,10 +230,46 @@ def rule_margin(p, L):
         return tr("Margine disponibile insufficiente", "Not enough available margin")
 
 
+def liquidation_after(p):
+    """Estimated liquidation price once the order has filled, as the ticket shows it (formulas.js). None: unknown,
+    or the order only makes an opposite position smaller."""
+    mmf, held = p.market.mmf, p.held
+    size = held + p.side * p.size
+    if not mmf or size * p.side <= 1e-12:
+        return None
+    if (p.account.get("settings", {}).get(p.market.id) or {}).get("cross", True):
+        mark = p.mark_now or p.price
+        value = p.equity - (p.price - mark) * p.side * p.size  # filling away from the mark counts at once
+        liq = mark + (value - p.others_mmr - abs(size) * mark * mmf) / (abs(size) * (mmf - p.side))
+        if (liq - mark) * p.side >= 0:
+            return mark
+    else:  # isolated: only its own margin stands behind it
+        lev = _leverage(p)
+        if not lev:
+            return None
+        cost, margin = p.size * p.price, p.notional / lev
+        if held * p.side > 0:
+            pos = next(x for x in p.positions if x["market_id"] == p.market.id)
+            cost += abs(held) * pos["entry"]
+            margin += pos.get("margin") or abs(held) * pos["entry"] / lev
+        elif held:  # past zero: what is left is all new
+            cost, margin = abs(size) * p.price, abs(size) * p.price / lev
+        liq = (cost * p.side - margin) / (size - mmf * abs(size))
+    return liq if liq > 0 else None
+
+
+def rule_stop_liquidation(p, L):
+    if not p.stop or not p.check_sides:
+        return None
+    liq = liquidation_after(p)
+    if past_liquidation(p.side, p.stop, liq):
+        return past_liquidation_text(liq)
+
+
 OPENING_RULES = [
     rule_exchange_minimum, rule_protection_side, rule_stop_required, rule_account_loaded,
     rule_order_size, rule_no_flip, rule_daily_loss, rule_market_exposure, rule_total_exposure,
-    rule_open_markets, rule_leverage, rule_margin,
+    rule_open_markets, rule_leverage, rule_margin, rule_stop_liquidation,
 ]
 
 
@@ -303,6 +351,10 @@ class RiskGuard:
             return
         if account is not None and on(self.limits, "daily_loss_pct"):
             proposal.daily_pnl = await self.daily_pnl()
+        if stop:
+            proposal.mark_now = (self.feed.stats.get(market_id) or {}).get("mark")
+            proposal.others_mmr = sum(abs(x["value"]) * self.api.markets[x["market_id"]].mmf for x in proposal.positions
+                                      if x.get("cross", True) and x["market_id"] != market_id and x["market_id"] in self.api.markets)
         for rule in OPENING_RULES:
             reason = rule(proposal, self.limits)
             if reason:

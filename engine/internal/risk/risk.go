@@ -179,7 +179,10 @@ type Proposal struct {
 	Target   *float64
 	Mark     *float64
 	DailyPnL *float64
-	notional float64
+	// for the liquidation estimate: the mark now (0 unknown), the maintenance margin of the other cross positions
+	MarkNow   float64
+	OthersMMR float64
+	notional  float64
 }
 
 func (p *Proposal) equity() float64 {
@@ -225,6 +228,16 @@ func (g *Guard) Review(ctx context.Context, acc *lighter.Account, marketID, side
 	if acc != nil && l.On["daily_loss_pct"] {
 		p.DailyPnL = g.dailyPnL(ctx)
 	}
+	if stop != nil && *stop != 0 {
+		if s, ok := g.prices.Stats(marketID); ok {
+			p.MarkNow = s.Mark
+		}
+		for _, x := range p.positions() {
+			if o := g.src.Market(x.MarketID); o != nil && x.Cross && x.MarketID != marketID {
+				p.OthersMMR += math.Abs(x.Value) * o.MMF
+			}
+		}
+	}
 	for _, rule := range rules {
 		if err := rule(p, l); err != nil {
 			return err
@@ -236,6 +249,7 @@ func (g *Guard) Review(ctx context.Context, acc *lighter.Account, marketID, side
 var rules = []func(*Proposal, Limits) error{
 	ruleExchangeMinimum, ruleProtectionSide, ruleStopRequired, ruleAccountLoaded, ruleOrderSize, ruleNoFlip,
 	ruleDailyLoss, ruleMarketExposure, ruleTotalExposure, ruleOpenMarkets, ruleLeverage, ruleMargin,
+	ruleStopLiquidation,
 }
 
 func ruleExchangeMinimum(p *Proposal, l Limits) error {
@@ -411,6 +425,70 @@ func ruleMargin(p *Proposal, l Limits) error {
 	lev := leverage(p)
 	if lev != 0 && p.notional/lev > p.Account.Available {
 		return blocked("Margine disponibile insufficiente", "Not enough available margin")
+	}
+	return nil
+}
+
+// PastLiquidation: a stop beyond the liquidation price never fires in time.
+func PastLiquidation(side int, stop, liq float64) bool {
+	if stop == 0 || liq == 0 {
+		return false
+	}
+	if side > 0 {
+		return stop < liq
+	}
+	return stop > liq
+}
+
+// liquidationAfter is the estimated liquidation price once the order has filled, as the ticket shows it
+// (formulas.js). 0: unknown, or the order only makes an opposite position smaller.
+func liquidationAfter(p *Proposal) float64 {
+	mmf, held, side := p.Market.MMF, p.held(), float64(p.Side)
+	size := held + side*p.Size
+	if mmf == 0 || size*side <= 1e-12 {
+		return 0
+	}
+	abs, liq := math.Abs(size), 0.0
+	if set, ok := p.Account.Settings[p.Market.ID]; !ok || set.Cross {
+		mark := p.MarkNow
+		if mark == 0 {
+			mark = p.Price
+		}
+		value := p.equity() - (p.Price-mark)*side*p.Size // filling away from the mark counts at once
+		liq = mark + (value-p.OthersMMR-abs*mark*mmf)/(abs*(mmf-side))
+		if (liq-mark)*side >= 0 {
+			return mark
+		}
+	} else { // isolated: only its own margin stands behind it
+		lev := leverage(p)
+		if lev == 0 {
+			return 0
+		}
+		cost, margin := p.notional, p.notional/lev
+		if held*side > 0 {
+			pos := p.Account.Position(p.Market.ID)
+			was := math.Abs(held) * pos.Entry
+			cost += was
+			if pos.Margin != 0 {
+				margin += pos.Margin
+			} else {
+				margin += was / lev
+			}
+		} else if held != 0 { // past zero: what is left is all new
+			cost, margin = abs*p.Price, abs*p.Price/lev
+		}
+		liq = (cost*side - margin) / (size - mmf*abs)
+	}
+	return math.Max(liq, 0)
+}
+
+func ruleStopLiquidation(p *Proposal, l Limits) error {
+	if p.Stop == nil {
+		return nil
+	}
+	if liq := liquidationAfter(p); PastLiquidation(p.Side, *p.Stop, liq) {
+		return blocked(fmt.Sprintf("Lo stop-loss è oltre la liquidazione (%s): la posizione verrebbe liquidata prima", G(liq)),
+			fmt.Sprintf("The stop-loss is past the liquidation price (%s): the position would be liquidated first", G(liq)))
 	}
 	return nil
 }

@@ -1,0 +1,10 @@
+[
+ {"name": "cross long", "side": 1, "size": 50, "price": 100, "mark": 100, "mmf": 0.02, "equity": 1000, "lev": 10, "cross": true, "liq": 81.6327},
+ {"name": "cross short", "side": -1, "size": 50, "price": 100, "mark": 100, "mmf": 0.02, "equity": 1000, "lev": 10, "cross": true, "liq": 117.6471},
+ {"name": "cross long beside another position", "side": 1, "size": 50, "price": 100, "mark": 100, "mmf": 0.02, "equity": 1000, "lev": 10, "cross": true, "other_value": 10000, "other_mmf": 0.03, "liq": 87.7551},
+ {"name": "isolated long", "side": 1, "size": 50, "price": 100, "mark": 100, "mmf": 0.02, "equity": 1000, "lev": 10, "cross": false, "liq": 91.8367},
+ {"name": "isolated long added to one with its own margin", "side": 1, "size": 50, "price": 100, "mark": 100, "mmf": 0.02, "equity": 5000, "lev": 10, "cross": false, "held": 50, "held_entry": 110, "held_margin": 800, "liq": 93.8776},
+ {"name": "isolated, past zero from a short", "side": 1, "size": 50, "price": 100, "mark": 100, "mmf": 0.02, "equity": 1000, "lev": 10, "cross": false, "held": -20, "held_entry": 90, "held_margin": 200, "liq": 91.8367},
+ {"name": "only makes a short smaller", "side": 1, "size": 10, "price": 100, "mark": 100, "mmf": 0.02, "equity": 1000, "lev": 10, "cross": true, "held": -20, "held_entry": 90, "held_margin": 200, "liq": 0},
+ {"name": "maintenance margin unknown", "side": 1, "size": 50, "price": 100, "mark": 100, "mmf": 0, "equity": 1000, "lev": 10, "cross": true, "liq": 0}
+]

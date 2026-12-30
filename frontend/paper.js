@@ -218,6 +218,21 @@ const Paper = (() => {
     return { prices, shares: weights.map((w) => w / total) };
   }
 
+  // estimated liquidation price once the order has filled, as the ticket shows it; null when unknown
+  function liqAfter(ctx, m, side, qty, entry, markOf) {
+    const acc = ctx.account();
+    if (!acc) return null;
+    const pos = acc.positions.find((x) => x.market_id === m.id), held = pos ? pos.size : 0, after = held + side * qty;
+    if (after * side <= 1e-12) return null; // only makes an opposite position smaller
+    const set = (acc.settings || {})[m.id];
+    if (!set || set.cross !== false)
+      return Formulas.liquidationAfterOrder({ account: acc, market: m, side, qty, entry, mark: markOf(m.id) || entry, markOf, mmfOf: (id) => (byId[id] ? byId[id].mmf : m.mmf) });
+    const adds = held * side > 0, lev = set.leverage || m.default_leverage, fresh = adds ? qty : Math.abs(after);
+    const cost = fresh * entry + (adds ? Math.abs(held) * pos.entry : 0);
+    const margin = fresh * entry / lev + (adds ? pos.margin || Math.abs(held) * pos.entry / lev : 0);
+    return Formulas.isolatedLiquidation(after, cost / Math.abs(after), margin, m.mmf);
+  }
+
   // ctx: where prices and the account come from; live trading with the key in the browser (live.js)
   // sizes its orders here too, with Lighter's account
   function plan(o, checkSides = true, ctx = { px, account }) {
@@ -273,6 +288,11 @@ const Paper = (() => {
             err(t(below ? "{what} deve stare sotto il {ref} ({price})" : "{what} deve stare sopra il {ref} ({price})", { what: name, ref: refName, price: +r.toPrecision(10) }));
         }
       }
+    }
+    if (checkSides && o.sl_price && !o.reduce_only) { // a stop past the liquidation never fires in time (backend/risk.py)
+      const liq = liqAfter(ctx, m, side, size, ref, markOf);
+      if (Formulas.slBeyondLiquidation(side, o.sl_price, liq))
+        err("SL: " + t("Oltre la liquidazione ({price}): la posizione verrebbe liquidata prima.", { price: fp(liq, m) }));
     }
     const levels = o.tp_levels ? exitLevels(o, m, size, side, ref, o.kind === "market" ? markOf(m.id) : null, checkSides) : null;
     const slip = o.slippage_bps ?? 50;

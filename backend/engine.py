@@ -13,6 +13,7 @@ from collections import deque
 
 import config
 from i18n import L as tr
+from risk import past_liquidation
 
 log = logging.getLogger("engine")
 
@@ -58,6 +59,7 @@ class Engine:
         self.account = None
         self.logs = deque(maxlen=300)
         self.log_seq = 0
+        self._liq_said = {}  # managed stops past the liquidation: rule id -> the entry price already warned about
         self._ev_seen = {}  # event breakouts: rule id -> when it last looked at the price (not kept across restarts)
         self._atr_cache = {}  # market_id -> (fetched_at, atr)
         self._load()
@@ -403,6 +405,10 @@ class Engine:
         if st.get("stop") is not None:  # never loosen
             desired = max(desired, st["stop"]) if side > 0 else min(desired, st["stop"])
         desired = self.api.markets[mid].round_price(desired)
+        # placed all the same: without it there would be no stop at all, and it tightens as the price moves
+        if self._liq_said.get(r["id"]) != entry and past_liquidation(side, desired, pos.get("liq")):
+            self._liq_said[r["id"]] = entry
+            self.note(f"{self.describe(r)}: stop {desired:g} is past the liquidation price ({pos['liq']:g}), the position would be liquidated first", "warning", r)
 
         size_changed = st.get("size") != pos["size"]
         moved = st.get("stop") is None or abs(desired - st["stop"]) / st["stop"] * 100 >= MIN_STOP_STEP_PCT

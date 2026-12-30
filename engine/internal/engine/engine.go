@@ -127,6 +127,7 @@ type Engine struct {
 	logs    []Log
 	logSeq  int64
 	atr     map[int]atrHit
+	liqSaid map[string]float64 // managed stops past the liquidation: the entry price already warned about
 	evSeen  map[string]float64 // event breakouts: when each rule last looked at the price (not kept across restarts)
 
 	dmu     sync.Mutex // the markets woken by the book, and those this engine watches
@@ -145,7 +146,7 @@ type Engine struct {
 
 func New(api Lighter, prices Prices, book Book, rk Risk, dir, name string) (*Engine, error) {
 	e := &Engine{api: api, prices: prices, book: book, risk: rk, name: name, dir: dir, rules: map[string]*Rule{},
-		atr: map[int]atrHit{}, evSeen: map[string]float64{}, dirty: map[int]bool{}, fillHit: map[int]bool{}, watch: map[int]bool{}, wake: make(chan struct{}, 1),
+		atr: map[int]atrHit{}, evSeen: map[string]float64{}, liqSaid: map[string]float64{}, dirty: map[int]bool{}, fillHit: map[int]bool{}, watch: map[int]bool{}, wake: make(chan struct{}, 1),
 		changed: func() {}, now: func() float64 { return float64(time.Now().UnixNano()) / 1e9 }, random: randFloat}
 	if err := e.load(); err != nil {
 		return nil, err
@@ -241,6 +242,7 @@ func (e *Engine) remove(id string) {
 	}
 	delete(e.rules, id)
 	delete(e.evSeen, id)
+	delete(e.liqSaid, id)
 	for i, x := range e.order {
 		if x == id {
 			e.order = append(e.order[:i], e.order[i+1:]...)

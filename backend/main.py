@@ -27,7 +27,7 @@ from feed import BookWatch, PriceFeed
 from lighter_api import LighterAPI
 from logos import Logos
 from mcp_server import CORS_HEADERS as MCP_CORS, ReadOnlyMCP, client_ip
-from risk import Blocked, RiskGuard, sltp_trigger_error
+from risk import Blocked, RiskGuard, past_liquidation, past_liquidation_text, sltp_trigger_error
 from users import Users
 from i18n import L, set_lang
 
@@ -1564,6 +1564,9 @@ async def move_order(r: MoveReq):
             what = L("Lo stop-loss", "The stop-loss") if is_sl else L("Il take-profit", "The take-profit")
             raise HTTPException(400, L(f"{what} deve stare {'sotto' if below else 'sopra'} il prezzo mark ({mark:g}), altrimenti scatterebbe subito",
                                        f"{what} must be {'below' if below else 'above'} the mark price ({mark:g}), or it would trigger at once"))
+        pos = engine._position(r.market_id)
+        if is_sl and order["reduce_only"] and pos and (pos["size"] > 0) == closes_long and past_liquidation(pos["size"], price, pos.get("liq")):
+            raise HTTPException(400, past_liquidation_text(pos["liq"]))
         # keep the order's own gap between trigger and worst fill price
         worst = order["price"] * price / order["trigger_price"] if order["price"] else price
         await api.modify_order(r.market_id, r.order_index, order["filled"] + order["remaining"], worst, price)
@@ -1590,19 +1593,20 @@ class PositionStopReq(BaseModel):
 @app.post("/api/position_sltp")
 async def position_sltp(r: PositionStopReq):
     """Set, move or remove a position's SL/TP from the positions table."""
-    if not api.signer or r.market_id not in api.markets:
-        raise HTTPException(400, L("Trading non attivo", "Trading is not enabled"))
-    if r.order_index is not None:
-        if r.price and r.limit_price is None and not r.replace:
-            return await move_order(MoveReq(market_id=r.market_id, order_index=r.order_index, price=r.price))
+    async def drop_old():
         try:
             await api.cancel_order(r.market_id, r.order_index)
         except Exception as e:
             raise HTTPException(400, str(e))
         _orders_cache.pop(r.market_id, None)
+    if not api.signer or r.market_id not in api.markets:
+        raise HTTPException(400, L("Trading non attivo", "Trading is not enabled"))
+    if r.order_index is not None:
+        if r.price and r.limit_price is None and not r.replace:
+            return await move_order(MoveReq(market_id=r.market_id, order_index=r.order_index, price=r.price))
         if not r.price:
+            await drop_old()
             return {"ok": True}
-        # a limit TP/SL (or one changing between market and limit) is replaced: the old one went, a new one follows
     pos = engine._position(r.market_id)
     if not pos:
         raise HTTPException(400, L("Nessuna posizione", "No position"))
@@ -1620,6 +1624,12 @@ async def position_sltp(r: PositionStopReq):
     limit = m.round_price(r.limit_price) if r.limit_price is not None else None
     if limit is not None and limit <= 0:
         raise HTTPException(400, L("Prezzo limite non valido", "Invalid limit price"))
+    if is_sl and past_liquidation(pos["size"], price, pos.get("liq")):
+        raise HTTPException(400, past_liquidation_text(pos["liq"]))
+    # a limit TP/SL (or one changing between market and limit) is replaced: the old one goes only now that the
+    # new one has passed every check, so a refusal leaves the position as protected as it was
+    if r.order_index is not None:
+        await drop_old()
     try:
         # reduce-only trigger order for the position's current size
         await api.stop_order(r.market_id, pos["size"], price, "sl" if is_sl else "tp", limit_price=limit)

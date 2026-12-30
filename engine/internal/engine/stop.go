@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/telcoray/lighterdeck/engine/internal/lighter"
+	"github.com/telcoray/lighterdeck/engine/internal/risk"
 )
 
 // ---------- managed stop ----------
@@ -183,6 +184,11 @@ func (e *Engine) managedStopOnce(ctx context.Context, r *Rule) (bool, error) {
 	}
 	desired = e.roundPrice(mid, desired)
 	sym := e.symbol(mid)
+	// placed all the same: without it there would be no stop at all, and it tightens as the price moves
+	if e.liqSaid[r.ID] != entry && risk.PastLiquidation(side, desired, pos.Liq) {
+		e.liqSaid[r.ID] = entry
+		e.note(fmt.Sprintf("%s: stop %s is past the liquidation price (%s), the position would be liquidated first", e.describe(r), G(desired), G(pos.Liq)), "warning", r)
+	}
 	posSize := pos.Size
 
 	sizeChanged := st.Size == nil || *st.Size != posSize

@@ -419,3 +419,24 @@ func TestTrailEveryPaidTierAndChase(t *testing.T) {
 	})
 	check(t, "explicit standard tier: 4s", r.eng.trailEvery() == 4, r.eng.trailEvery())
 }
+
+// A managed stop past the liquidation is placed all the same (the alternative is no stop), and said once.
+func TestManagedStopPastLiquidation(t *testing.T) {
+	r := newRig(t, true)
+	r.withPosition(1)
+	r.api.acct.Positions[0].Liq = 95
+	r.eng.SetAccount(r.api.acct)
+	id := r.addStop(t, "initial_stop_pct", 10.0)
+	r.quote(100, 100.2)
+	r.eng.React(ctx, 1)
+	*r.clock += VerifyEvery + 1
+	r.eng.React(ctx, 1)
+	n := 0
+	for _, l := range r.eng.logs {
+		if strings.Contains(l.Msg, "past the liquidation") {
+			n++
+		}
+	}
+	check(t, "placed, with one warning", len(r.api.placed) == 1 && r.api.placed[0][1] == 90 && n == 1, r.api.placed, n)
+	_ = id
+}

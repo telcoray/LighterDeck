@@ -20,6 +20,7 @@ type Market struct {
 	MinBase           float64 `json:"min_base"`
 	MinQuote          float64 `json:"min_quote"`
 	DefaultLeverage   float64 `json:"default_leverage"` // 0 when unknown
+	MMF               float64 `json:"-"`                // maintenance margin fraction, 0 when unknown
 }
 
 type marketDetails struct {
@@ -33,6 +34,7 @@ type marketDetails struct {
 	MinBaseAmount                flex   `json:"min_base_amount"`
 	MinQuoteAmount               flex   `json:"min_quote_amount"`
 	DefaultInitialMarginFraction flex   `json:"default_initial_margin_fraction"`
+	MaintenanceMarginFraction    flex   `json:"maintenance_margin_fraction"`
 }
 
 func newMarket(d marketDetails) *Market {
@@ -52,6 +54,7 @@ func newMarket(d marketDetails) *Market {
 	}
 	m.MinBase = m.DispSize(float64(d.MinBaseAmount))
 	m.MinQuote = float64(d.MinQuoteAmount)
+	m.MMF = float64(d.MaintenanceMarginFraction) / 10000
 	if imf := float64(d.DefaultInitialMarginFraction); imf > 0 { // basis points
 		m.DefaultLeverage = Round(10000/imf, 1)
 	}
