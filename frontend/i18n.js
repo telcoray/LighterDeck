@@ -14,7 +14,7 @@ const LANGS = [
 ];
 // other languages translate the English text (i18n-zh.js, i18n-ko.js fill this in on demand); what they miss shows in English
 const DICTS = {};
-const LANG_FILES = { zh: "i18n-zh.js?v=651", ko: "i18n-ko.js?v=651" };
+const LANG_FILES = { zh: "i18n-zh.js?v=652", ko: "i18n-ko.js?v=652" };
 const langLoading = {};
 function loadLangDict(id) {
   const src = LANG_FILES[id];
@@ -70,7 +70,6 @@ const EN = {
   "Timeframe più grande, tra quelli nella barra": "Larger timeframe, among those in the bar",
   "Timeframe più piccolo, tra quelli nella barra": "Smaller timeframe, among those in the bar",
   "Timeframe · [ e ] · Ctrl con le frecce": "Timeframe · [ and ] · Ctrl with the arrows",
-  "Tasto {n}: nel grafico selezionato": "Key {n}: into the selected chart",
   "Il preferito n. 1–10 nel grafico selezionato": "Favourite no. 1–10 into the selected chart",
   "Apri e chiudi i dettagli del funding": "Open and close the funding details",
   "Dettagli funding · U": "Funding details · U",

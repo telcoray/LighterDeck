@@ -2996,20 +2996,19 @@ function renderTicker() {
   if (tickerDrag) return; // don't rebuild the row under the pointer
   const box = $("#ticker");
   const active = panelCfg[activeIdx].symbol;
-  box.innerHTML = shownFavs().map((s, i) => {
+  box.innerHTML = shownFavs().map((s) => {
     const pr = pairOf(s);
-    const key = i < 10 && curView === "trade" ? ` title="${t("Tasto {n}: nel grafico selezionato", { n: (i + 1) % 10 })}"` : ""; // the number key that loads it: it works on the Trade page only
     if (pr) { // a spread: its ratio and the ratio's 24h change, as in the market bar
       const [pa, pb] = [prices[pr[0].id], prices[pr[1].id]];
       const xa = pa && (pa.last || pa.mark), xb = pb && (pb.last || pb.mark), r = xa && xb ? xa / xb : null;
       const chg = favChange(s);
-      return `<button class="tk${active === s ? " active" : ""}" data-sym="${esc(s)}"${key}>
+      return `<button class="tk${active === s ? " active" : ""}" data-sym="${esc(s)}">
         <span class="pair-ico">${ico(pr[0].symbol, "xs")}${ico(pr[1].symbol, "xs")}</span><b>${esc(s)}</b><span class="num">${r ? fp(r, { price_decimals: ratioDecimals(r) }) : "—"}</span>
         <span class="chg ${chg !== null ? cls(chg) : ""}">${chg !== null ? fpct(chg) : ""}</span></button>`;
     }
     const m = bySymbol[s];
     const p = prices[m.id];
-    return `<button class="tk${active === s ? " active" : ""}" data-sym="${s}"${key}>
+    return `<button class="tk${active === s ? " active" : ""}" data-sym="${s}">
       ${ico(s, "xs")}<b>${s}</b><span class="num">${p ? fp(p.last || p.mark, m) : "—"}</span>
       <span class="chg ${p ? cls(p.change) : ""}">${p ? fpct(p.change) : ""}</span></button>`;
   }).join("");
@@ -7980,7 +7979,6 @@ function switchView(v, opts = {}) {
   if (v === "auto") { renderAutoPage(); measureLatency(); loadRules(); fetchOpenOrders(true).catch(() => {}); if (autoOpsShown()) loadLimits(); }
   store("view", v);
   curView = v;
-  renderTicker(); // the number keys' hint is only for Trade
   if (!opts.fromUrl) syncUrl(true);
 }
 
