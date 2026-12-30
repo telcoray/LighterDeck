@@ -14,7 +14,7 @@ const LANGS = [
 ];
 // other languages translate the English text (i18n-zh.js, i18n-ko.js fill this in on demand); what they miss shows in English
 const DICTS = {};
-const LANG_FILES = { zh: "i18n-zh.js?v=646", ko: "i18n-ko.js?v=646" };
+const LANG_FILES = { zh: "i18n-zh.js?v=647", ko: "i18n-ko.js?v=647" };
 const langLoading = {};
 function loadLangDict(id) {
   const src = LANG_FILES[id];
