@@ -77,9 +77,11 @@ OFFICIAL_REFRESH_SECONDS = 12 * 3600
 OFFICIAL_HORIZON_DAYS = 120
 EASTERN = ZoneInfo("America/New_York")
 
-# BEA releases worth trading around: (prefix of the ICS summary, our title, impact)
+# BEA releases worth trading around: (prefix of the ICS summary, our title, impact). The national GDP is
+# "GDP (Advance Estimate), …" (before 2026 "Gross Domestic Product, …"): by county or by state is another release
 BEA_RELEASES = [
-    ("Gross Domestic Product", "GDP", "High"),
+    ("GDP (", "GDP", "High"),
+    ("Gross Domestic Product,", "GDP", "High"),
     ("Personal Income and Outlays", "PCE · income & spending", "High"),
     ("U.S. International Trade in Goods and Services", "Trade balance", "Medium"),
 ]
@@ -258,7 +260,7 @@ def _make(title, country, ts, impact, source, forecast="", previous=""):
 
 def parse_bea(ics):
     """Major BEA releases from the ICS subscription (folded lines unfolded first)."""
-    text = re.sub(r"\r?\n[ \t]", "", ics)
+    text = re.sub(r"\n[ \t]", "", ics.replace("\r\n", "\n"))
     out = []
     for block in text.split("BEGIN:VEVENT")[1:]:
         summary = re.search(r"^SUMMARY:(.*)$", block, re.M)
@@ -270,8 +272,8 @@ def parse_bea(ics):
             if name.startswith(prefix):
                 dt = datetime.strptime(start.group(1), "%Y%m%dT%H%M%S")
                 dt = dt.replace(tzinfo=timezone.utc if start.group(2) else EASTERN)
-                detail = name[len(prefix):].strip(" ,")
-                full = f"{title} ({detail})" if detail and title == "GDP" else title
+                estimate = re.search(r"\((\w+ Estimate)\)", name)
+                full = f"{title} ({estimate.group(1)})" if estimate and title == "GDP" else title
                 out.append(_make(full, "USD", dt.timestamp(), impact, "BEA"))
                 break
     return out
@@ -691,7 +693,10 @@ class Calendar:
                 found = []
                 bea = await self._fetch(s, BEA_ICS)
                 if bea:
-                    found += parse_bea(bea)
+                    releases = parse_bea(bea)
+                    if not releases:  # their format changed again: say so, nothing else would
+                        log.warning("calendar: no GDP, PCE or trade balance found in BEA's schedule")
+                    found += releases
                 fomc = await self._fetch(s, FOMC_PAGE)
                 if fomc:
                     found += parse_fomc(fomc)
