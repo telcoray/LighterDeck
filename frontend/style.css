@@ -534,6 +534,7 @@ body.resizing { cursor: row-resize; user-select: none; }
 .btab .table td { padding: 6px var(--pad-x); }
 .btab .table td.mk small, .btab .table td.pnl small, .btab .table td small.pos-lev { margin-top: 1px; }
 .count { color: var(--muted); font-family: var(--mono); font-size: 10px; margin-left: 3px; }
+.count:empty { display: none; }
 .btab { flex: 1; overflow: auto; }
 /* the rows fit and only their bottom padding sits under the side bar: no vertical bar (fitBtabY in app.js) */
 @media (min-width: 641px) { .btab.fit-y { overflow-y: hidden; } }

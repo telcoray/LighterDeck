@@ -5159,7 +5159,7 @@ let hoverPanel = null; // the chart under the pointer, for the A key
 function saveAlerts() {
   store("alerts", alerts);
   store("alertsFired", alertsFired);
-  $("#alertCount").textContent = alerts.length;
+  $("#alertCount").textContent = alerts.length || "";
   panels.forEach((p) => p.drawLines());
   if (!$("#btab-alerts").classList.contains("hidden")) renderAlerts();
 }
@@ -5745,7 +5745,7 @@ function renderPositions() {
   if (posPress) { posPress.pending = true; return; }
   const box = $("#btab-positions");
   const list = account ? account.positions : [];
-  $("#posCount").textContent = posHidden ? 0 : list.length; // 0 too: the tabs after it never move
+  $("#posCount").textContent = (!posHidden && list.length) || ""; // none: no number
   if (posHidden && list.length) { veil(box, t("Nessuna posizione aperta.")); return; }
   if (!list.length) {
     box.innerHTML = `<div class="empty">${info.trading ? t("Nessuna posizione aperta.") : t("Sola lettura: collega un'API key per vedere posizioni e ordini.")}</div>`;
@@ -6009,9 +6009,9 @@ async function closePair(id, f) {
   });
 }
 
-// the number on the Open orders tab: the rows it lists, 0 too, like the positions'
+// the number on the Open orders tab: the rows it lists, no number when there are none
 function renderOrdCount() {
-  $("#ordCount").textContent = Object.values(openOrders).flat().filter((o) => !(posHidden && o.reduce_only)).length;
+  $("#ordCount").textContent = Object.values(openOrders).flat().filter((o) => !(posHidden && o.reduce_only)).length || "";
 }
 
 // open orders on the markets in use (positions + charts); fresh skips the server's few-second cache
@@ -8669,7 +8669,7 @@ function wireTrail() {
   wirePairGroup();
   wireEventTrades();
   $("#mktSpread").onclick = openSpreadPicker;
-  $("#alertCount").textContent = alerts.length;
+  $("#alertCount").textContent = alerts.length || "";
   $("#tkReduce").addEventListener("change", renderTicketTrail);
   $("#btab-positions").addEventListener("click", (e) => {
     const b = e.target.closest("[data-trail]");
