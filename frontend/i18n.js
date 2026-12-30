@@ -14,7 +14,7 @@ const LANGS = [
 ];
 // other languages translate the English text (i18n-zh.js, i18n-ko.js fill this in on demand); what they miss shows in English
 const DICTS = {};
-const LANG_FILES = { zh: "i18n-zh.js?v=650", ko: "i18n-ko.js?v=650" };
+const LANG_FILES = { zh: "i18n-zh.js?v=651", ko: "i18n-ko.js?v=651" };
 const langLoading = {};
 function loadLangDict(id) {
   const src = LANG_FILES[id];
@@ -553,6 +553,14 @@ const EN = {
   "Short all'orario": "Short at release time",
   "Range prima": "Range before",
   "Finestra": "Window",
+  "Sul grafico": "On the chart",
+  "Tastiera": "Keyboard",
+  "Clic sulla scala": "Click the scale",
+  "Usa quel prezzo nel ticket, quando è su Limit": "Uses that price in the ticket, when it is on Limit",
+  "Tasto destro": "Right-click",
+  "Limit, SL, TP o alert a quel prezzo": "Limit, SL, TP or alert at that price",
+  "Trascina una linea": "Drag a line",
+  "Sposta un ordine limit, uno SL o un TP": "Moves a limit order, an SL or a TP",
   "Segnala un bug": "Report a bug",
   "Cosa è successo?": "What happened?",
   "Cosa stavi facendo, cosa ti aspettavi e cosa è successo invece": "What you were doing, what you expected and what happened instead",

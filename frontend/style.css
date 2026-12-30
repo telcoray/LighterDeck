@@ -175,8 +175,6 @@ body.paper [data-view="activity"] { display: none !important; }
 #keySubmit:not(.ready) { opacity: .55; }
 #keySubmit.ready { background: var(--green); border-color: var(--green); color: var(--green-ink); font-weight: 600; }
 #keySubmit.ready:hover { filter: brightness(1.06); }
-.sb-keys { font: inherit; text-transform: inherit; color: var(--muted); background: none; border: 0; padding: 0; cursor: pointer; letter-spacing: .08em; }
-.sb-keys:hover { color: var(--text); }
 .sb-bug { font: inherit; text-transform: inherit; color: var(--muted); background: none; border: 0; padding: 0; cursor: pointer; letter-spacing: .08em; white-space: nowrap; }
 .sb-bug:hover { color: var(--text); }
 .sb-bug svg { display: none; width: 14px; height: 14px; }
@@ -187,7 +185,11 @@ body.paper [data-view="activity"] { display: none !important; }
 .hk-list dt { white-space: nowrap; }
 .hk-list dd { margin: 0; color: var(--text-2); }
 .hk-list kbd { display: inline-block; min-width: 20px; padding: 2px 6px; border: 1px solid var(--line-3); border-bottom-width: 2px; border-radius: 4px; background: var(--bg); font-family: var(--mono); font-size: 11px; text-align: center; color: var(--text); }
-@media (hover: none) { .sb-keys { display: none; } }
+.hk-list .hk-head { grid-column: 1 / -1; color: var(--muted); font-size: 10.5px; }
+.hk-list .hk-head:not(:first-child) { margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.tool.hk-open { padding: 0 6px; margin-left: 4px; flex: none; }
+.tool.hk-open svg { width: 18px; }
+@media (hover: none) { .tool.hk-open { display: none; } }
 /* the shortcut's key inside the control, faint; computers only */
 @media (hover: hover) and (pointer: fine) {
   .sidesel button[data-key], .kindsel button[data-key], #tkExec[data-key], .qbtn button[data-key] { position: relative; }
@@ -619,8 +621,10 @@ body.resizing { cursor: row-resize; user-select: none; }
 .qbtn button { height: 22px; padding: 0 8px; border: 1px solid var(--line-2); border-radius: 4px; font-size: 10.5px; color: var(--text-2); font-family: var(--mono); }
 .qbtn button:hover { border-color: var(--red); color: var(--red); }
 /* 100% closes the whole position: same look as the partial closes, slightly brighter text */
-.qbtn button.all { color: var(--text); }
-.qbtn button.all:hover { color: var(--red); }
+/* the whole position: a red ×, wide enough for the "OK?" that asks to confirm */
+.qbtn button.all, .btab .table:not(.wide) .qbtn button.all { min-width: 38px; padding: 0 4px; color: var(--red); border-color: color-mix(in srgb, var(--red) 45%, transparent); font-size: 15px; line-height: 1; }
+.qbtn button.all:hover { background: color-mix(in srgb, var(--red) 12%, transparent); }
+.qbtn button.all.confirming { font-size: 10.5px; color: var(--amber); border-color: var(--amber); }
 .qbtn button.rev { margin-left: 6px; color: var(--amber); }
 .qbtn button.rev:hover { border-color: var(--amber); color: var(--amber); background: color-mix(in srgb, var(--amber) 10%, transparent); }
 .xbtn { color: var(--muted); padding: 2px 6px; border-radius: 4px; }

@@ -5785,7 +5785,7 @@ function renderPositions() {
         ${fundCell(p.funding)}
         <td class="r sltp">${sltpCell(p, m)}</td>
         <td>${trailButton(p.market_id, m)}</td>
-        <td><span class="qbtn">${[25, 50, 75, 100].map((f) => `<button data-close="${p.market_id}" data-f="${f}"${f === 100 ? ` class="all" data-ck="close:${p.market_id}" data-key="F" title="${t("Chiudi tutto · F")}"` : ` data-ck="close:${p.market_id}:${f}"${f === 50 ? ` title="${t("Chiudi metà · H")}"` : ""}`}>${f}%</button>`).join("")}<button class="rev" data-reverse="${p.market_id}" data-ck="reverse:${p.market_id}" data-key="R" title="${t("Reverse: chiude e apre il lato opposto, stessa size · R")}">⇄ Rev<span class="wide-only">erse</span></button></span></td>
+        <td><span class="qbtn">${[25, 50, 75, 100].map((f) => `<button data-close="${p.market_id}" data-f="${f}"${f === 100 ? ` class="all" data-ck="close:${p.market_id}" title="${t("Chiudi tutto · F")}"` : ` data-ck="close:${p.market_id}:${f}"${f === 50 ? ` title="${t("Chiudi metà · H")}"` : ""}`}>${f === 100 ? "×" : f + "%"}</button>`).join("")}<button class="rev" data-reverse="${p.market_id}" data-ck="reverse:${p.market_id}" data-key="R" title="${t("Reverse: chiude e apre il lato opposto, stessa size · R")}">⇄ Rev<span class="wide-only">erse</span></button></span></td>
         <td class="pair-cell"><button class="pair-add" data-pairfrom="${p.market_id}" title="${t("Fai una coppia con una posizione dal lato opposto")}">+ ${t("Coppia")}</button></td></tr>`;
     }).join("")}</tbody></table>`;
   evenCols(box);
@@ -5931,7 +5931,7 @@ function pairRow(x) {
     <td class="r pnl ${cls(upnl)}">${fusd(upnl)}<small>${isFinite(pct) ? fpct(pct) : ""}</small></td>
     ${fundCell(pairFund)}
     <td class="r sltp">${stop("tp")}<span class="sltp-sep">/</span>${stop("sl")}</td><td></td>
-    <td><span class="qbtn">${[50, 100].map((f) => `<button data-pclose="${x.id}" data-f="${f}" class="${f === 100 ? "all" : ""}" data-ck="pclose:${x.id}${f === 100 ? "" : ":" + f}">${f}%</button>`).join("")}<button class="unpair" data-unpair="${x.id}" title="${t("Separa: le due posizioni restano aperte, non più come coppia")}">${t("Separa")}</button></span></td><td></td></tr>`
+    <td><span class="qbtn">${[50, 100].map((f) => `<button data-pclose="${x.id}" data-f="${f}" class="${f === 100 ? "all" : ""}" data-ck="pclose:${x.id}${f === 100 ? "" : ":" + f}"${f === 100 ? ` title="${t("Chiudi la coppia")}"` : ""}>${f === 100 ? "×" : f + "%"}</button>`).join("")}<button class="unpair" data-unpair="${x.id}" title="${t("Separa: le due posizioni restano aperte, non più come coppia")}">${t("Separa")}</button></span></td><td></td></tr>`
     + legs.map(legRow).join("");
 }
 
@@ -9544,6 +9544,12 @@ function tourPlace() {
 
 // ================= keyboard shortcuts =================
 // single keys, off while typing or with a dialog open; closing and cancelling ask for a second press
+// with the mouse, on a chart
+const CHART_MOVES = [
+  ["Clic sulla scala", "Usa quel prezzo nel ticket, quando è su Limit"],
+  ["Tasto destro", "Limit, SL, TP o alert a quel prezzo"],
+  ["Trascina una linea", "Sposta un ordine limit, uno SL o un TP"],
+];
 const HOTKEYS = [
   ["B", "Buy / Long: lato acquisto e cursore sulla size"],
   ["S", "Sell / Short: lato vendita e cursore sulla size"],
@@ -9576,7 +9582,7 @@ function applyKeyHints() {
   hint($("#mktSelect"), null, t("Cerca mercato · / o Ctrl+K"));
   hint($("#tfs"), null, t("Timeframe · [ e ] · Ctrl con le frecce"));
   panels.forEach((p) => hint($(".ttl", p.el), null, t("Grafico {n} · Shift+{n} · clic per cambiare mercato", { n: p.idx + 1 })));
-  hint($("#hkOpen"), null, t("Scorciatoie da tastiera · ?"));
+  hint($("#hkOpen"), null, t("Scorciatoie") + " · ?");
   hint($("#stFundBtn"), null, t("Dettagli funding · U"));
 }
 
@@ -9588,7 +9594,8 @@ function keyboardTip() {
 }
 
 function renderHotkeys() {
-  $("#hkList").innerHTML = HOTKEYS.map(([k, d]) => `<dt>${k.split(" ").map((x) => `<kbd>${esc(x)}</kbd>`).join(" ")}</dt><dd>${esc(t(d))}</dd>`).join("");
+  $("#hkList").innerHTML = `<dt class="hk-head">${t("Sul grafico")}</dt>` + CHART_MOVES.map(([k, d]) => `<dt><kbd>${esc(t(k))}</kbd></dt><dd>${esc(t(d))}</dd>`).join("")
+    + `<dt class="hk-head">${t("Tastiera")}</dt>` + HOTKEYS.map(([k, d]) => `<dt>${k.split(" ").map((x) => `<kbd>${esc(x)}</kbd>`).join(" ")}</dt><dd>${esc(t(d))}</dd>`).join("");
 }
 
 function toggleHotkeys(open) {
