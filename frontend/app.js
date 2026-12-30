@@ -5757,6 +5757,7 @@ function renderPositions() {
   if (posPress) { posPress.pending = true; return; }
   const box = $("#btab-positions");
   const list = account ? account.positions : [];
+  unfoldOnFirst(list);
   $("#posCount").textContent = (!posHidden && list.length) || ""; // none: no number
   if (posHidden && list.length) { veil(box, t("Nessuna posizione aperta.")); return; }
   if (!list.length) {
@@ -5790,7 +5791,20 @@ function renderPositions() {
         <td class="pair-cell"><button class="pair-add" data-pairfrom="${p.market_id}" title="${t("Fai una coppia con una posizione dal lato opposto")}">+ ${t("Coppia")}</button></td></tr>`;
     }).join("")}</tbody></table>`;
   evenCols(box);
+  fitBottomRows();
   markConfirm();
+}
+
+// the first position opened with the panel folded opens it on Positions; the arrow folds it again. Only from none
+// to some on the same account: not when the page loads with positions, nor when switching between Paper and Live
+let posSeen = null; // { acc, n }
+function unfoldOnFirst(list) {
+  if (!account) return;
+  const first = posSeen && posSeen.acc === account.index && !posSeen.n && list.length;
+  posSeen = { acc: account.index, n: list.length };
+  if (!first || posHidden || !$("#bottom").classList.contains("folded")) return;
+  setBottomFold(false);
+  switchBottom("positions");
 }
 
 // A full table spreads the width it doesn't need in proportion to each column's content, and on the side
@@ -5837,7 +5851,7 @@ let evenColsRO = null;
 const evenColsMax = {};
 const WIDE_SPARE = 12; // the roomier positions layout once every gap still gets this much more
 function evenCols(box) {
-  if (!evenColsRO) { evenColsRO = new ResizeObserver(() => evenCols(box)); evenColsRO.observe(box); }
+  if (!evenColsRO) { evenColsRO = new ResizeObserver(() => { evenCols(box); fitBottomRows(); }); evenColsRO.observe(box); }
   const tb = box.querySelector("table");
   if (!tb || !tb.tHead) return;
   const ths = [...tb.tHead.rows[0].cells];
@@ -8723,7 +8737,24 @@ function wireTrail() {
 
 // ================= resizable bottom panel =================
 const BOTTOM_DEFAULT = 160; // the tabs, the column titles and two positions; drag the bar for more
+const BOTTOM_ROWS = 3; // up to this many rows of positions always show whole, however low the bar was dragged
+let bottomNeed = 0;
+function fitBottomRows() {
+  const box = $("#btab-positions"), tb = box.querySelector("table");
+  if (tb && !box.offsetHeight) return; // folded, or another tab: what it needed last
+  let need = 0;
+  if (tb) {
+    const rows = tb.tBodies[0].rows, last = rows[Math.min(BOTTOM_ROWS, rows.length) - 1];
+    // what is above the table, the rows, and the sideways bar when there is one
+    need = Math.ceil(box.getBoundingClientRect().top - $("#bottom").getBoundingClientRect().top
+      + last.getBoundingClientRect().bottom - tb.getBoundingClientRect().top + box.offsetHeight - box.clientHeight);
+  }
+  if (need === bottomNeed) return;
+  bottomNeed = need;
+  setBottomHeight(load("bottomH", BOTTOM_DEFAULT));
+}
 function setBottomHeight(h) {
+  h = Math.max(h, bottomNeed);
   const room = $("#bottom").parentElement.clientHeight; // 0 while the trade view is hidden
   if (room) h = Math.min(h, room - 220); // keep room for the charts
   h = Math.round(Math.max(90, h));
@@ -8740,12 +8771,13 @@ function wireBottomSplit() {
     bar.classList.add("drag");
     document.body.classList.add("resizing");
     const bottomEdge = $("#bottom").getBoundingClientRect().bottom;
-    bar.onpointermove = (ev) => setBottomHeight(bottomEdge - ev.clientY);
+    let h = 0; // a press that doesn't move keeps the height chosen before
+    bar.onpointermove = (ev) => { h = setBottomHeight(bottomEdge - ev.clientY); };
     bar.onpointerup = () => {
       bar.onpointermove = bar.onpointerup = null;
       bar.classList.remove("drag");
       document.body.classList.remove("resizing");
-      store("bottomH", Math.round($("#bottom").getBoundingClientRect().height));
+      if (h) store("bottomH", h);
     };
   };
   bar.ondblclick = () => store("bottomH", setBottomHeight(BOTTOM_DEFAULT));
