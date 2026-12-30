@@ -452,6 +452,9 @@ html.booting .marketbar .stat > span, html.booting .marketbar .stat-val, html.bo
 .ctx.info { color: var(--blue); border-color: color-mix(in srgb, var(--blue) 30%, transparent); }
 .chart-ctx .ctx { height: 19px; padding: 0 7px; font-size: 10px; }
 .legend .dot { width: 6px; height: 6px; box-shadow: 0 0 0 3px var(--green-soft); }
+.charts:not(.l1) .panel:not(.active) .legend .dot { display: none; }
+.charts:not(.l1) .panel:not(.active) .legend { opacity: .65; transition: opacity .15s; }
+.charts:not(.l1) .panel:not(.active):hover .legend { opacity: .88; }
 
 /* ---------- order book ---------- */
 .book { width: 220px; flex: none; border-left: 1px solid var(--line); display: flex; flex-direction: column; font-family: var(--mono); font-size: 11px; }
