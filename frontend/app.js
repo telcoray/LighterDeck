@@ -455,7 +455,7 @@ class Panel {
     this.el = document.createElement("div");
     this.el.className = "panel";
     this.el.innerHTML = `<div class="chart"></div>
-      <div class="legend"><span class="ttl"></span><i class="dot"></i><span class="ohlc"></span></div>
+      <div class="legend"><span class="ttl"></span><span class="ohlc"></span></div>
       <div class="ind-leg"></div>
       <div class="ctx-badges chart-ctx"></div>
       <div class="chart-nav">
@@ -632,9 +632,10 @@ class Panel {
     const m = this.market || (pair && { price_decimals: this.pairDec || 6 });
     if (this.ttlFor !== this.cfg.symbol + this.cfg.tf) { // avoid reloading the logo on every tick
       this.ttlFor = this.cfg.symbol + this.cfg.tf;
+      const live = '<i class="dot"></i><span class="ttl-sep">·</span>'; // the dot on the selected chart, a plain separator on the others
       $(".ttl", this.el).innerHTML = pair
-        ? `<span class="pair-ico">${ico(pair[0].symbol, "sm")}${ico(pair[1].symbol, "sm")}</span><b>${esc(this.cfg.symbol)}</b> · ${tfLabel(this.cfg.tf)} · Spread`
-        : `${ico(this.cfg.symbol, "sm")}<b>${esc(this.cfg.symbol)}</b> · ${tfLabel(this.cfg.tf)} · Lighter`;
+        ? `<span class="pair-ico">${ico(pair[0].symbol, "sm")}${ico(pair[1].symbol, "sm")}</span><b>${esc(this.cfg.symbol)}</b>${live}${tfLabel(this.cfg.tf)} · Spread`
+        : `${ico(this.cfg.symbol, "sm")}<b>${esc(this.cfg.symbol)}</b>${live}${tfLabel(this.cfg.tf)} · Lighter`;
     }
     const b = this.hover || this.last;
     if (!b) { $(".ohlc", this.el).textContent = ""; return; }

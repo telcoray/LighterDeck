@@ -452,8 +452,10 @@ html.booting .marketbar .stat > span, html.booting .marketbar .stat-val, html.bo
 .ctx.bad { color: var(--red); border-color: color-mix(in srgb, var(--red) 35%, transparent); background: var(--red-soft); }
 .ctx.info { color: var(--blue); border-color: color-mix(in srgb, var(--blue) 30%, transparent); }
 .chart-ctx .ctx { height: 19px; padding: 0 7px; font-size: 10px; }
-.legend .dot { width: 6px; height: 6px; box-shadow: 0 0 0 3px var(--green-soft); }
+.legend .dot { flex: none; width: 6px; height: 6px; margin: 0 3px; box-shadow: 0 0 0 3px var(--green-soft); }
+.legend .ttl-sep { display: none; }
 .charts:not(.l1) .panel:not(.active) .legend .dot { display: none; }
+.charts:not(.l1) .panel:not(.active) .legend .ttl-sep { display: inline; }
 .charts:not(.l1) .panel:not(.active) .legend { opacity: .82; transition: opacity .15s; }
 .charts:not(.l1) .panel:not(.active):hover .legend { opacity: .95; }
 
