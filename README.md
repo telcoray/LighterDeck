@@ -106,6 +106,12 @@ Dividends in the calendar need a free [Alpha Vantage](https://www.alphavantage.c
 (`ALPHAVANTAGE_API_KEY`). The free plan reads 25 symbols a day, so the list fills in over a few days. Without a key they
 are left out.
 
+## Changelog
+
+What is new goes on the site's Changelog page from `frontend/changelog.json`. A change people notice adds a line to the
+first entry (`"v": null`, live since the latest release) in the same commit, in plain words: what it does for who trades,
+not how it is made. A release gives that entry its version, `date`, `intro` and `tags`; the next change starts a new one.
+
 ## Tests
 
 ```

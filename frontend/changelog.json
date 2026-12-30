@@ -6,6 +6,69 @@
  },
  "releases": [
   {
+   "v": null,
+   "groups": [
+    {
+     "h": "Order ticket",
+     "items": [
+      "**The order size is in the asset you're trading,** with its logo beside it. Prefer USD? Pick it once and it stays, on your other devices too.",
+      "**Switching market starts a clean ticket:** a limit order starts from the new market's price, and size, stop-loss and take-profit are cleared.",
+      "**Click the chart's price scale** to use that price in your limit order.",
+      "**A stop-loss beyond your liquidation price is refused,** because it would never protect you."
+     ]
+    },
+    {
+     "h": "Positions",
+     "items": [
+      "**A spinner while a position closes,** on the chart and in the table, until it is really closed.",
+      "**The positions panel opens by itself** when you open your first position, and shows up to three without scrolling.",
+      "**A red ×** closes the whole position, with a second click to confirm.",
+      "Open orders shows how many there are on its tab, and empty tabs no longer show a 0."
+     ]
+    },
+    {
+     "h": "Charts",
+     "items": [
+      "**A layout that fits your screen** on the first visit: one, two or four charts.",
+      "**The selected chart stands out:** it has the green dot, and the others are slightly dimmed.",
+      "**The shortcuts button is above the charts,** and its window also lists what the mouse can do on a chart."
+     ]
+    },
+    {
+     "h": "Calendar and event trades",
+     "items": [
+      "**US GDP, PCE inflation and trade balance** are in the calendar up to four months ahead.",
+      "**If a release is moved, your event trade follows the new time,** and pauses if the release is cancelled.",
+      "**A breakout that already happened is no longer chased:** the trade expires instead of entering late.",
+      "**An optional maximum spread:** if the spread is too wide when the data comes out, the entry waits up to 10 seconds for it to narrow, then gives up.",
+      "An event trade whose stop-loss is beyond the liquidation price is blocked. A trailing stop in that spot gives a warning.",
+      "Energy reports moved by a holiday no longer appear twice."
+     ]
+    },
+    {
+     "h": "Account and keys",
+     "items": [
+      "**New API keys on Lighter Robinhood use the new type too.** Lighter retires the old Schnorr keys on January 15, 2027: if yours is one, a notice helps you replace it."
+     ]
+    },
+    {
+     "h": "Help and guides",
+     "items": [
+      "**Report a bug,** in the bar at the bottom, prepares the report for GitHub or Discord. It never includes your account, keys or positions, and you decide whether to send it.",
+      "**Six trading guides:** funding rates, pair trading, trailing stops, large orders, paper trading and API key safety.",
+      "**Discord is one click away** from the About page and the guides, if you have a question."
+     ]
+    },
+    {
+     "h": "Around the screen",
+     "items": [
+      "**Pages open faster,** above all far from the server.",
+      "Fewer distractions: no pop-up label over your favourites, and a shorter bar at the bottom."
+     ]
+    }
+   ]
+  },
+  {
    "v": "0.11.0",
    "date": "2026-12-26",
    "intro": "Binance's prices and funding beside Lighter's, PnL cards to share, preferences and API keys that follow you across devices, dividends in the calendar, a read-only MCP server for AI agents, and an Advanced tour of what LighterDeck adds.",

@@ -7891,10 +7891,17 @@ function wireAutoPage() {
 // ================= changelog page =================
 // The story so far, from changelog.json (written in English, newest first): a numbers strip, a timeline
 // of the releases with their groups of changes, and an index on the left that follows the scroll.
+// The first entry, with "v": null, is what is live since the latest release: a change people notice adds its line
+// there in its own commit, in words anyone understands. A release gives that entry its version, date, intro and tags.
 let changelog = null;
 function loadChangelog() {
-  if (changelog) { renderChangelog(); return; }
-  fetch("changelog.json?v=8").then((r) => r.json()).then((d) => { changelog = d; renderChangelog(); }).catch(() => {});
+  if (changelog) renderChangelog();
+  // no ?v= : read again at every visit to the page (the server answers "not changed" when it isn't)
+  fetch("changelog.json").then((r) => r.json()).then((d) => {
+    if (JSON.stringify(d) === JSON.stringify(changelog)) return;
+    changelog = d;
+    renderChangelog();
+  }).catch(() => {});
 }
 // **bold**, *highlight*, `code`
 const logMd = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\*(.+?)\*/g, "<i>$1</i>").replace(/`(.+?)`/g, "<code>$1</code>");
@@ -7913,24 +7920,21 @@ function renderChangelog() {
   if (!d) return;
   const rels = d.releases, shipped = rels.filter((r) => r.v), latest = shipped[0], next = rels.find((r) => !r.v);
   const count = (items) => items.reduce((n, it) => n + 1 + (typeof it === "object" && it.sub ? count(it.sub) : 0), 0);
-  const nextCount = typeof info.commits_since_release === "number"
-    ? info.commits_since_release
-    : (next ? next.groups.reduce((n, g) => n + count(g.items), 0) : 0);
+  const nextCount = next ? next.groups.reduce((n, g) => n + count(g.items), 0) : 0;
   $("#logLang").classList.toggle("hidden", LANG === "en");
   $("#logStats").innerHTML = [
     [t("Ultima versione"), "v" + latest.v, logDate(latest.date)],
-    [t("In arrivo"), nextCount, t("modifiche dopo la {v}", { v: latest.v })],
+    [t("Già online"), nextCount, t("modifiche dopo la {v}", { v: latest.v })],
   ].map(([k, v, s]) => `<div><span class="k">${esc(k)}</span><b>${esc(v)}</b><small>${esc(s)}</small></div>`).join("");
   const id = (r) => "log-" + (r.v ? r.v.replace(/\./g, "-") : "next");
-  $("#logNav").innerHTML = rels.map((r) => `<a href="#${id(r)}" data-to="${id(r)}"${r === latest ? ' class="on"' : ""}>${r.v ? "v" + esc(r.v) : esc(t("Prossima"))}<span>${esc(logDate(r.date, { day: "numeric", month: "short" }))}</span></a>`).join("")
+  $("#logNav").innerHTML = rels.map((r) => `<a href="#${id(r)}" data-to="${id(r)}"${r === latest ? ' class="on"' : ""}>${r.v ? "v" + esc(r.v) : esc(t("Ultime novità"))}<span>${esc(r.v ? logDate(r.date, { day: "numeric", month: "short" }) : nextCount)}</span></a>`).join("")
     + `<a href="#log-origin" data-to="log-origin">${esc(t("Giorno uno"))}<span>${esc(logDate(d.origin.date, { day: "numeric", month: "short" }))}</span></a>`;
   $("#logList").innerHTML = rels.map((r) => {
-    const when = r.v ? logDate(r.date)
-      : t("dal {a} al {b}", { a: logDate(r.from, { day: "numeric", month: "short" }), b: logDate(r.date, { day: "numeric", month: "short" }) });
+    const when = r.v ? logDate(r.date) : t("dopo la {v}, già online", { v: latest.v });
     return `<section class="log-rel${r.v ? (r === latest ? " latest" : "") : " next"}" id="${id(r)}">
-      <header><span class="log-v">${r.v ? "v" + esc(r.v) : esc(t("Prossima versione"))}</span><span class="log-date">${esc(when)}</span></header>
-      <p class="log-intro">${logMd(r.intro)}</p>
-      <div class="log-tags">${r.tags.map((x) => `<span>${esc(x)}</span>`).join("")}</div>
+      <header><span class="log-v">${r.v ? "v" + esc(r.v) : esc(t("Ultime novità"))}</span><span class="log-date">${esc(when)}</span></header>
+      ${r.intro ? `<p class="log-intro">${logMd(r.intro)}</p>` : ""}
+      ${r.tags ? `<div class="log-tags">${r.tags.map((x) => `<span>${esc(x)}</span>`).join("")}</div>` : ""}
       <div class="log-groups">${r.groups.map((g) => `<div class="log-group"><h3>${esc(g.h)}</h3>${logItems(g.items)}</div>`).join("")}</div>
     </section>`;
   }).join("") + `<section class="log-origin" id="log-origin"><header><span class="log-v">${esc(t("Giorno uno"))}</span><span class="log-date">${esc(logDate(d.origin.date))}</span></header>

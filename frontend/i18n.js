@@ -14,7 +14,7 @@ const LANGS = [
 ];
 // other languages translate the English text (i18n-zh.js, i18n-ko.js fill this in on demand); what they miss shows in English
 const DICTS = {};
-const LANG_FILES = { zh: "i18n-zh.js?v=652", ko: "i18n-ko.js?v=652" };
+const LANG_FILES = { zh: "i18n-zh.js?v=653", ko: "i18n-ko.js?v=653" };
 const langLoading = {};
 function loadLangDict(id) {
   const src = LANG_FILES[id];
@@ -407,12 +407,11 @@ const EN = {
   "Le note di versione sono in inglese.": "Release notes are in English.",
   "Versioni": "Releases",
   "Ultima versione": "Latest release",
-  "In arrivo": "Coming next",
+  "Già online": "Already live",
+  "Ultime novità": "Latest changes",
+  "dopo la {v}, già online": "after {v}, already live",
   "modifiche dopo la {v}": "changes since {v}",
-  "Prossima": "Next",
-  "Prossima versione": "Next release",
   "Giorno uno": "Day one",
-  "dal {a} al {b}": "{a} to {b}",
   "Changelog": "Changelog",
   "Riduci a una riga": "Fold to one row",
   "Mostra tutti i preferiti": "Show every favourite",

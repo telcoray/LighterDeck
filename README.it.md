@@ -105,6 +105,12 @@ Per i dividendi nel calendario serve una chiave gratuita di [Alpha Vantage](http
 nel file env (`ALPHAVANTAGE_API_KEY`). Il piano gratuito legge 25 titoli al giorno, quindi l'elenco si riempie in qualche
 giorno. Senza chiave i dividendi non compaiono.
 
+## Changelog
+
+Le novità arrivano nella pagina Changelog del sito da `frontend/changelog.json`. Una modifica che si nota aggiunge una riga
+alla prima voce (`"v": null`, online dopo l'ultima release) nello stesso commit, in inglese e in parole semplici: cosa cambia
+per chi fa trading, non come è fatta. Una release dà a quella voce versione, `date`, `intro` e `tags`; la modifica dopo ne apre una nuova.
+
 ## Test
 
 ```

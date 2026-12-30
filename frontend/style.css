@@ -1906,6 +1906,7 @@ option { background: var(--surface); color: var(--text); }
 .log-origin header { display: flex; align-items: baseline; gap: 12px; }
 .log-intro { max-width: 760px; margin: 8px 0 10px; color: var(--text-2); font-size: 12.5px; line-height: 1.6; }
 .log-tags { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 16px; }
+.log-rel header + .log-groups { margin-top: 14px; } /* the latest changes: no intro nor tags yet */
 .log-tags span { padding: 2px 9px; border-radius: 10px; background: var(--raised); color: var(--text-2); font-size: 10.5px; }
 .log-groups { columns: 2 340px; column-gap: 32px; }
 .log-group { break-inside: avoid; margin: 0 0 18px; }

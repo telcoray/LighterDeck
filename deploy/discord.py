@@ -110,7 +110,8 @@ def main():
         return 0
     state_file = os.path.join(a.app, ".deploy-state.json")
     state = json.load(open(state_file)) if os.path.exists(state_file) else {}
-    release = json.load(open(os.path.join(a.app, "frontend", "changelog.json"), encoding="utf-8"))["releases"][0]
+    release = json.load(open(os.path.join(a.app, "frontend", "changelog.json"), encoding="utf-8"))["releases"]
+    release = next(r for r in release if r.get("v"))  # the entry on top without a version is what came after it
 
     if a.announce_release:
         msgs = release_messages(a.repo, release)
