@@ -38,6 +38,10 @@ check("refused: the last good copy", get() == page)
 answer = "<html>Access Denied</html>"
 check("something else sent: the last good copy", get() == page)
 
+rig = when(econ.energy_events(date(2025, 12, 1), date(2027, 1, 31)), "Baker Hughes", "Baker Hughes Rig Count")
+check("rig count: two days before Christmas and New Year", all(d in rig for d in ("12-23 13:00", "12-30 13:00")) and not any(d in rig for d in ("12-24 13:00", "12-25 13:00", "12-31 13:00")), rig)
+check("rig count: the day before another Friday holiday", "06-18 13:00" in rig and "06-19 13:00" not in rig and "04-02 13:00" in rig and "11-25 13:00" in rig, rig)
+
 answer = None
 async def nothing(s, url, as_json=False): return None
 cal._fetch = nothing
@@ -47,4 +51,41 @@ mine = econ._make("Deribit thing", "USD", now + 3 * 86400, "Low", "ff")
 cal.events = {e["id"]: e for e in (old, mine)}
 asyncio.run(cal.refresh())
 check("an old copy of a moved report goes, the rest stays", old["id"] not in cal.events and mine["id"] in cal.events)
+
+# ---- the weekly feed: a release that moved or was called off leaves no old copy
+item = lambda title, ts: {"title": title, "country": "USD", "date": datetime.fromtimestamp(ts, econ.timezone.utc).isoformat(), "impact": "High"}
+base = int(now) + 86400
+week = [item("A", base), item("CPI m/m", base + 7200), item("Z", base + 3 * 86400)]
+async def feed(s, url, as_json=False): return week if url == econ.FF_FEEDS[0] else None
+cal._fetch = feed
+asyncio.run(cal.refresh())
+cpi = next(e for e in cal.events.values() if e["title"] == "CPI m/m")
+week[1] = item("CPI m/m", base + 86400)
+asyncio.run(cal.refresh())
+moved = [e for e in cal.events.values() if e["title"] == "CPI m/m"]
+check("weekly feed: only the new date stays", len(moved) == 1 and moved[0]["ts"] == base + 86400, moved)
+
+# ---- waiting event trades follow the calendar
+class Eng:
+    def __init__(self, *rules): self.rules, self.notes = {r["id"]: r for r in rules}, []
+    def describe(self, r): return r["id"]
+    def update_rule(self, i, p): self.rules[i].update(p)
+    def note(self, msg, level="info", rule=None): self.notes.append(msg)
+def rule(i, e, **k): return {"id": i, "type": "event_trade", "status": "waiting", "enabled": True, "event_id": e["id"], "event_ts": e["ts"], "event_title": f"{e['country']} {e['title']}", **k}
+gone = econ._make("Called off", "USD", now + 86400, "High", "ff")
+eng = Eng(rule("moved", cpi), rule("same", moved[0]), rule("gone", gone), rule("live", cpi, status="window"))
+econ.follow_events(eng, cal)
+R = eng.rules
+check("a moved event: the trade goes with it, and says so", R["moved"]["event_ts"] == base + 86400 and R["moved"]["event_id"] == moved[0]["id"] and len(eng.notes) == 1, (R["moved"], eng.notes))
+check("one already running is left alone", R["live"]["event_ts"] == cpi["ts"])
+check("sources not all read yet: nothing is paused", R["gone"]["enabled"])
+cal.complete = True
+econ.follow_events(eng, cal)
+check("an event that is gone: paused, not fired", not R["gone"]["enabled"] and R["same"]["enabled"] and R["moved"]["enabled"], R)
+econ.follow_events(eng, cal)
+check("said once", len(eng.notes) == 2, eng.notes)
+far = econ._make("CPI m/m", "USD", base + 9 * 86400, "High", "ff")
+eng = Eng(rule("far", far))
+econ.follow_events(eng, cal)
+check("more than half a week away is another release", eng.rules["far"]["event_ts"] == far["ts"] and not eng.rules["far"]["enabled"])
 check("the reports are there", len([e for e in cal.events.values() if e["source"] == "API"]) >= 15)

@@ -20,7 +20,7 @@ from pydantic import BaseModel
 
 import config
 import og
-from econ import Calendar
+from econ import Calendar, follow_events
 from engine import Engine
 from engine_go import GoHost
 from feed import BookWatch, PriceFeed
@@ -121,6 +121,17 @@ async def markets_loop():
             log.warning("markets not read again: %s", e)
 
 
+async def follow_events_loop():
+    """Event trades follow the calendar when a release is moved, the deck's and the visitors'."""
+    while True:
+        await asyncio.sleep(30)
+        for eng in [engine, *users.engines.values()]:
+            try:
+                follow_events(eng, calendar)
+            except Exception as e:
+                log.warning("event trades not checked against the calendar: %s", type(e).__name__)
+
+
 @asynccontextmanager
 async def lifespan(app):
     await api.start()
@@ -131,7 +142,7 @@ async def lifespan(app):
         await go.start()
         if api.signer:
             go.set_deck_key(config.ACCOUNT_INDEX, config.API_KEY_INDEX, config.API_PRIVATE_KEY)
-    tasks = [asyncio.create_task(t) for t in (markets_loop(), feed.run(), calendar.run(), calendar.run_dividends(), engine.run(), broadcast_loop(), pair_watch_loop(), visitor_pair_watch_loop(), recent_funding_loop())]
+    tasks = [asyncio.create_task(t) for t in (markets_loop(), feed.run(), calendar.run(), calendar.run_dividends(), follow_events_loop(), engine.run(), broadcast_loop(), pair_watch_loop(), visitor_pair_watch_loop(), recent_funding_loop())]
     if config.ENGINE_FAST and not go:
         tasks.append(asyncio.create_task(book.run()))
     await users.start()

@@ -604,9 +604,31 @@ const Paper = (() => {
       r.high = Math.max(...pre.map((c) => c.high));
       r.low = Math.min(...pre.map((c) => c.low));
       r.status = "window";
+      evSeen[r.id] = now() / 1000;
       note(t("Paper: range prima di {ev}: {lo} – {hi}", { ev: r.event_title, lo: fp(r.low, byId[r.market_id]), hi: fp(r.high, byId[r.market_id]) }));
       save();
     }).catch(() => { r.loading = false; });
+  }
+
+  // a breakout is traded only while it happens, as in the server's engine (longer here: a background tab runs slowly)
+  const EV_GAP_S = 120, evSeen = {};
+
+  // a waiting trade follows its event when the calendar moves it (econ.py follow_events)
+  function followEvents(list) {
+    let moved = false;
+    for (const r of S.rules) {
+      if (r.status !== "waiting" || r.event_ts <= now() / 1000 || String(r.event_id).startsWith("my") || list.some((e) => e.id === r.event_id)) continue;
+      const e = list.filter((x) => `${x.country ? x.country + " " : ""}${x.title}` === r.event_title && Math.abs(x.ts - r.event_ts) < 3.5 * 86400)
+        .sort((a, b) => Math.abs(a.ts - r.event_ts) - Math.abs(b.ts - r.event_ts))[0];
+      if (!e) continue;
+      const shifted = e.ts !== r.event_ts;
+      r.event_id = e.id;
+      r.event_ts = e.ts;
+      moved = true;
+      if (shifted) note(t("Paper: {d}: l'evento è stato spostato, ora è {t}", { d: describe(r), t: new Date(e.ts * 1000).toLocaleString(LOCALE, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) }), "warning");
+    }
+    if (moved) save();
+    return moved;
   }
 
   function stepEvents() {
@@ -624,14 +646,20 @@ const Paper = (() => {
       if (t0 < r.event_ts) continue;
       if (r.high === undefined) {
         // the range comes from candles; while the time away is replayed there is no fetching, so it is missed
-        if (replay) { r.status = "expired"; note(t("Paper: {d}: entrata mancata (pagina chiusa)", { d: describe(r) }), "warning"); changed = true; }
+        if (replay || t0 > r.event_ts + EV_GAP_S) { r.status = "expired"; note(t("Paper: {d}: entrata mancata (pagina chiusa)", { d: describe(r) }), "warning"); changed = true; }
         else if (!r.loading) loadRange(r);
         continue;
       }
       if (t0 > r.event_ts + (r.window_minutes || 30) * 60) { r.status = "expired"; note(t("Paper: {d}: nessun breakout, scaduto", { d: describe(r) })); changed = true; continue; }
       const mark = markOf(r.market_id), buf = (r.buffer_pct ?? 0.05) / 100;
-      if (mark > r.high * (1 + buf)) { enterEvent(r, 1); changed = true; }
-      else if (mark < r.low * (1 - buf)) { enterEvent(r, -1); changed = true; }
+      if (!mark) continue;
+      const watched = replay || t0 - (evSeen[r.id] || 0) <= EV_GAP_S;
+      evSeen[r.id] = t0;
+      const side = mark > r.high * (1 + buf) ? 1 : mark < r.low * (1 - buf) ? -1 : 0;
+      if (!side) continue;
+      if (watched) enterEvent(r, side);
+      else { r.status = "expired"; note(t("Paper: {d}: entrata mancata (pagina chiusa)", { d: describe(r) }), "warning"); } // it broke out meanwhile
+      changed = true;
     }
   }
 
@@ -1073,7 +1101,7 @@ const Paper = (() => {
 
   return {
     on: false,
-    route, account, stops, exits, catchUp, plan,
+    route, account, stops, exits, catchUp, plan, followEvents,
     used: () => had,
     tick() { // once a second with the live prices; true when orders or positions changed
       changed = false;

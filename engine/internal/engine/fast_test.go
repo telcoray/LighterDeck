@@ -173,6 +173,52 @@ func TestEventBreakoutOnTheBook(t *testing.T) {
 	check(t, "long on the breakout above the range", got.Status == "done" && len(r.api.entries) == 1 && r.api.entries[0][0] > 0, got.Status, r.api.entries)
 }
 
+// a breakout rule on market 1 whose event was `ago` seconds before now, with a range of 99-101 before it
+func breakoutRig(t *testing.T, ago float64) (*rig, string) {
+	r := newRig(t, true)
+	r.api.acct = &lighter.Account{Positions: []lighter.Position{}}
+	r.eng.SetAccount(r.api.acct)
+	ts := *r.clock - ago
+	rule, err := r.eng.AddRule(fields("type", "event_trade", "event_id", "x", "event_title", "USD CPI", "event_ts", ts, "market_id", 1,
+		"mode", "breakout", "size_usd", 100, "range_minutes", 15, "buffer_pct", 0.05))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.api.candles = nil
+	for i := 1; i <= 10; i++ {
+		r.api.candles = append(r.api.candles, lighter.Candle{Time: int64(ts) - 60*int64(i), High: 101, Low: 99, Close: 100})
+	}
+	return r, rule.ID
+}
+
+func TestEventBreakoutMissedRelease(t *testing.T) {
+	r, id := breakoutRig(t, 15*60) // the engine comes back 15 minutes after the release, the price already far
+	r.quote(105, 105.2)
+	r.eng.React(ctx, 1)
+	r.eng.React(ctx, 1)
+	check(t, "no entry into a move already made", r.eng.Rule(id).Status == "expired" && len(r.api.entries) == 0, r.eng.Rule(id).Status, r.api.entries)
+}
+
+func TestEventBreakoutAfterAGap(t *testing.T) {
+	r, id := breakoutRig(t, 1)
+	r.quote(100, 100.2)
+	r.eng.React(ctx, 1)
+	*r.clock += 300 // off for five minutes, and the price left the range meanwhile
+	r.quote(105, 105.2)
+	r.eng.React(ctx, 1)
+	check(t, "broke out unwatched: expired", r.eng.Rule(id).Status == "expired" && len(r.api.entries) == 0, r.eng.Rule(id).Status, r.api.entries)
+
+	r, id = breakoutRig(t, 1)
+	r.quote(100, 100.2)
+	r.eng.React(ctx, 1)
+	*r.clock += 300 // still inside the range: it goes on watching
+	r.eng.React(ctx, 1)
+	*r.clock += 5
+	r.quote(98, 98.2)
+	r.eng.React(ctx, 1)
+	check(t, "a breakout seen live after a gap is traded", r.eng.Rule(id).Status == "done" && len(r.api.entries) == 1 && r.api.entries[0][0] < 0, r.eng.Rule(id).Status, r.api.entries)
+}
+
 func TestChaseAtTheBooksBid(t *testing.T) {
 	r := newRig(t, true)
 	r.quote(99.5, 99.7)

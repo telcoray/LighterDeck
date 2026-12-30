@@ -37,6 +37,11 @@ STOP_FIELDS = ("initial_stop_pct", "breakeven_at_pct", "trail_pnl", "trail_pct",
                "be_now")  # be_now: stop at breakeven right away (set when TP1 of a scaled exit fills)
 
 
+# A breakout is traded only while it happens: an engine off, paused or without prices for longer than this around the
+# release has missed it, and entering then would chase a move already made (as engine/internal/engine/event.go)
+BREAKOUT_GAP_S = 60
+
+
 class Engine:
     def __init__(self, api, feed, calendar, risk, data_dir=None, name="", book=None):
         self.api, self.feed, self.calendar, self.risk = api, feed, calendar, risk
@@ -53,6 +58,7 @@ class Engine:
         self.account = None
         self.logs = deque(maxlen=300)
         self.log_seq = 0
+        self._ev_seen = {}  # event breakouts: rule id -> when it last looked at the price (not kept across restarts)
         self._atr_cache = {}  # market_id -> (fetched_at, atr)
         self._load()
 
@@ -728,6 +734,10 @@ class Engine:
             return False
         st = r["state"]
         if "high" not in st:
+            if now > ts + BREAKOUT_GAP_S:
+                r["status"] = "expired"
+                self.note(f"{self.describe(r)}: missed the release, expired", "warning", r)
+                return True
             minutes = int(r.get("range_minutes", 15))
             candles = await self.api.candles(mid, "1m", minutes + 5)
             pre = [c for c in candles if ts - minutes * 60 <= c["time"] < ts]
@@ -736,18 +746,26 @@ class Engine:
             st["high"] = max(c["high"] for c in pre)
             st["low"] = min(c["low"] for c in pre)
             r["status"] = "window"
+            self._ev_seen[r["id"]] = now
             self.note(f"{m.symbol} pre-event range {st['low']} - {st['high']}", rule=r)
             return True
         if now > ts + r.get("window_minutes", 30) * 60:
             r["status"] = "expired"
             self.note(f"{self.describe(r)}: no breakout, expired", rule=r)
             return True
+        if not mark:
+            return False
+        watched = now - self._ev_seen.get(r["id"], 0) <= BREAKOUT_GAP_S
+        self._ev_seen[r["id"]] = now
         buf = r.get("buffer_pct", 0.05) / 100
-        if mark > st["high"] * (1 + buf):
-            return await self._enter(r, 1, mark)
-        if mark < st["low"] * (1 - buf):
-            return await self._enter(r, -1, mark)
-        return False
+        side = 1 if mark > st["high"] * (1 + buf) else -1 if mark < st["low"] * (1 - buf) else 0
+        if not side:
+            return False
+        if not watched:  # already outside at the first look after a gap: it broke out meanwhile
+            r["status"] = "expired"
+            self.note(f"{self.describe(r)}: broke out while the engine wasn't watching, expired", "warning", r)
+            return True
+        return await self._enter(r, side, mark)
 
     async def _enter(self, r, side, mark):
         mid = r["market_id"]

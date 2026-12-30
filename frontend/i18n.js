@@ -14,7 +14,7 @@ const LANGS = [
 ];
 // other languages translate the English text (i18n-zh.js, i18n-ko.js fill this in on demand); what they miss shows in English
 const DICTS = {};
-const LANG_FILES = { zh: "i18n-zh.js?v=647", ko: "i18n-ko.js?v=647" };
+const LANG_FILES = { zh: "i18n-zh.js?v=648", ko: "i18n-ko.js?v=648" };
 const langLoading = {};
 function loadLangDict(id) {
   const src = LANG_FILES[id];
@@ -688,6 +688,7 @@ const EN = {
   "Paper: {d}: niente candele per il range": "Paper: {d}: no candles for the range",
   "Paper: range prima di {ev}: {lo} – {hi}": "Paper: range before {ev}: {lo} – {hi}",
   "Paper: {d}: entrata mancata (pagina chiusa)": "Paper: {d}: entry missed (page closed)",
+  "Paper: {d}: l'evento è stato spostato, ora è {t}": "Paper: {d}: the event was moved, it is now {t}",
   "Paper: {d}: nessun breakout, scaduto": "Paper: {d}: no breakout, expired",
   "Liquidazione vicina": "Liquidation close",
   "La tua posizione arriva al 10% e poi al 5% dal prezzo di liquidazione": "Your position gets within 10%, then 5%, of its liquidation price",

@@ -6881,6 +6881,7 @@ const myEvents = () => (info && info.public ? load("myEvents", []) : []);
 async function loadCalendar() {
   events = await api("/calendar").catch(() => events);
   events = [...events.filter((e) => !String(e.id).startsWith("my")), ...myEvents()].sort((a, b) => a.ts - b.ts);
+  if (Paper.on && Paper.followEvents(events)) await loadEventRules(); // the server's engine does it on its own
   renderEcon();
   renderEventSelect();
   renderCalPage(); // the Calendar page opened before the events arrived

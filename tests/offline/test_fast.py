@@ -166,6 +166,23 @@ async def main():
     await eng.react({1}, time.time())
     check("event: long on the breakout above the range", r["status"] == "done" and len(api.entries) == 1 and api.entries[0][0] > 0, (r["status"], api.entries))
 
+    # ---- event breakout: one missed isn't chased
+    async def breakout(ago):
+        eng, api, feed, book = fresh()
+        api.acct = eng.account = {"positions": []}
+        eng.calendar = type("C", (), {"get": lambda self, i: {"country": "USD", "title": "CPI", "ts": time.time() - ago}})()
+        r = eng.add_rule({"type": "event_trade", "event_id": "x", "market_id": 1, "mode": "breakout", "size_usd": 100, "range_minutes": 15, "buffer_pct": 0.05})
+        book.quotes[1] = (100.4, 100.6, time.time())
+        await eng.react({1}, time.time())
+        return eng, api, book, r
+    eng, api, book, r = await breakout(300)
+    check("event: back minutes after the release, expired", r["status"] == "expired" and api.entries == [], r)
+    eng, api, book, r = await breakout(1)
+    eng._ev_seen.clear()  # a restart
+    book.quotes[1] = (105.0, 105.2, time.time())
+    await eng.react({1}, time.time())
+    check("event: broke out while away, expired", r["status"] == "expired" and api.entries == [], r)
+
     # ---- chase: the book's best bid
     eng, api, feed, book = fresh()
     book.quotes[1] = (99.5, 99.7, time.time())

@@ -20,6 +20,10 @@ func orDefault(p *float64, d float64) float64 {
 	return d
 }
 
+// A breakout is traded only while it happens. An engine that was off, paused or without prices for longer than this
+// around the release has missed it: entering then would chase a move already made.
+const breakoutGapS = 60
+
 func (e *Engine) eventTrade(ctx context.Context, r *Rule) (bool, error) {
 	if r.Status != "waiting" && r.Status != "window" {
 		return false, nil
@@ -49,6 +53,11 @@ func (e *Engine) eventTrade(ctx context.Context, r *Rule) (bool, error) {
 	}
 	st := &r.State
 	if st.High == nil {
+		if now > ts+breakoutGapS {
+			r.Status = "expired"
+			e.note(e.describe(r)+": missed the release, expired", "warning", r)
+			return true, nil
+		}
 		minutes := int(orDefault(r.RangeMinutes, 15))
 		var bars []lighter.Candle
 		if err := e.io(func() (err error) { bars, err = e.api.Candles(ctx, mid, "1m", minutes+5); return }); err != nil {
@@ -65,6 +74,7 @@ func (e *Engine) eventTrade(ctx context.Context, r *Rule) (bool, error) {
 		}
 		st.High, st.Low = f64(hi), f64(lo)
 		r.Status = "window"
+		e.evSeen[r.ID] = now
 		e.note(fmt.Sprintf("%s pre-event range %s - %s", e.symbol(mid), Repr(lo), Repr(hi)), "info", r)
 		return true, nil
 	}
@@ -73,14 +83,27 @@ func (e *Engine) eventTrade(ctx context.Context, r *Rule) (bool, error) {
 		e.note(e.describe(r)+": no breakout, expired", "info", r)
 		return true, nil
 	}
-	buf := orDefault(r.BufferPct, 0.05) / 100
+	if mark == 0 {
+		return false, nil
+	}
+	seen, watched := e.evSeen[r.ID]
+	watched = watched && now-seen <= breakoutGapS
+	e.evSeen[r.ID] = now
+	buf, side := orDefault(r.BufferPct, 0.05)/100, 0
 	if mark > *st.High*(1+buf) {
-		return e.enter(ctx, r, 1, mark)
+		side = 1
+	} else if mark < *st.Low*(1-buf) {
+		side = -1
 	}
-	if mark != 0 && mark < *st.Low*(1-buf) {
-		return e.enter(ctx, r, -1, mark)
+	if side == 0 {
+		return false, nil
 	}
-	return false, nil
+	if !watched { // already outside at the first look after a gap: it broke out meanwhile
+		r.Status = "expired"
+		e.note(e.describe(r)+": broke out while the engine wasn't watching, expired", "warning", r)
+		return true, nil
+	}
+	return e.enter(ctx, r, side, mark)
 }
 
 func (e *Engine) enter(ctx context.Context, r *Rule, side int, mark float64) (bool, error) {

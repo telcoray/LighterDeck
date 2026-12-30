@@ -363,6 +363,12 @@ def _federal_holidays(year):
     return out
 
 
+def _year_end_holidays(day):
+    """Christmas and New Year's Day as observed, around `day`."""
+    return {d + timedelta(days={5: -1, 6: 1}.get(d.weekday(), 0))
+            for d in (date(day.year, 1, 1), date(day.year, 12, 25), date(day.year + 1, 1, 1))}
+
+
 ENERGY_SOURCES = ("EIA", "API", "Baker Hughes")
 
 
@@ -400,14 +406,19 @@ def energy_events(start, end, wpsr_html=None, ngs_html=None):
     for thu in _weekdays(start, end, 3):
         day, hm = gas_moves.get(thu, (thu, (10, 30)))
         out.append(_make("Natural Gas Storage", "USD", _at(day, hm), "Low", "EIA"))
-    # rig count: Friday 13:00, a day earlier when Friday is a market holiday, Wednesday in Thanksgiving week
+    # rig count: Friday 13:00, a day earlier when Friday is a holiday, Wednesday in Thanksgiving week. Around Christmas
+    # and New Year it comes two days before the holiday (Dec 23, 2026 for Friday 25; Dec 30, 2025 for Thursday 1)
     for fri in _weekdays(start, end, 4):
         day = fri
         thanksgiving = datetime(fri.year, 11, 22).date()
         thanksgiving += timedelta(days=(3 - thanksgiving.weekday()) % 7)
         if fri == thanksgiving + timedelta(days=1):
             day = fri - timedelta(days=2)
-        elif (fri.month, fri.day) in ((12, 25), (1, 1), (7, 4)) or fri == _easter(fri.year) - timedelta(days=2):
+        elif fri in _year_end_holidays(fri):
+            day = fri - timedelta(days=2)
+        elif fri - timedelta(days=1) in _year_end_holidays(fri):
+            day = fri - timedelta(days=3)
+        elif fri in _federal_holidays(fri.year) or fri == _easter(fri.year) - timedelta(days=2):
             day = fri - timedelta(days=1)
         out.append(_make("Baker Hughes Rig Count", "USD", _at(day, (13, 0)), "Low", "Baker Hughes"))
     return out
@@ -531,10 +542,37 @@ def impact_for(e, assets, ccy):
     return e.get("impact_ccy", e["impact"]) if e["country"] in ccy else None
 
 
+FOLLOW_SECONDS = 3.5 * 86400  # a weekly report is never taken for the next week's
+
+
+def follow_events(engine, calendar):
+    """Waiting event trades keep to the calendar: one whose event moved goes with it, one whose event is gone is
+    paused, so neither fires at an hour that no longer means anything. An event's id holds its date: a moved one
+    has a new id, and is found by its title."""
+    now = time.time()
+    for r in list(engine.rules.values()):
+        if (r.get("type") != "event_trade" or r.get("status") != "waiting" or not r.get("enabled", True)
+                or r["event_ts"] <= now or calendar.get(r["event_id"])):
+            continue
+        same = [e for e in [*calendar.events.values(), *calendar.custom.values()]
+                if f"{e['country']} {e['title']}" == r["event_title"] and abs(e["ts"] - r["event_ts"]) < FOLLOW_SECONDS]
+        what = engine.describe(r)
+        if same:
+            e = min(same, key=lambda e: abs(e["ts"] - r["event_ts"]))
+            old = r["event_ts"]
+            engine.update_rule(r["id"], {"event_id": e["id"], "event_ts": e["ts"]})
+            if e["ts"] != old:
+                engine.note(f"{what}: the event moved, now {datetime.fromtimestamp(e['ts'], timezone.utc):%a %d %b %H:%M} UTC", "warning", r)
+        elif calendar.complete:
+            engine.update_rule(r["id"], {"enabled": False})
+            engine.note(f"{what}: the event is no longer in the calendar, paused", "warning", r)
+
+
 class Calendar:
     def __init__(self):
         self.events = {}  # id -> event
         self._official_at = 0
+        self.complete = False  # every kind of source read since the start: an event not here is really gone
         self.dividends = Dividends()
         self.stock_symbols = lambda: set()  # set by main once the markets are loaded
         self.custom = {}  # the user's own events, kept apart from the feeds and never pruned
@@ -613,6 +651,12 @@ class Calendar:
             log.warning("calendar fetch %s failed: %s", url, e)
             return None
 
+    def _drop_old(self, mine, fresh):
+        """Remove the events still to come that `mine` picks and their source no longer lists (ids in `fresh`)."""
+        now = time.time()
+        for k in [k for k, e in self.events.items() if e["ts"] > now and k not in fresh and mine(e)]:
+            del self.events[k]
+
     async def _schedule(self, s, url, name):
         """An EIA schedule page, or the last good copy of it when EIA refuses or sends something else."""
         kept = config.DATA_DIR / name
@@ -624,7 +668,9 @@ class Calendar:
 
     async def refresh(self):
         async with aiohttp.ClientSession(headers={"User-Agent": "LighterDeck/1.0 (personal calendar)"}) as s:
+            weekly = 0
             for url in FF_FEEDS:
+                week = {}
                 for it in await self._fetch(s, url, as_json=True) or []:
                     ts = datetime.fromisoformat(it["date"]).timestamp()
                     if it["country"] == "CNY" and it["title"] in ("Manufacturing PMI", "Non-Manufacturing PMI"):
@@ -633,7 +679,12 @@ class Calendar:
                                    it.get("forecast", ""), it.get("previous", "")))
                     e["date"] = it["date"]
                     e["id"] = _event_id(e)
-                    self.events[e["id"]] = e
+                    week[e["id"]] = e
+                if week:  # the week as it is now: a release that moved or was called off leaves no old copy
+                    weekly += 1
+                    first, last = min(e["ts"] for e in week.values()), max(e["ts"] for e in week.values())
+                    self._drop_old(lambda e: e.get("source", "ff") == "ff" and first <= e["ts"] <= last, week)
+                    self.events.update(week)
 
             if time.time() - self._official_at > OFFICIAL_REFRESH_SECONDS:
                 horizon = time.time() + OFFICIAL_HORIZON_DAYS * 86400
@@ -675,6 +726,7 @@ class Calendar:
                             await asyncio.sleep(0.3)  # one gentle request at a time
                 if bea and fomc:
                     self._official_at = time.time()
+                    self.complete = weekly > 0
                 # earnings whose time or day changed (Nasdaq first says "time not given", later "after the close"):
                 # the new copy has another id, so drop the old ones of the same company
                 fresh = {e["id"] for e in found}
@@ -685,6 +737,10 @@ class Calendar:
                 # the energy reports are worked out whole every time: one that moved for a holiday leaves no old copy
                 for k in [k for k, e in self.events.items() if e.get("source") in ENERGY_SOURCES and k not in fresh]:
                     del self.events[k]
+                # BEA and the Fed give their whole schedule too
+                for source in ("BEA", "Fed"):
+                    if any(e["source"] == source for e in found):
+                        self._drop_old(lambda e: e.get("source") == source, fresh)
                 for e in found:
                     if time.time() - 35 * 86400 <= e["ts"] <= horizon:
                         self.events[e["id"]] = e

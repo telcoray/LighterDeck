@@ -112,6 +112,7 @@ DICTS.zh = {
   "needs the account": "需要账户",
   "beyond liquidation": "超过强平价",
   "Enter a valid size.": "请输入有效数量。",
+  "Paper: {d}: the event was moved, it is now {t}": "Paper：{d}：事件时间已变更，现为 {t}",
   "Enter the limit price.": "请输入限价。",
   "Click the chart's price scale to use that price": "点击图表的价格轴即可使用该价格",
   "Confirm the order?": "确认下单？",

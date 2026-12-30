@@ -242,6 +242,17 @@ async def main():
             check("unknown market refused (400 -> ValueError)", False)
         except ValueError:
             check("unknown market refused (400 -> ValueError)", True)
+        # the calendar moves the event: the trade goes with it, in ldengine too
+        import econ
+        later = {"id": "cpi2", "country": "USD", "title": "CPI", "ts": int(r["event_ts"]) + 86400}
+        moved = type("Moved", (), {"events": {"cpi2": later}, "custom": {}, "complete": True, "get": lambda self, i: self.events.get(i)})()
+        econ.follow_events(eng, moved)
+        st = await asyncio.to_thread(host.call, "GET", "/v1/state?since=-1")
+        x = next(x for x in st["engines"]["deck"]["rules"] if x["id"] == r["id"])
+        check("a moved event's trade follows it", x["event_ts"] == later["ts"] and x["event_id"] == "cpi2" and x["status"] == "waiting" and x["enabled"], x)
+        moved.events = {}
+        econ.follow_events(eng, moved)
+        check("an event that is gone pauses its trade", eng.rules[r["id"]]["enabled"] is False, eng.rules[r["id"]])
         p = eng.update_rule(r["id"], {"enabled": False})
         check("patch", p["enabled"] is False and eng.rules[r["id"]]["enabled"] is False, p)
         eng.delete_rule(r["id"])
