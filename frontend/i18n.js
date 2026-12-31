@@ -14,7 +14,7 @@ const LANGS = [
 ];
 // other languages translate the English text (i18n-zh.js, i18n-ko.js fill this in on demand); what they miss shows in English
 const DICTS = {};
-const LANG_FILES = { zh: "i18n-zh.js?v=653", ko: "i18n-ko.js?v=653" };
+const LANG_FILES = { zh: "i18n-zh.js?v=654", ko: "i18n-ko.js?v=654" };
 const langLoading = {};
 function loadLangDict(id) {
   const src = LANG_FILES[id];
@@ -249,14 +249,10 @@ const EN = {
   "Nessun prezzo da più di 5 secondi": "No prices for more than 5 seconds",
   "Token di accesso LighterDeck:": "LighterDeck access token:",
   // ---- themes ----
-  "nero caldo, testo sabbia e oro": "warm black, sand and gold text",
-  "blu notte, testo azzurro ghiaccio": "midnight blue, ice-blue text",
-  "il tema originale, grigi neutri": "the original theme, neutral greys",
   "Ghiaccio": "Ice",
   "Grafite": "Graphite",
   "Fosforo": "Phosphor",
   "Ambra": "Amber",
-  "sfondo grafite, testo verde da terminale": "graphite background, terminal-green text",
   // ---- toolbar / charts ----
   "Altri": "More",
   "Altri timeframe": "More timeframes",
@@ -874,8 +870,6 @@ const EN = {
   "Trailing salvato: parte quando attivi Auto.": "Trailing saved: it starts when you turn Auto on.",
   "Trailing rimosso: lo stop già piazzato resta su Lighter.": "Trailing removed: the stop already placed stays on Lighter.",
   "Salva": "Save",
-  "i colori di Lighter": "Lighter's own colours",
-  "pro terminal look: nero, arancio e bianco": "pro terminal look: black, orange and white",
   "Categorie precedenti": "Previous categories",
   "Altre categorie": "More categories",
   "Trascina per ridimensionare · doppio clic per ripristinare": "Drag to resize · double-click to reset",

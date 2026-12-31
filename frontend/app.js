@@ -50,13 +50,13 @@ function nextBarStart(tf, t) {
 const C = { get green() { return cssVar("--green") || "#2bd9a4"; }, get red() { return cssVar("--red") || "#f2546d"; } };
 
 // ---------- themes: colours live in CSS variables (style.css), charts read them from there ----------
-const THEMES = [ // Classic first, then alphabetical
-  { id: "classic", name: "Classic", note: "i colori di Lighter" },
-  { id: "ambra", name: "Ambra", note: "pro terminal look: nero, arancio e bianco" },
-  { id: "champagne", name: "Champagne", note: "nero caldo, testo sabbia e oro" },
-  { id: "fosforo", name: "Fosforo", note: "sfondo grafite, testo verde da terminale" },
-  { id: "ghiaccio", name: "Ghiaccio", note: "blu notte, testo azzurro ghiaccio" },
-  { id: "grafite", name: "Grafite", note: "il tema originale, grigi neutri" },
+const THEMES = [ // the order of the menu, the same in every language
+  { id: "classic", name: "Classic" },
+  { id: "grafite", name: "Grafite" },
+  { id: "ambra", name: "Ambra" },
+  { id: "champagne", name: "Champagne" },
+  { id: "ghiaccio", name: "Ghiaccio" },
+  { id: "fosforo", name: "Fosforo" },
 ];
 const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
@@ -147,7 +147,7 @@ function applyTheme(id) {
   $("#themeBtn").title = `${t("Cambia tema")} · ${t(theme.name)}`;
   $("#themeSwatch").innerHTML = swatch();
   $("#themeMenu").innerHTML = THEMES.map((th) => `<button data-theme="${th.id}" class="${th.id === theme.id ? "active" : ""}">
-      <span class="swatch" data-preview="${th.id}"></span><span>${t(th.name)}<small>${t(th.note)}</small></span><span class="check">✓</span></button>`).join("");
+      <span class="swatch" data-preview="${th.id}"></span><span>${t(th.name)}</span><span class="check">✓</span></button>`).join("");
   // each menu swatch shows that theme's own colours
   $$("#themeMenu [data-preview]").forEach((el) => {
     const keep = document.documentElement.dataset.theme;

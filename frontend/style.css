@@ -1159,6 +1159,7 @@ kbd { font-family: var(--mono); font-size: 9.5px; border: 1px solid var(--line-2
 .swatch { display: inline-flex; width: 14px; height: 14px; border-radius: 50%; overflow: hidden; border: 1px solid var(--line-3); flex: none; }
 .swatch i { flex: 1; }
 .theme-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 25; width: 220px; max-width: calc(100vw - 16px); padding: 6px; background: var(--surface); border: 1px solid var(--line-2); border-radius: 10px; box-shadow: 0 20px 50px rgba(0,0,0,.5); }
+#themeMenu { width: 156px; }
 .theme-menu button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 6px; color: var(--text-2); text-align: left; }
 .theme-menu button:hover { background: var(--raised); color: var(--text); }
 .theme-menu button.active { background: var(--raised); color: var(--text); }
