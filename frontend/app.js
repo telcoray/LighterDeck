@@ -54,6 +54,7 @@ const THEMES = [ // the order of the menu, the same in every language
   { id: "classic", name: "Classic" },
   { id: "grafite", name: "Grafite" },
   { id: "ambra", name: "Ambra" },
+  { id: "boomer", name: "Boomer" },
   { id: "champagne", name: "Champagne" },
   { id: "ghiaccio", name: "Ghiaccio" },
   { id: "fosforo", name: "Fosforo" },
