@@ -2177,6 +2177,9 @@ body.pos-hidden :is(#accPos, #accUsed, #accLev, #accRoom, #accUpnl, #tkPosition,
 body.pos-hidden :is(#accPos, #accUsed, #accLev, #accRoom, #accUpnl, #tkPosition, #tkPositionAfter, #tkEntry, #tkPosMargin, #tkAcct, #tkRoom, #accEq, #accAvail, #tkAvailable),
 body.pos-hidden :is(#accPos, #accUsed, #accLev, #accRoom, #accUpnl, #tkPosition, #tkPositionAfter, #tkEntry, #tkPosMargin, #tkAcct, #tkRoom, #accEq, #accAvail, #tkAvailable) * { color: transparent !important; text-decoration: none !important; user-select: none; }
 body.pos-hidden :is(#accPos, #accUsed, #accLev, #accRoom, #accUpnl, #tkPosition, #tkPositionAfter, #tkEntry, #tkPosMargin, #tkAcct, #tkRoom, #accEq, #accAvail, #tkAvailable)::after { content: "•••"; position: absolute; right: 0; top: 0; color: var(--muted); letter-spacing: 1px; }
+/* the balance starts at the left with USDC after it: the number takes no width, or the gap would tell how long it is */
+body.pos-hidden #accEq { font-size: 0; }
+body.pos-hidden #accEq::after { position: static; font-size: 22px; }
 body.pos-hidden :is(#accMgBar, #accMgTick, #accMgLegend) { visibility: hidden; }
 .pos-veil { padding: 10px 14px 12px; color: var(--muted); }
 #eyeBtn[data-off="true"] { color: var(--amber); }
