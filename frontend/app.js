@@ -146,20 +146,20 @@ function applyTheme(id) {
     p.drawIndicators();
   });
   $("#themeBtn").title = `${t("Cambia tema")} · ${t(theme.name)}`;
-  $("#themeSwatch").innerHTML = swatch();
+  paintSwatch($("#themeSwatch"));
   $("#themeMenu").innerHTML = THEMES.map((th) => `<button data-theme="${th.id}" class="${th.id === theme.id ? "active" : ""}">
       <span class="swatch" data-preview="${th.id}"></span><span>${t(th.name)}</span><span class="check">✓</span></button>`).join("");
   // each menu swatch shows that theme's own colours
   $$("#themeMenu [data-preview]").forEach((el) => {
     const keep = document.documentElement.dataset.theme;
     document.documentElement.dataset.theme = el.dataset.preview;
-    el.innerHTML = swatch();
+    paintSwatch(el);
     document.documentElement.dataset.theme = keep;
   });
 }
 
-function swatch() {
-  return [cssVar("--bg"), cssVar("--swatch-2") || cssVar("--text-2"), cssVar("--muted")].map((c) => `<i style="background:${c}"></i>`).join("");
+function paintSwatch(el) {
+  [cssVar("--bg"), cssVar("--swatch-2") || cssVar("--text-2"), cssVar("--muted")].forEach((c, i) => el.style.setProperty(`--sw${i + 1}`, c));
 }
 
 let info = {}, markets = [], bySymbol = {}, byId = {};
