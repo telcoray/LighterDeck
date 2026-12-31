@@ -159,7 +159,7 @@ function applyTheme(id) {
 }
 
 function swatch() {
-  return [cssVar("--bg"), cssVar("--text-2"), cssVar("--muted")].map((c) => `<i style="background:${c}"></i>`).join("");
+  return [cssVar("--bg"), cssVar("--swatch-2") || cssVar("--text-2"), cssVar("--muted")].map((c) => `<i style="background:${c}"></i>`).join("");
 }
 
 let info = {}, markets = [], bySymbol = {}, byId = {};

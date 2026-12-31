@@ -108,7 +108,8 @@
   --hover: #2a1c08;
   --line: #3a3a3a;
   --line-2: #6b4a1c;
-  --line-3: #ffa028;
+  --line-3: #96703a;
+  --swatch-2: #8c0d14;
   --chart-grid: #161616;
   --text: #ffffff;
   --text-2: #ffd9b0;
@@ -2525,3 +2526,5 @@ button.b-busy::after { content: ""; flex: none; width: 10px; height: 10px; margi
 :root[data-theme="boomer"] .fund-legend .sw.cum { background: var(--axis); }
 :root[data-theme="boomer"] :is(.tool, .mkt-spread, #advBtn:not(.active)) { color: var(--text-2); }
 :root[data-theme="boomer"] .cp-row .tm small { color: var(--faint); }
+:root[data-theme="boomer"] .swatch { border-color: #666666; }
+:root[data-theme="boomer"] .theme-menu button { border-radius: 0px; }
