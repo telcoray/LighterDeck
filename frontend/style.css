@@ -608,7 +608,7 @@ body.resizing { cursor: row-resize; user-select: none; }
 .sltp-v.none { color: var(--muted); }
 .sltp-v:hover { background: var(--raised); color: var(--text); }
 /* TP / SL window from the positions table */
-.trail-pop.sltp-pop { width: min(270px, calc(100vw - 24px)); }
+.trail-pop.sltp-pop { width: min(286px, calc(100vw - 24px)); }
 .sltp-pop .chips button.on { border-color: var(--green); color: var(--green); }
 .sltp-pop.sl .chips button.on { border-color: var(--red); color: var(--red); }
 .sltp-pop.sl .pct-track input[type="range"] { --c: var(--red); }
@@ -1734,7 +1734,7 @@ option { background: var(--surface); color: var(--text); }
 .pct-track input[type="range"]::-moz-range-thumb { width: 8px; height: 18px; border: 0; border-radius: 4px; background: var(--c); }
 .pct-box { flex: none; display: flex; align-items: center; gap: 3px; width: 54px; height: 26px; padding: 0 7px; border: 1px solid var(--line-2); border-radius: var(--r); background: var(--surface); color: var(--muted); font-family: var(--mono); font-size: 11px; }
 .pct-box:focus-within { border-color: var(--line-3); }
-.sltp-pop .pct-box { color: var(--text); } /* the % white too, like the number */
+.sltp-pop .pct-box { width: 68px; color: var(--text); } /* room for 1234.5: a target goes past 100% with leverage; the % white too, like the number */
 .pct-box input { width: 100%; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--text); font: inherit; text-align: right; -moz-appearance: textfield; appearance: textfield; }
 .pct-box input::-webkit-outer-spin-button, .pct-box input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .size-pct.off { opacity: .4; }

@@ -5649,7 +5649,7 @@ function sltpLimitFollow() {
 function sltpSetPct(pct, fromBox) {
   const p = sltpPos();
   if (!p) return;
-  if (!fromBox) $("#sltpPctIn").value = pct ? +pct.toFixed(1) : "";
+  if (!fromBox) $("#sltpPctIn").value = pct ? +pct.toFixed(pct < 10000 ? 1 : 0) : "";
   $("#sltpPrice").value = pct > 0 ? sltpMath(p).price(pct) : "";
   sltpLimitFollow();
   sltpShow(pct);
@@ -5658,7 +5658,7 @@ function sltpSetPct(pct, fromBox) {
 function sltpFromPrice(follow = true) {
   const p = sltpPos(), price = +$("#sltpPrice").value;
   const pct = p && price > 0 ? sltpMath(p).pct(price) : 0;
-  $("#sltpPctIn").value = price > 0 ? +pct.toFixed(1) : "";
+  $("#sltpPctIn").value = price > 0 ? +pct.toFixed(pct < 10000 ? 1 : 0) : "";
   if (follow) sltpLimitFollow();
   sltpShow(pct);
 }

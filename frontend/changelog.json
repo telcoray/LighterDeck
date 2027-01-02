@@ -23,7 +23,8 @@
       "**A spinner while a position closes,** on the chart and in the table, until it is really closed.",
       "**The positions panel opens by itself** when you open your first position, and shows up to three without scrolling.",
       "**A red ×** closes the whole position, with a second click to confirm.",
-      "Open orders shows how many there are on its tab, and empty tabs no longer show a 0."
+      "Open orders shows how many there are on its tab, and empty tabs no longer show a 0.",
+      "A take-profit far from your entry shows its whole percentage: above 100% the number was cut."
      ]
     },
     {
