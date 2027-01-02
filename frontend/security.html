@@ -60,9 +60,9 @@
   <!-- ================= italiano ================= -->
   <article data-l="it">
     <h1>Sicurezza</h1>
-    <p class="date">Ultimo aggiornamento: 17 novembre 2026</p>
+    <p class="date">Ultimo aggiornamento: 2 gennaio 2027</p>
 
-    <div class="box">In breve: su lighterdeck.xyz la tua API key resta nel tuo browser. Gli ordini vengono firmati lì con il firmatario ufficiale di Lighter e vanno direttamente a Lighter. Il server di LighterDeck non riceve mai la chiave e non tocca mai i tuoi fondi.</div>
+    <div class="box">In breve: su lighterdeck.xyz la tua API key resta nel tuo browser. Gli ordini vengono firmati lì con il firmatario ufficiale di Lighter e vanno direttamente a Lighter. Il server di LighterDeck non riceve mai quella chiave. Solo se attivi le automazioni gli affidi una seconda chiave dedicata, conservata cifrata (<a href="#automazioni">punto 5</a>).</div>
 
     <h2>1. Dove resta la chiave</h2>
     <ul>
@@ -75,7 +75,8 @@
     <ul>
       <li>LighterDeck usa il <b>firmatario ufficiale di Lighter</b>, <a href="https://github.com/elliottech/lighter-go" target="_blank" rel="noopener">lighter-go</a>, compilato in WebAssembly senza modifiche. Gli ordini firmati vanno dal tuo browser all'API di Lighter.</li>
       <li>Ogni firma usa un valore casuale nuovo (il <i>nonce</i>), generato con il generatore sicuro del browser. Se lo stesso ordine viene firmato due volte, le firme sono diverse.</li>
-      <li>La pagina esegue solo il codice di LighterDeck, servito da lighterdeck.xyz: una <b>Content-Security-Policy</b> blocca gli script di altri siti e permette collegamenti solo a LighterDeck e a Lighter. Anche se qualcuno riuscisse a inserire del codice nella pagina, non potrebbe mandare la chiave altrove.</li>
+      <li>La pagina esegue solo il codice di LighterDeck, servito da lighterdeck.xyz: una <b>Content-Security-Policy</b> blocca gli script di altri siti e limita i collegamenti della pagina a LighterDeck, a Lighter e ai dati di mercato pubblici di Binance Futures (i font arrivano da Google Fonts). È una barriera in più: se qualcuno riuscisse a inserire del codice nella pagina, gli renderebbe molto più difficile mandare la chiave altrove.</li>
+      <li><b>Binance serve solo per i prezzi e il funding</b> mostrati accanto a quelli di Lighter, quando li attivi. Il browser li legge direttamente da Binance, che come ogni sito vede il tuo indirizzo IP e il mercato richiesto. La tua chiave, il tuo account e i tuoi ordini non gli vengono mai inviati.</li>
       <li>Il codice di LighterDeck è <a href="https://github.com/telcoray/LighterDeck" target="_blank" rel="noopener">open source</a>: chiunque può controllare cosa fa con la chiave. Il firmatario è nella cartella <code>frontend/signer/</code>, con il commit di lighter-go da cui è compilato.</li>
     </ul>
 
@@ -104,7 +105,7 @@
       </div>
     </div>
 
-    <h2>5. La chiave per le automazioni</h2>
+    <h2 id="automazioni">5. La chiave per le automazioni</h2>
     <p>Le automazioni che girano a pagina chiusa (trailing, breakeven, take-profit multipli, trade sugli eventi) hanno bisogno di una chiave sul server. Solo se le attivi, affidi al server una <b>seconda chiave dedicata</b>, diversa da quella del browser. È conservata cifrata (AES-256-GCM, con una chiave principale che sta solo nella configurazione del server), è usata solo per le regole che imposti e viene cancellata quando disattivi le automazioni.</p>
 
     <h2>6. Consigli</h2>
@@ -125,9 +126,9 @@
   <!-- ================= English ================= -->
   <article data-l="en">
     <h1>Security</h1>
-    <p class="date">Last updated: 17 November 2026</p>
+    <p class="date">Last updated: 2 January 2027</p>
 
-    <div class="box">In short: on lighterdeck.xyz your API key stays in your browser. Orders are signed there with Lighter's official signer and go straight to Lighter. LighterDeck's server never receives the key and never touches your funds.</div>
+    <div class="box">In short: on lighterdeck.xyz your API key stays in your browser. Orders are signed there with Lighter's official signer and go straight to Lighter. LighterDeck's server never receives that key. Only if you turn automations on do you hand it a second, dedicated key, which is kept encrypted (<a href="#automations">section 5</a>).</div>
 
     <h2>1. Where the key stays</h2>
     <ul>
@@ -140,7 +141,8 @@
     <ul>
       <li>LighterDeck uses <b>Lighter's official signer</b>, <a href="https://github.com/elliottech/lighter-go" target="_blank" rel="noopener">lighter-go</a>, compiled to WebAssembly without changes. Signed orders go from your browser to Lighter's API.</li>
       <li>Every signature uses a new random value (the <i>nonce</i>), drawn from the browser's secure random generator. Sign the same order twice and you get two different signatures.</li>
-      <li>The page runs only LighterDeck's own code, served from lighterdeck.xyz: a <b>Content-Security-Policy</b> blocks scripts from other sites and allows connections only to LighterDeck and Lighter. Even if someone managed to inject code into the page, it couldn't send the key anywhere else.</li>
+      <li>The page runs only LighterDeck's own code, served from lighterdeck.xyz: a <b>Content-Security-Policy</b> blocks scripts from other sites and limits the page's connections to LighterDeck, Lighter and Binance Futures' public market data (fonts come from Google Fonts). It is one more barrier: if someone managed to inject code into the page, it would make sending the key anywhere else much harder.</li>
+      <li><b>Binance is there only for the prices and funding</b> shown beside Lighter's, when you turn them on. Your browser reads them straight from Binance, which, like any site, sees your IP address and the market asked for. Your key, account and orders are never sent to it.</li>
       <li>LighterDeck's code is <a href="https://github.com/telcoray/LighterDeck" target="_blank" rel="noopener">open source</a>: anyone can check what it does with the key. The signer is in <code>frontend/signer/</code>, with the lighter-go commit it was built from.</li>
     </ul>
 
@@ -169,7 +171,7 @@
       </div>
     </div>
 
-    <h2>5. The key for automations</h2>
+    <h2 id="automations">5. The key for automations</h2>
     <p>Automations that run with the page closed (trailing, breakeven, scaled take-profits, event trades) need a key on the server. Only if you turn them on, you hand the server a <b>second, dedicated key</b>, separate from the browser's. It is kept encrypted (AES-256-GCM, with a master key held only in the server's configuration), used only for the rules you set, and deleted when you turn automations off.</p>
 
     <h2>6. Advice</h2>
