@@ -25,7 +25,7 @@ const Live = (() => {
   let nonce = null, queue = Promise.resolve();
   let auth = { token: null, until: 0 };
   let fees = null, feesAt = 0; // this account's own rates (its plan, not the market's listing)
-  let approvedInt = null, approvedIntAt = 0, zeroInt = { run: null, at: 0, tries: 0 }, approvalPrompt = null;
+  let approvedInt = null, approvedIntAt = 0, intRead = false, zeroInt = { run: null, at: 0, tries: 0 }, approvalPrompt = null;
   const orders = {};        // market -> { at, list }
   const logs = [];
   let seq = 0, changed = false;
@@ -356,11 +356,12 @@ const Live = (() => {
     if (!(cfg.taker_fee > 0 || cfg.maker_fee > 0)) return false;
     return !intApprovedFor(cfg.taker_fee, cfg.maker_fee);
   }
-  // zero-fee approval, signed with the API key: Standard accounts always, paid ones when the deck asks no fee
+  // zero-fee approval, signed with the API key, for every account that has none: it only counts the volume. On paid plans
+  // it covers what goes out before the fee is approved (closing is never blocked); the wallet's approval replaces it.
+  // Only after the account's own answer said there is none (intRead), or it would overwrite one with the fee
   async function ensureZeroFeeAttribution() {
     const cfg = integratorCfg();
-    if (!cfg || !cred || !fees || intApprovedFor(0, 0)) return;
-    if (isPaidTier() && (cfg.taker_fee > 0 || cfg.maker_fee > 0)) return;
+    if (!cfg || !cred || !intRead || intApprovedFor(0, 0)) return;
     if (zeroInt.run) return zeroInt.run;
     if (zeroInt.tries >= 5 || Date.now() - zeroInt.at < 30000) return; // a failed one is tried again, a few times
     const mine = zeroInt, who = cred;
@@ -380,6 +381,7 @@ const Live = (() => {
   async function approveIntegrator({ provider, step = () => {} }) {
     const cfg = integratorCfg();
     if (!cfg || !cred) err(t("Configurazione integratore non attiva"));
+    if (zeroInt.run) await zeroInt.run; // its nonce first, and it must not land after this one
     const expiry = Date.now() + 365 * 24 * 3600 * 1000;
     const taker = cfg.taker_fee || 0, maker = cfg.maker_fee || 0;
     // Same account or zero-fee approval needs only an L2 signature (no wallet popup).
@@ -534,7 +536,8 @@ const Live = (() => {
       const hit = (a.approved_integrators || []).find((x) => x.account_index === cfg.account_index && (!x.approval_expiry || x.approval_expiry > Date.now()));
       // Lighter's account answer can be a few seconds behind an approval just sent
       if (hit || Date.now() - approvedIntAt > 30000) approvedInt = hit ? { maxTaker: +(hit.max_perps_taker_fee || 0), maxMaker: +(hit.max_perps_maker_fee || 0), expiry: +(hit.approval_expiry || 0) } : null;
-      if (!approvedInt && fees) ensureZeroFeeAttribution();
+      intRead = true;
+      if (!approvedInt) ensureZeroFeeAttribution();
     }
     // a change is a position opened, closed or resized (not its PnL or value, which move on every read):
     // each change makes the page read the open orders again
@@ -701,9 +704,9 @@ const Live = (() => {
       return { ok: true, size: pl.size, armed: auto.armed };
     }
     if (o.kind === "scale") { // several limits in one batch
-      const base = coi(), tif = o.post_only ? POST_ONLY : GTT, isAsk = pl.side < 0 ? 1 : 0, reduce = o.reduce_only ? 1 : 0, ia = integratorArgs();
+      const base = coi(), tif = o.post_only ? POST_ONLY : GTT, isAsk = pl.side < 0 ? 1 : 0, reduce = o.reduce_only ? 1 : 0;
       await sendBatch(pl.scale_levels.map((x, i) => (n) => sign("SignCreateOrder", m.id, base + i,
-        sizeInt(m, x.qty), priceInt(m, roundPrice(m, x.price)), isAsk, LIMIT, tif, reduce, 0, -1, ...ia, 0, 0, 0, n)));
+        sizeInt(m, x.qty), priceInt(m, roundPrice(m, x.price)), isAsk, LIMIT, tif, reduce, 0, -1, ...integratorArgs(), 0, 0, 0, n)));
       note(`scale ${o.side} ${pl.size} ${m.symbol}, ${pl.scale_levels.length} orders`, "warning");
       return { ok: true, size: pl.size, armed: auto.armed };
     }
@@ -736,10 +739,10 @@ const Live = (() => {
     const need = plans.reduce((s, p, i) => s + p.notional / lev(legs[i].market_id), 0);
     if (acc && need > acc.available) err(t("Margine insufficiente per il basket: servono {need}, disponibili {have}", { need: need.toFixed(2), have: acc.available.toFixed(2) }));
     await ensureIntegratorApproved();
-    const before = legs.map((x) => (position(x.market_id) || {}).size || 0), base = coi(), ia = integratorArgs();
+    const before = legs.map((x) => (position(x.market_id) || {}).size || 0), base = coi();
     await sendBatch(legs.map((x, i) => {
       const m = mkt(x.market_id), pl = plans[i], signed = pl.size * pl.side;
-      return (n) => sign("SignCreateOrder", m.id, base + i, sizeInt(m, signed), priceInt(m, roundPrice(m, pl.worst)), signed < 0 ? 1 : 0, MARKET, IOC, 0, 0, 0, ...ia, 0, 0, 0, n);
+      return (n) => sign("SignCreateOrder", m.id, base + i, sizeInt(m, signed), priceInt(m, roundPrice(m, pl.worst)), signed < 0 ? 1 : 0, MARKET, IOC, 0, 0, 0, ...integratorArgs(), 0, 0, 0, n);
     }));
     let read = false;
     for (let i = 0; i < 6; i++) {
@@ -807,11 +810,11 @@ const Live = (() => {
     const need = plans.reduce((s, p, i) => s + p.notional / lev(legs[i].market_id), 0);
     if (acc && need > acc.available) err(t("Margine insufficiente per le due gambe: servono {need}, disponibili {have}", { need: need.toFixed(2), have: acc.available.toFixed(2) }));
     await ensureIntegratorApproved();
-    const base = coi(), ia = integratorArgs();
+    const base = coi();
     await sendBatch(legs.map((o, i) => {
       const m = mkt(o.market_id), pl = plans[i], signed = pl.size * pl.side;
       return (n) => sign("SignCreateOrder", m.id, base + i, sizeInt(m, signed), priceInt(m, roundPrice(m, pl.worst)),
-        signed < 0 ? 1 : 0, MARKET, IOC, 0, 0, 0, ...ia, 0, 0, 0, n);
+        signed < 0 ? 1 : 0, MARKET, IOC, 0, 0, 0, ...integratorArgs(), 0, 0, 0, n);
     }));
     const done = legs.map((o, i) => ({ market_id: o.market_id, symbol: mkt(o.market_id).symbol, side: o.side, size: plans[i].size, price: plans[i].ref }));
     note(`pair: long ${done[0].size} ${done[0].symbol} / short ${done[1].size} ${done[1].symbol}`, "warning");
@@ -864,9 +867,9 @@ const Live = (() => {
       toClose.push({ key, m, size, signed, isAsk, worst });
     }
     if (toClose.length) {
-      const base = coi(), ia = integratorArgs();
+      const base = coi();
       await sendBatch(toClose.map((x, i) => (n) => sign("SignCreateOrder", x.m.id, base + i,
-        sizeInt(x.m, x.signed), priceInt(x.m, x.worst), x.isAsk ? 1 : 0, MARKET, IOC, 1, 0, 0, ...ia, 0, 0, 0, n)));
+        sizeInt(x.m, x.signed), priceInt(x.m, x.worst), x.isAsk ? 1 : 0, MARKET, IOC, 1, 0, 0, ...integratorArgs(), 0, 0, 0, n)));
       for (const x of toClose) p[`${x.key}_qty`] = +(p[`${x.key}_qty`] - x.size).toFixed(x.m.size_decimals);
     }
     const left = list.filter((x) => x.id !== id || (f < 0.999 && x.long_qty > 0 && x.short_qty > 0));
@@ -1109,6 +1112,7 @@ const Live = (() => {
       throw e;
     }
     nonce = null;
+    approvedInt = null; approvedIntAt = 0; intRead = false; zeroInt = { run: null, at: 0, tries: 0 }; // another account's
     if (pendingKey && pendingKey.key === cred.key) pendingKey = null;
     try {
       localStorage.removeItem(STORE);
@@ -1213,6 +1217,7 @@ const Live = (() => {
     feesAt = 0;
     approvedInt = null;
     approvedIntAt = 0;
+    intRead = false;
     zeroInt = { run: null, at: 0, tries: 0 };
     keyConflict = null;
     nonce = null;

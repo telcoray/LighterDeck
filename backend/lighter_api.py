@@ -191,6 +191,7 @@ class LighterAPI:
         self.signer = None
         self._auth = (None, 0)  # (token, expires_at)
         self._fees = (None, 0)  # (the account's fee rates, fetched at)
+        self._int_app, self._int_at, self._int_task = None, 0, None  # the partner approval (_attribution), read at, reading
         self._orders_today = (time.strftime("%Y-%m-%d"), 0)
         self._send_lock = asyncio.Lock()
         self._candle_cache = {}  # (market, timeframe, count) -> (fetched_at, bars)
@@ -247,6 +248,7 @@ class LighterAPI:
             await self.signer.close()
         self.signer = None
         self._auth = (None, 0)
+        self._int_app, self._int_at, self._int_task = None, 0, None
         config.ACCOUNT_INDEX = config.API_KEY_INDEX = config.API_PRIVATE_KEY = None
 
     async def accounts_for_address(self, address):
@@ -630,6 +632,54 @@ class LighterAPI:
         # client order index: unique-ish 48-bit integer
         return int(time.time() * 1000) % (2 ** 47)
 
+    async def _attribution(self):
+        """The partner account an order carries (config.INTEGRATOR_ACCOUNT_INDEX), as the signer's arguments; {} when
+        it isn't set or the account has no approval for it. A missing one is registered at zero fee with the API key:
+        it only counts the volume. Never stops an order: at worst it goes out uncounted."""
+        idx = config.INTEGRATOR_ACCOUNT_INDEX
+        if not idx or not self.signer:
+            return {}
+        if time.time() - self._int_at > 60 and not (self._int_task and not self._int_task.done()):
+            self._int_at = time.time()
+            self._int_task = asyncio.create_task(self._refresh_approval(idx))
+        if self._int_task and not self._int_task.done():  # a short wait; the task goes on if it takes longer
+            await asyncio.wait({self._int_task}, timeout=1 if self._int_app else 3)
+        app = self._int_app
+        if not app or 0 < app["expiry"] <= time.time() * 1000:
+            log.warning("order sent without attribution: the account has no approval")
+            return {}
+        tier = str((self._fees[0] or {}).get("tier") or "").strip().lower()
+        paid = bool(tier) and not tier.startswith("standard") and tier != "0"  # Lighter refuses a fee on Standard
+        return {"integrator_account_index": idx,
+                "integrator_taker_fee": min(config.INTEGRATOR_TAKER_FEE_TICKS, app["taker"]) if paid else 0,
+                "integrator_maker_fee": min(config.INTEGRATOR_MAKER_FEE_TICKS, app["maker"]) if paid else 0}
+
+    async def _refresh_approval(self, idx):
+        try:
+            await self._read_approval(idx)
+        except Exception as e:
+            log.warning("order attribution not checked: %s", str(e) or type(e).__name__)
+
+    async def _read_approval(self, idx):
+        signer = self.signer
+        data = await self._get("/api/v1/account", {"by": "index", "value": self.account_index})
+        now = time.time() * 1000
+        hit = next((a for a in data["accounts"][0].get("approved_integrators") or []
+                    if a["account_index"] == idx and (not a.get("approval_expiry") or a["approval_expiry"] > now)), None)
+        if hit:
+            app = {"taker": int(hit.get("max_perps_taker_fee") or 0), "maker": int(hit.get("max_perps_maker_fee") or 0),
+                   "expiry": int(hit.get("approval_expiry") or 0)}
+        else:
+            self._int_app = None
+            expiry = int(now) + 365 * 24 * 3600 * 1000
+            await self._send(lambda: signer.approve_integrator(
+                integrator_account_index=idx, max_perps_taker_fee=0, max_perps_maker_fee=0, max_spot_taker_fee=0,
+                max_spot_maker_fee=0, approval_expiry=expiry, api_key_index=self.api_key_index), "zero-fee order attribution")
+            app = {"taker": 0, "maker": 0, "expiry": expiry}
+        await self.fee_rates()
+        if self.signer is signer:  # not if the key changed meanwhile
+            self._int_app = app
+
     async def _send(self, coro_fn, what):
         async with self._send_lock:
             tx, resp, err = await coro_fn()
@@ -651,7 +701,9 @@ class LighterAPI:
         elif not self.signer:
             raise RuntimeError("trading disabled")
         coi = self._coi()
+        attrs = await self._attribution()
         await self._send(lambda: self.signer.create_market_order(
+            **attrs,
             market_index=market_id, client_order_index=coi, base_amount=m.size_int(size),
             avg_execution_price=m.price_int(worst), is_ask=is_ask, reduce_only=reduce_only,
             api_key_index=self.api_key_index,
@@ -670,7 +722,9 @@ class LighterAPI:
         tif = (lighter.SignerClient.ORDER_TIME_IN_FORCE_POST_ONLY if post_only
                else lighter.SignerClient.ORDER_TIME_IN_FORCE_GOOD_TILL_TIME)
         coi = coi or self._coi()
+        attrs = await self._attribution()
         await self._send(lambda: self.signer.create_order(
+            **attrs,
             market_index=market_id, client_order_index=coi, base_amount=m.size_int(size),
             price=m.price_int(m.round_price(price)), is_ask=size < 0,
             order_type=lighter.SignerClient.ORDER_TYPE_LIMIT, time_in_force=tif, reduce_only=reduce_only,
@@ -723,7 +777,9 @@ class LighterAPI:
             f" sl {sl}" if sl else "") + (f" tp {tp}" if tp else "")
         if len(orders) == 1:
             o = orders[0]
+            attrs = await self._attribution()
             await self._send(lambda: self.signer.create_order(
+                **attrs,
                 market_index=market_id, client_order_index=coi, base_amount=o.BaseAmount, price=o.Price,
                 is_ask=is_ask, order_type=o.Type, time_in_force=tif, reduce_only=False,
                 order_expiry=0 if kind == "market" else S.DEFAULT_28_DAY_ORDER_EXPIRY,
@@ -732,7 +788,9 @@ class LighterAPI:
         else:
             grouping = (S.GROUPING_TYPE_ONE_TRIGGERS_A_ONE_CANCELS_THE_OTHER if len(orders) == 3
                         else S.GROUPING_TYPE_ONE_TRIGGERS_THE_OTHER)
+            attrs = await self._attribution()
             await self._send(lambda: self.signer.create_grouped_orders(
+                **attrs,
                 grouping_type=grouping, orders=orders, api_key_index=self.api_key_index,
             ), label)
         return coi
@@ -752,7 +810,9 @@ class LighterAPI:
         order_type = ((S.ORDER_TYPE_STOP_LOSS_LIMIT if limit else S.ORDER_TYPE_STOP_LOSS) if stop
                       else (S.ORDER_TYPE_TAKE_PROFIT_LIMIT if limit else S.ORDER_TYPE_TAKE_PROFIT))
         coi = self._coi()
+        attrs = await self._attribution()
         await self._send(lambda: self.signer.create_order(
+            **attrs,
             market_index=market_id, client_order_index=coi, base_amount=m.size_int(size),
             price=m.price_int(m.round_price(price)), is_ask=size < 0, order_type=order_type,
             time_in_force=S.ORDER_TIME_IN_FORCE_GOOD_TILL_TIME if limit else S.ORDER_TIME_IN_FORCE_IMMEDIATE_OR_CANCEL,
@@ -772,7 +832,9 @@ class LighterAPI:
         elif not self.signer:
             raise RuntimeError("trading disabled")
         coi = self._coi()
+        attrs = await self._attribution()
         await self._send(lambda: self.signer.create_order(
+            **attrs,
             market_index=market_id, client_order_index=coi, base_amount=m.size_int(size),
             price=m.price_int(m.round_price(price)), is_ask=size < 0, order_type=S.ORDER_TYPE_TWAP,
             time_in_force=S.ORDER_TIME_IN_FORCE_GOOD_TILL_TIME, reduce_only=reduce_only,
@@ -791,6 +853,7 @@ class LighterAPI:
         actions = tuple(actions)
         if not 1 <= len(actions) <= QUOTE_BATCH_SIZE:
             raise ValueError(f"quote batch size must be 1–{QUOTE_BATCH_SIZE}")
+        attrs = await self._attribution()
         async with self._send_lock:
             signer = self.signer
             if not signer:
@@ -807,7 +870,7 @@ class LighterAPI:
                 price = market.price_int(market.round_price(action.price))
                 if base_amount <= 0 or price <= 0:
                     raise ValueError("quote size and price must be positive in exchange units")
-                params.update(base_amount=base_amount, price=price)
+                params.update(base_amount=base_amount, price=price, **attrs)
                 if isinstance(action, PlaceQuote):
                     self._check_limits(abs(action.size) * action.price)
                     params.update(client_order_index=action.client_order_index, is_ask=action.size < 0,
@@ -855,12 +918,14 @@ class LighterAPI:
                 self._check_limits(abs(size) * worst)
         elif not self.signer:
             raise RuntimeError("trading disabled")
+        attrs = await self._attribution()
         async with self._send_lock:
             nonce = (await self._get("/api/v1/nextNonce", {"account_index": self.account_index, "api_key_index": self.api_key_index}))["nonce"]
             types, infos, base = [], [], self._coi()
             for i, (market_id, size, worst) in enumerate(orders):
                 m = self.markets[market_id]
                 tx_type, tx_info, _, err = self.signer.sign_create_order(
+                    **attrs,
                     market_index=market_id, client_order_index=base + i, base_amount=m.size_int(size), price=m.price_int(m.round_price(worst)),
                     is_ask=size < 0, order_type=S.ORDER_TYPE_MARKET, time_in_force=S.ORDER_TIME_IN_FORCE_IMMEDIATE_OR_CANCEL,
                     reduce_only=reduce_only, order_expiry=S.DEFAULT_IOC_EXPIRY, nonce=nonce + i, api_key_index=self.api_key_index)
@@ -887,11 +952,13 @@ class LighterAPI:
         elif not self.signer:
             raise RuntimeError("trading disabled")
         tif = S.ORDER_TIME_IN_FORCE_POST_ONLY if post_only else S.ORDER_TIME_IN_FORCE_GOOD_TILL_TIME
+        attrs = await self._attribution()
         async with self._send_lock:
             nonce = (await self._get("/api/v1/nextNonce", {"account_index": self.account_index, "api_key_index": self.api_key_index}))["nonce"]
             types, infos, base = [], [], self._coi()
             for i, (size, price) in enumerate(levels):
                 tx_type, tx_info, _, err = self.signer.sign_create_order(
+                    **attrs,
                     market_index=market_id, client_order_index=base + i, base_amount=m.size_int(size),
                     price=m.price_int(m.round_price(price)), is_ask=size < 0,
                     order_type=S.ORDER_TYPE_LIMIT, time_in_force=tif, reduce_only=reduce_only,
@@ -931,7 +998,9 @@ class LighterAPI:
         if not self.signer:
             raise RuntimeError("trading disabled")
         coi = self._coi()
+        attrs = await self._attribution()
         await self._send(lambda: self.signer.create_order(
+            **attrs,
             market_index=market_id, client_order_index=coi, base_amount=m.size_int(position_size),
             price=m.price_int(worst), is_ask=is_ask, order_type=order_type,
             time_in_force=S.ORDER_TIME_IN_FORCE_GOOD_TILL_TIME if limit else S.ORDER_TIME_IN_FORCE_IMMEDIATE_OR_CANCEL,
@@ -945,7 +1014,9 @@ class LighterAPI:
         slip = (slippage_pct if slippage_pct is not None else config.MAX_SLIPPAGE_PCT) / 100
         is_ask = position_size > 0
         worst = m.round_price(trigger * (1 - slip if is_ask else 1 + slip))
+        attrs = await self._attribution()
         await self._send(lambda: self.signer.modify_order(
+            **attrs,
             market_index=market_id, order_index=order_index, base_amount=m.size_int(position_size),
             price=m.price_int(worst), trigger_price=m.price_int(m.round_price(trigger)),
             api_key_index=self.api_key_index,
@@ -955,7 +1026,9 @@ class LighterAPI:
         """Move an open order: new limit/worst price and, for SL/TP, new trigger. Size in display units, the order's
         whole size with what already filled: Lighter keeps the filled part, so only what is left would shrink it."""
         m = self.markets[market_id]
+        attrs = await self._attribution()
         await self._send(lambda: self.signer.modify_order(
+            **attrs,
             market_index=market_id, order_index=order_index, base_amount=m.size_int(size),
             price=m.price_int(m.round_price(price)),
             trigger_price=m.price_int(m.round_price(trigger)) if trigger else 0,
@@ -1007,6 +1080,7 @@ class UserAPI(LighterAPI):
             await self.signer.close()
         self.signer = None
         self._auth = (None, 0)
+        self._int_app, self._int_at, self._int_task = None, 0, None
 
     async def close(self):
         await self.disconnect()

@@ -168,6 +168,8 @@ Standard accounts are attributed at zero fee. Plus and Advanced accounts pay an 
 (`INTEGRATOR_TAKER_FEE_BPS` and `INTEGRATOR_MAKER_FEE_BPS`, 1 bp each by default, at most 10) only after approving it
 once with a wallet signature, which they can revoke on Lighter at any time.
 Set both fees to 0 to only count volume: no account pays and no wallet signature is asked.
+An account without an approval gets a zero-fee one, signed with its API key, so its orders are counted: from the browser,
+the automations and a deck with its own key alike. On Plus and Advanced it counts what goes out before the fee is approved.
 
 The automations run in LighterDeck's order engine, written in Go (`engine/`). It reacts to the order book of the
 markets with an active rule (Lighter's `order_book` channel, an update every few milliseconds), moves a stop at most

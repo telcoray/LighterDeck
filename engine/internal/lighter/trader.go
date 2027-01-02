@@ -67,6 +67,11 @@ type Trader struct {
 
 	intMu  sync.Mutex
 	intApp integratorApproval
+	// zero-fee approval (approveZeroFee): since when the account has shown none, the last try and how many
+	intMissing time.Time
+	intTried   time.Time
+	intTries   int
+	intWarned  time.Time
 
 	coiMu   sync.Mutex
 	lastCOI int64
@@ -100,6 +105,7 @@ func (t *Trader) SetKey(account int64, keyIndex int, privateKey string) error {
 	t.feesMu.Unlock()
 	t.intMu.Lock()
 	t.intApp = integratorApproval{}
+	t.intMissing, t.intTried, t.intTries, t.intWarned = time.Time{}, time.Time{}, 0, time.Time{}
 	t.intMu.Unlock()
 	if privateKey == "" {
 		t.tx, t.account, t.keyIndex, t.ecdsa = nil, 0, 0, false
@@ -334,7 +340,19 @@ func (t *Trader) Account(ctx context.Context) (*Account, error) {
 		}
 		t.intMu.Lock()
 		t.intApp = app
+		try := false
+		if app.approved {
+			t.intMissing, t.intTries = time.Time{}, 0
+		} else if t.intMissing.IsZero() {
+			t.intMissing = time.Now()
+		} else if time.Since(t.intMissing) > intMissingWait && time.Since(t.intTried) > 10*time.Minute && t.intTries < 5 {
+			try, t.intTried = t.HasSigner(), time.Now()
+			t.intTries++
+		}
 		t.intMu.Unlock()
+		if try {
+			go t.approveZeroFee(cfgIdx)
+		}
 	}
 	out.Fees = t.feeRates(ctx)
 	return out, nil
@@ -660,6 +678,24 @@ func expiry(e int64) int64 {
 	return e
 }
 
+// intMissingWait: how long an account must show no approval before the engine registers one. The browser does it on
+// connecting, or has the wallet sign the one with the fee: Lighter's answer may be a few seconds behind either.
+var intMissingWait = time.Minute
+
+// approveZeroFee registers the zero-fee approval orders need to be counted, signed with the API key alone. It costs
+// the account nothing. The next Account() reads it back; until then orders go out without attribution.
+func (t *Trader) approveZeroFee(integrator int64) {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	err := t.send(ctx, "zero-fee order attribution", func(tx *lgclient.TxClient, ops *lgtypes.TransactOpts) (txtypes.TxInfo, error) {
+		return tx.GetApproveIntegratorTx(&lgtypes.ApproveIntegratorTxReq{IntegratorAccountIndex: integrator,
+			ApprovalExpiry: time.Now().Add(365 * 24 * time.Hour).UnixMilli()}, ops)
+	})
+	if err != nil {
+		slog.Warn("order attribution not registered", "err", err)
+	}
+}
+
 func (t *Trader) integratorAttrs() *lgtypes.L2TxAttributes {
 	idx := t.c.Cfg.IntegratorAccount
 	if idx <= 0 {
@@ -667,8 +703,17 @@ func (t *Trader) integratorAttrs() *lgtypes.L2TxAttributes {
 	}
 	t.intMu.Lock()
 	app := t.intApp
+	missing := !app.approved || (app.expiry > 0 && app.expiry <= time.Now().UnixMilli())
+	warn := missing && time.Since(t.intWarned) > time.Hour
+	if warn {
+		t.intWarned = time.Now()
+	}
 	t.intMu.Unlock()
-	if !app.approved || (app.expiry > 0 && app.expiry <= time.Now().UnixMilli()) {
+	if missing {
+		if warn {
+			account, _ := t.AccountIndex()
+			slog.Warn("orders sent without attribution: the account shows no approval", "account", account)
+		}
 		return nil
 	}
 	attr := &lgtypes.L2TxAttributes{IntegratorAccountIndex: &idx}

@@ -520,6 +520,46 @@ func TestIntegratorAttributes(t *testing.T) {
 	}
 }
 
+// An account with no approval for the partner gets a zero-fee one, signed with the API key, and only after a while.
+func TestZeroFeeApproval(t *testing.T) {
+	f, tr := setup(t)
+	ctx := context.Background()
+	tr.c.Cfg.IntegratorAccount = 7777 // the fake account approved 9999 only
+	tr.c.Cfg.IntegratorTakerFee = 100
+	sent := func() int { f.mu.Lock(); defer f.mu.Unlock(); return len(f.txs) }
+	read := func() {
+		t.Helper()
+		if _, err := tr.Account(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read()
+	read()
+	time.Sleep(50 * time.Millisecond)
+	if sent() != 0 {
+		t.Fatal("registered before the wait")
+	}
+	old := intMissingWait
+	intMissingWait = 0
+	defer func() { intMissingWait = old }()
+	read()
+	for i := 0; i < 100 && sent() == 0; i++ {
+		time.Sleep(20 * time.Millisecond)
+	}
+	read() // tried a moment ago: not again
+	time.Sleep(50 * time.Millisecond)
+	if sent() != 1 {
+		t.Fatalf("expected one approval, got %d", sent())
+	}
+	f.mu.Lock()
+	tx, typ := f.txs[0], f.types[0]
+	f.mu.Unlock()
+	if typ != "45" || num(tx["IntegratorAccountIndex"]) != 7777 || num(tx["MaxPerpsTakerFee"]) != 0 || num(tx["MaxPerpsMakerFee"]) != 0 ||
+		int64(num(tx["ApprovalExpiry"])) < time.Now().Add(300*24*time.Hour).UnixMilli() {
+		t.Fatalf("not a zero-fee approval for a year: %s %v", typ, tx)
+	}
+}
+
 func TestCaps(t *testing.T) {
 	_, tr := setup(t)
 	tr.c.Cfg.MaxNotional = 500
