@@ -2133,13 +2133,9 @@ async def sitemap_xml():
         (f"{base}/security", "0.6"),
         (f"{base}/terms", "0.4"),
     ]
-    market_urls = [
-        (f"{base}/trade/{quote(m.symbol, safe='')}", "0.7")
-        for m in sorted(api.markets.values(), key=lambda x: -x.volume_usd)
-    ]
     rows = "\n".join(
         f"  <url><loc>{xml_escape(u)}</loc><priority>{p}</priority></url>"
-        for u, p in static_urls + market_urls
+        for u, p in static_urls
     )
     body = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + rows + "\n</urlset>\n"
     return Response(body, media_type="application/xml; charset=utf-8")
